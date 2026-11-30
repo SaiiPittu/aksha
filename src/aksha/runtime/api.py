@@ -6,7 +6,8 @@ signature below, so a change here is always a deliberate version bump.
 
 What an agent or extension declares, grouped by the primitive that owns it:
 
-1. Definitions (P20): ``Agent``, ``Extension``, ``Projection``.
+1. Definitions (P20): ``Agent``, ``Extension``, ``Projection``; a definition's contract
+   (P32): ``Milestone``.
 2. Events and projections (P01): ``Event``, ``NewEvent``, ``EventTypeSpec``, ``Reducer``,
    ``LogView``, ``ArtifactsView``. An extension's own event types are declared data,
    ``Extension.event_types``; the loader registers them, so there is no register call.
@@ -104,7 +105,7 @@ from aksha.runtime.budgets.types import Backoff, Budget, Limits
 from aksha.runtime.context.assembly import RECITATION
 from aksha.runtime.context.reentry import INSTRUCTION_FLAG, instruction_text
 from aksha.runtime.context.types import ContextPolicy, ResumePolicy, SummaryPolicy
-from aksha.runtime.definitions.types import Agent, Extension, Projection
+from aksha.runtime.definitions.types import Agent, Extension, Milestone, Projection
 from aksha.runtime.definitions.versions import API_VERSION
 from aksha.runtime.egress.errors import EgressRefused
 from aksha.runtime.egress.ports import HttpResponse
@@ -320,6 +321,7 @@ __all__ = [
     "Limits",
     "LogView",
     "Message",
+    "Milestone",
     "ModelAdapterSpec",
     "ModelAlias",
     "ModelCapabilities",

@@ -4,7 +4,8 @@ Pure: no file is read here; the loader adds the refusals that need files. The or
 fixed so the first refusal is the most basic one: the API requirement, the agent's name,
 its extensions, kinds and schemas, relations, tools (with the tool registry's refusals,
 ``tools/checks.py``), model aliases, sources, stop-policy
-opt-ins, completion checks, then the Task tree.
+opt-ins, completion checks, the controller and its milestones (ADR-P32,
+``milestone_checks.py``), then the Task tree.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from jsonschema import Draft202012Validator, SchemaError
 from aksha.runtime.artifacts.types import PROVENANCE_RELATIONS
 from aksha.runtime.context.policy import POLICY_INVALID, policy_refusals
 from aksha.runtime.definitions.errors import LoadRefusal, Refusals
+from aksha.runtime.definitions.milestone_checks import controller_refusals
 from aksha.runtime.definitions.names import is_local_name, qualify, resolve_kind
 from aksha.runtime.definitions.tree_checks import (
     TreeContext,
@@ -110,6 +112,13 @@ def validate_agent(
             out.add("context_policy", POLICY_INVALID, message)
     if any(not is_function(c) for c in agent.completion):
         out.add("completion", "check_not_callable", "every completion check is a function")
+    out.items += controller_refusals(
+        agent,
+        module=module,
+        own_kinds=frozenset(own_kinds),
+        readable_kinds=frozenset(own_kinds | ext_kinds),
+        extension_names=frozenset(named),
+    )
     written = {resolve_kind(w, agent.name) for _, t in walk_tasks(agent.tasks) for w in t.writes}
     derived = {qualify(agent.name, k.name) for k in agent.artifacts if k.derived is not None}
     ctx = TreeContext(

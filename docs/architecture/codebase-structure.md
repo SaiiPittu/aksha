@@ -92,13 +92,15 @@ src/aksha/
 │   │   └── runs.py                          the runs projection: open runs and their outcomes; ended_runs
 │   ├── definitions/                         P20 agent definitions and the extension machinery
 │   │   ├── __init__.py                      load, check and hash agents
-│   │   ├── types.py                         Agent, Extension, Projection: the declared values
+│   │   ├── types.py                         Agent, Milestone, Extension, Projection: the declared values
 │   │   ├── errors.py                        LoadRefusal (module, Task, field, code), LoadError
 │   │   ├── names.py                         namespacing: qualify, resolve_kind, is_local_name
 │   │   ├── versions.py                      API_VERSION, requires_api specifiers
 │   │   ├── modules.py                       import a folder fresh; scan every aksha import first
 │   │   ├── validate.py                      validate_agent: the fixed order of value refusals
 │   │   ├── tree_checks.py                   the Task tree walk: tools, reads, writes, needs, depth
+│   │   ├── milestone_checks.py              the controller and its milestones (P32): outputs, checks, after
+│   │   ├── contract.py                      milestones_of, contract_table: one contract per definition (P32)
 │   │   ├── contributions.py                 contribution names, event type checks, full-name merge
 │   │   ├── loader.py                        discover, load_extensions, load_agents
 │   │   ├── hashing.py                       definition_hash, run_started_fields, resume_refusal

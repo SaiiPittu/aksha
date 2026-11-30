@@ -65,6 +65,7 @@ def definition_hash(
     context_hash: str | None = None,
     invalidation: str | None = None,
     invalidation_keys: str | None = None,
+    controller: str | None = None,
 ) -> str:
     """The agent definition version hash of the agent in ``folder`` (``sha256:<64 hex>``).
 
@@ -76,6 +77,9 @@ def definition_hash(
     that declares none gets the runtime's default, which no file of the agent shows either.
     ``invalidation_keys`` (ADR-P05 M2) is hashed only when it is not the default ``reads``,
     so a definition written before the setting keeps its hash.
+    ``controller`` (ADR-P32 D16) is hashed only when it is not the permanent default
+    ``workflow``, for the same reason: every definition that names no controller, or names
+    ``workflow``, keeps its hash, and a log never resumes under another controller.
     """
 
     def extension(e: LoadedExtension) -> dict[str, Any]:
@@ -99,6 +103,8 @@ def definition_hash(
         material["invalidation"] = invalidation
     if invalidation_keys is not None and invalidation_keys != "reads":
         material["invalidation_keys"] = invalidation_keys
+    if controller is not None and controller != "workflow":
+        material["controller"] = controller
     pins = import_pins(folder)
     if pins:
         material["imports"] = [list(p) for p in pins]

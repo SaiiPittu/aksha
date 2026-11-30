@@ -105,7 +105,8 @@ def with_context_policy(loaded: LoadedDefinition, policy: ContextPolicy) -> Load
                              tools_hash=loaded.registry.canonical_hash(),
                              context_hash=policy_hash(policy),
                              invalidation=agent.invalidation,
-                             invalidation_keys=agent.invalidation_keys)  # fmt: skip
+                             invalidation_keys=agent.invalidation_keys,
+                             controller=agent.controller)  # fmt: skip
     return replace(loaded, agent=agent, definition_hash=new_hash)
 
 
@@ -395,6 +396,7 @@ def _definition(
             context_hash=policy_hash(agent.context_policy),
             invalidation=agent.invalidation,
             invalidation_keys=agent.invalidation_keys,
+            controller=agent.controller,
         ),
         file_hashes=file_hashes(folder),
     )
