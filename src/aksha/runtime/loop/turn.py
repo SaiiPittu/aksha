@@ -47,7 +47,6 @@ from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy.evaluation import summary_refusal
 from aksha.runtime.stop_policy.stack import narrowing_of, prep_for
 from aksha.runtime.stop_policy.types import StopView
-from aksha.runtime.tasks.choices import answer_kinds
 from aksha.runtime.tasks.types import InstanceRef
 from aksha.runtime.tools.loader_added import offered_for_task
 
@@ -61,7 +60,7 @@ def stop_view(setup: LoopSetup, run: str, log: LogView | None = None) -> StopVie
     return StopView(
         setup.view() if log is None else log, setup.tree, run, setup.limits,
         agent_policies=setup.agent.stop_policies, context_policy=setup.policy(),
-        blobs=setup.blobs,
+        blobs=setup.blobs, controller=setup.control(),
     )  # fmt: skip
 
 
@@ -93,12 +92,14 @@ def run_turn(
     step = StepId(ref.run, ref.instance, turn=turn)
     before = as_of(as_of(setup.view(), step), step.compaction())
     prep = prep_for(stop_view(setup, ref.run, before), ref)
-    task = setup.task(ref)
+    controller = setup.control()
+    task = controller.task(ref)
     kinds = setup.artifacts.kinds if setup.artifacts is not None else setup.kinds
+    runtime_only = controller.answer_kinds()  # only the runtime saves these
     writable = {
         n: kinds[n]
         for n in (setup.tree.kind(w) for w in task.writes)
-        if n in kinds and n not in answer_kinds(setup.tree)  # only the runtime saves these
+        if n in kinds and n not in runtime_only
     }
     tools = offered_for_task(setup.registry.offered(task, prep.tools), writable)
     step_policy = model_policy(setup, before, ref.run)
@@ -108,7 +109,7 @@ def run_turn(
             inputs=setup.inputs(ref), prep=replace(prep, tools=None), policy=setup.policy(),
             tools=tools, kinds=setup.kinds, alias=GENERATE, blobs=setup.blobs,
             approve_summary=lambda log: summary_refusal(stop_view(setup, ref.run, log), ref),
-            model_policy=step_policy,
+            model_policy=step_policy, controller=controller,
         )  # fmt: skip
         context = prepared.context
         if isinstance(context, ContextOverLimit):

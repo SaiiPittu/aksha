@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from aksha.runtime.artifacts.ports import BlobStore
     from aksha.runtime.budgets.meter import Meter
     from aksha.runtime.context.types import ContextPolicy
+    from aksha.runtime.controllers.ports import Controller
     from aksha.runtime.events.envelope import NewEvent
     from aksha.runtime.projections.view import LogView
     from aksha.runtime.tasks.tree import CompiledTree
@@ -164,7 +165,8 @@ class StopView:
     ``failed`` holds the instances the evaluation under way has already popped FAIL: the
     Run policy picks none of them again in it (ADR-P15 S6, #95), so an instance the
     rebuild plan still lists ends blocked instead of being re-entered until the loop bound.
-    Evaluation fills it; a caller leaves it empty.
+    Evaluation fills it; a caller leaves it empty. ``controller`` decides the next step
+    (ADR-P32); None is the workflow controller over ``tree``, the permanent default.
     """
 
     log: LogView
@@ -177,6 +179,7 @@ class StopView:
     context_policy: ContextPolicy | None = None
     blobs: BlobStore | None = None
     failed: frozenset[InstanceRef] = frozenset()
+    controller: Controller | None = None
 
 
 # --- verdicts and preparation ----------------------------------------------------------

@@ -65,7 +65,7 @@ from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.execution.ids import highest
 from aksha.runtime.execution.ports import DurableStepExecutor
 from aksha.runtime.execution.types import Deadline, StepId, StepOutput, StepPolicy, StepResult
-from aksha.runtime.finalization.reserve import held_back
+from aksha.runtime.finalization.reserve import held_back_for
 from aksha.runtime.grounding.errors import MintRefused
 from aksha.runtime.grounding.reading import AttemptReader
 from aksha.runtime.grounding.spans import mint_for_result, span_index
@@ -101,7 +101,7 @@ from aksha.runtime.policy.types import Allow, GateInput, StopPolicyNarrowing
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.sandbox.exec import BoxedExec, ExecUnit
 from aksha.runtime.storage.rows import ArtifactRow
-from aksha.runtime.tasks.choices import ANSWER_ONLY, ASK_FIRST, answer_kinds
+from aksha.runtime.tasks.choices import ANSWER_ONLY, ASK_FIRST
 from aksha.runtime.tasks.keys import KEY_INVALID, keys_of, listed_key_refusal
 from aksha.runtime.tasks.types import InstanceRef
 from aksha.runtime.tasks.view import TaskView
@@ -247,7 +247,9 @@ def run_position(
         task=setup.task(ref),
         ceiling=setup.permissions(),
         narrowing=narrowing,
-        meter=held_back(view, setup.tree, ref.run, meter(view, ref.run)).reading(),
+        meter=held_back_for(
+            view, setup.control().finalizers(), ref.run, meter(view, ref.run)
+        ).reading(),
         sources=setup.sources,
         sandbox=setup.sandbox,
         headless=bool(started.get("headless", False)),
@@ -392,12 +394,13 @@ def _dispatched(
         if store is None:
             msg = "this loop was given no artifact store"
             return _shown(ToolOutcome(Err(STORE_UNAVAILABLE, msg)), cap)
-        task = setup.task(ref)
+        controller = setup.control()
+        task = controller.task(ref)
         writes = frozenset(setup.tree.kind(w) for w in task.writes)
-        writer = WriterId(setup.agent.name, ref.task_path, ref.key)
-        runtime_only = answer_kinds(setup.tree)
+        runtime_only = controller.answer_kinds()
         for asked in outcome.saves:
-            name = store.kind_name(asked.kind, writer.agent)
+            name = store.kind_name(asked.kind, setup.agent.name)
+            writer = controller.writer(ref, name)
             if name in runtime_only and asked.answer is None:  # the choice binding (ADR-P04)
                 msg = (f"{name} is saved by the runtime from the person's answer, never by a "
                        f"tool: {ASK_FIRST}")  # fmt: skip
@@ -502,7 +505,7 @@ def _asked(
     options = None
     drawn: tuple[str, ...] = ()
     if declared.options is not None:  # a choice whose options the definition builds
-        options = tuple(declared.options(TaskView(now, setup.tree, ref)))
+        options = tuple(declared.options(setup.control().check_view(now, ref)))
         if not options:
             message = "there is nothing to choose from: finish, and the runtime records that"
             return _shown(ToolOutcome(Err(NOTHING_TO_CHOOSE, message)), cap)

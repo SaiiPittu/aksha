@@ -218,7 +218,7 @@ src/aksha/
 │   │   ├── notices.py                       recitation, change notice, rebuild brief, answers, the CONTINUE reason
 │   │   ├── reentry.py                       resume or fresh per re-entry: the setting, choose_reentry, the session, replay
 │   │   ├── summary.py                       summary_through, summary_request, summarise: the recorded summary step
-│   │   ├── assembly.py                      assemble_context: the request as a pure projection; ContextOverLimit
+│   │   ├── assembly.py                      assemble_context: the request as a pure projection; ContextOverLimit; Frame, workflow_frame
 │   │   └── prepare.py                       prepare_context: assemble, summarise when due, assemble again
 │   ├── loop/                                P06 agent loop and turn
 │   │   ├── __init__.py                      what is built, what is planned
@@ -227,7 +227,7 @@ src/aksha/
 │   │   ├── calls.py                         run_calls, run_position: the gate, the route, the skip rule, through the executor
 │   │   ├── answers.py                       save_from_answer: the runtime saves a declared choice from the person's answer
 │   │   ├── turn.py                          run_turn: prep, context, model step, call positions, the turn end
-│   │   ├── drive.py                         drive, drive_pass, control_point, LoopDriver (the RunDriver recovery calls)
+│   │   ├── drive.py                         drive, drive_pass, control_point, LoopDriver (the RunDriver recovery calls); acts on the recorded decision
 │   │   └── tier.py                          http_for, exec_for, with_records: tier 3 per call attempt, records on the step
 │   ├── sandbox/                             P12 sandbox, P28 environment images (tier 3's port and refuse backend)
 │   │   ├── __init__.py                      what is built, what is planned
@@ -268,13 +268,19 @@ src/aksha/
 │   │   ├── __init__.py                      what is built, what is planned
 │   │   ├── types.py                         StopPolicyOptIn and its four constructors, StopCandidate, StopView, Verdict, Prep, StopDecision, Hold
 │   │   ├── ports.py                         StopPolicy (Protocol): prepare, judge, limit
-│   │   ├── errors.py                        StopRefused: run_not_open, evaluation_loop
+│   │   ├── errors.py                        StopRefused: run_not_open, evaluation_loop, decision_mismatch
 │   │   ├── core.py                          RunPolicy, TaskPolicy, InterruptPolicy; the budget, turn and stop-veto limits
 │   │   ├── builtins.py                      GoalPolicy, PlanPolicy, ForcedToolPolicy, TodoReminderPolicy, build
-│   │   ├── stack.py                         derive_stack, task_group, compose_prep, prep_for, narrowing_of
+│   │   ├── stack.py                         derive_stack (levels from the controller), controller_of, task_group, compose_prep, prep_for, narrowing_of
 │   │   ├── hold.py                          hold_reason (S1 scopes), rebuild_blocked, held_auto_starts (TC-4 audit)
 │   │   ├── evaluation.py                    evaluate_stop: hold first, judge inner to outer, limits outer to inner; pure
-│   │   └── commit.py                        commit_stop_decision: the one U3 transaction
+│   │   └── commit.py                        commit_stop_decision: the one U3 transaction; recorded_decision: the recorded decision wins
+│   ├── controllers/                         P32 one runtime, two controllers (stages 1 and 2: the workflow controller)
+│   │   ├── __init__.py                      what is built, what is planned
+│   │   ├── ports.py                         Controller (Protocol): levels, task, writer, check_view, answer_kinds, finalizers, ending, turns_used, frame
+│   │   ├── types.py                         Levels, Ending
+│   │   ├── resolve.py                       controller_for: the given controller, else the workflow one over the tree
+│   │   └── workflow.py                      WorkflowController: the Task tree and scheduler behind the protocol, unchanged in behaviour
 │   ├── cancellation/                        P18 cancellation
 │   │   ├── __init__.py                      what is built, what is planned
 │   │   ├── types.py                         StopScope, StopRequestView, StopHold, HeldStart, KillPolicy
@@ -338,7 +344,7 @@ src/aksha/
 │   │   ├── types.py                         UnknownEntry, Finalizing, the reserve's placeholder shares
 │   │   ├── state.py                         finalizing: the run.finalizing fact read back (D4)
 │   │   ├── unknowns.py                      unknowns, entries, unknown_reads: explicit unknowns as a projection
-│   │   ├── reserve.py                       finalizer_paths, reserve_for, held_back: the reserved budget (D5)
+│   │   ├── reserve.py                       finalizer_paths, reserve_for, reserve_of, held_back, held_back_for: the reserved budget (D5)
 │   │   └── finalize.py                      finalize_facts: run.finalizing and the voids it implies; pure
 │   ├── timers/                              P25 durable timers and time as a recorded input
 │   │   ├── __init__.py                      a timer is a fact on the injected clock; the date is a read

@@ -40,6 +40,7 @@ Every policy is a frozen dataclass and reads only the ``StopView`` and the candi
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from aksha.runtime.budgets.limits import (
     limit_reached,
@@ -215,9 +216,14 @@ class InterruptPolicy:
 
 @dataclass(frozen=True)
 class TaskPolicy:
-    """One Task instance (module doc)."""
+    """One Task instance (module doc).
+
+    ``actor`` marks the level an actor's DONE or FAIL pops the stack back to (ADR-P32 D11,
+    site 3): evaluation finds it by this marker, not by the class.
+    """
 
     instance: InstanceRef
+    actor: ClassVar[bool] = True
 
     @property
     def ref(self) -> str:

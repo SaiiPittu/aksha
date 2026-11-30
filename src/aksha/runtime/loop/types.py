@@ -23,6 +23,8 @@ from aksha.runtime.artifacts.types import ArtifactKind
 from aksha.runtime.budgets.types import Limits
 from aksha.runtime.context.reentry import ReentrySetting
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy, effective_policy
+from aksha.runtime.controllers.ports import Controller
+from aksha.runtime.controllers.resolve import controller_for
 from aksha.runtime.definitions.types import Agent
 from aksha.runtime.grounding.ports import RecordReader
 from aksha.runtime.models.calls import FastAnswers
@@ -141,6 +143,8 @@ class LoopSetup:
     ``lifetimes`` maps a record collection to its source's freshness lifetime in seconds
     (ADR-P25 D3); a step that reads such a record schedules its recheck. Empty by default:
     the agent's own sources' lifetimes are added to it (:meth:`record_lifetimes`).
+    ``controller`` decides the next step and scopes each actor (ADR-P32); None is the
+    workflow controller over ``tree``, the permanent default (:meth:`control`).
     """
 
     store: EventStore
@@ -171,6 +175,11 @@ class LoopSetup:
     """The fast-class answers each run has had (``models.calls.FastAnswers``): a process
     that builds a setup per pass passes one instance to all of them, so every tool step of a
     run, a retried attempt included, asks each fast request once."""
+    controller: Controller | None = None
+
+    def control(self) -> Controller:
+        """The controller of this setup's runs: its own, else the workflow over ``tree``."""
+        return controller_for(self.tree, self.controller, agent=self.agent.name)
 
     def record_lifetimes(self) -> Mapping[str, int]:
         """The agent's sources' lifetimes by collection, then ``lifetimes`` over them."""
@@ -185,8 +194,8 @@ class LoopSetup:
         return load_view(self.store, self.owner)
 
     def task(self, ref: InstanceRef) -> Task:
-        """The declared Task of ``ref``."""
-        return self.tree.node(ref.task_path).task
+        """What ``ref`` may do, as the controller scopes it: under a workflow, its Task."""
+        return self.control().task(ref)
 
     def permissions(self) -> Permissions:
         """The run ceiling: the declared one, or the agent's whole list."""
