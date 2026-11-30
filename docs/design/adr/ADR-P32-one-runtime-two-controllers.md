@@ -1,0 +1,315 @@
+# ADR-P32: One runtime, two controllers (lean: the runtime keeps every guarantee and is written once; a controller only decides a log's next step, writes nothing, and comes in two kinds, `workflow` and `agent`, named by the agent definition with `workflow` as the permanent default)
+
+*Intermediate design as of 1 Dec 2026. Status: Proposed. This is a design record, not a description of shipped code: nothing in it is built. The Research agent and the Patent agent named below are example agents for Stillroom, a fictional hardware venture; the toy agent is the test agent under `tests/fixtures/agents/toy/`. Decision numbers refer to the [decisions log](../04-decisions-log.md); ADR-PNN IDs name the primitives listed in the [catalogue](../03-primitives.md). File paths are under `src/aksha/runtime/` unless they start with `src/aksha/` or `tests/`; they were read at commit `0ba2f2f`, and line numbers are left out because they move.*
+
+## Status
+
+Proposed, 1 Dec 2026. This record is stage 0 of the staged plan below. It writes down the design for running every agent under either of two controllers on one runtime, and the twelve open decisions T1 to T12 that go with it. None of T1 to T12 is answered by the maintainer yet: each carries the recommended answer, marked "recommended default, pending owner review", and the build follows that answer until the maintainer decides otherwise. No decisions-log entry covers this record. T1 must be answered before this record is accepted, and T6 before stage 4.
+
+## Terms
+
+| Word | Meaning here |
+|---|---|
+| Log | One conversation's append-only record: an agent's, a subagent's or a workflow's. |
+| Log tree | A root log and its child logs, linked by recorded spawn and return events. |
+| Wake | One run of a log, from a message or a source change until it pauses. A wake is a run. |
+| Actor | Whoever takes the next model turn: `main`, a Task instance such as `compare[C1]`, or a child such as `sub_t41_c02`. |
+| Controller | What decides a log's next step. A definition names one: `workflow` or `agent`. |
+| Kernel | The runtime loop around the controller: holds, decide, check, record, run one step. |
+| Milestone | A named output with a code check. Both styles declare them. |
+| Person point | A named place where an actor may ask the person: a question or a choice. |
+| Sealed | A child log that has returned. Nothing is appended to it again. |
+
+## Context: what breaks without it
+
+Aksha runs its example agents as Task trees walked by a scheduler: code decides the next step. The maintainer wants the same runtime to run a free agent, where the model decides the next step, with the same guarantees, and wants Research and Patent to run as agents. Some agent authors want a fixed sequence; others want the model to choose.
+
+| Without it | What happens | ADR affected |
+|---|---|---|
+| Two engines, one per style | They drift: one gets the approval rule right and the other quietly does not; one resumes to the same bytes and the other asks the model again | ADR-P15, ADR-P16, ADR-P02 |
+| An agent that writes its own events | A swapped decider can skip the policy gate, the outbox or the stop gate, because the guarantee lives in the code it replaced | ADR-P11, ADR-P03, ADR-P16 |
+| A decider that reads the clock or a random value | A resume or an audit computes a different next step from the same log prefix | ADR-P02, ADR-P22 |
+| An agent with an empty Task tree on today's kernel | Tree readers see nothing: the finalization reserve is empty, a partial wake ends with no unknowns (against ADR-P24 D6), and the choice binding lets the model save a choice kind itself | ADR-P14, ADR-P24, ADR-P17 |
+
+## Decision
+
+### The idea
+
+1. **D1, two parts, one pluggable.** The runtime is everything that makes a step trustworthy: the log tree, the policy gate, approvals, the outbox, artifacts and citations, invalidation, the stop gate and its checks, budgets, recording and crash-safe resume. It is written once. The controller decides a log's next step, and nothing else. It never writes to the log.
+2. **D2, two controllers.** `workflow` is the current Task tree and scheduler, unchanged in behaviour. `agent` is the model deciding turn by turn: it calls tools, spawns subagents, asks the person at a declared point, and calls `finish`. There is no third `hybrid` value. A workflow whose nodes are agents is the workflow controller; an agent that wants a fixed sequence for one part runs a workflow as a tool (`run_workflow`).
+3. **D3, every write comes from the kernel.** The kernel takes the controller's answer, checks it, records it and runs the one step it allows. Swapping the controller cannot weaken a guarantee, because no arrow into the log starts at a controller.
+
+```mermaid
+flowchart TD
+    L[(Log tree: facts only)] --> V[Projection of one log]
+    V --> C{Controller}
+    C -->|workflow: walks the declared Tasks| D[Next step]
+    C -->|agent: reads the recorded model reply| D
+    D --> K[Kernel: holds, stop gate, policy gate, limits]
+    K -->|record the decision| L
+    K --> X[One durable step: model turn, tool call, child]
+    X -->|record the result| L
+```
+
+Caption: the controller reads a projection and proposes; only the kernel writes, so both controllers pass through the same checks.
+
+4. **D4, the seam already exists.** The scheduler is reached only through the stop-policy stack (`stop_policy/stack.py`, `stop_policy/core.py`), and every stack level reads data only: `StopView` holds no store, clock, model or randomness (`stop_policy/types.py`). The driver never picks work itself (`loop/drive.py`). The controller seam is a narrowing of that stack, not a new layer.
+5. **D5, both controllers write the same events into the same log tree.** A subagent, a workflow node and a workflow started by an agent are the same thing to the tree: a child log.
+
+### The controller interface
+
+6. **D6, eleven methods, internal in version 1.** The controller answers who decides the next step, what one actor may do, what that actor sees, and what it does at a wake. Authors pick a controller by name in the definition and never implement one; the protocol stays internal in version 1. The shapes are in "Interface" below.
+
+| Method | Workflow controller | Agent controller |
+|---|---|---|
+| `levels` | The current `RunPolicy` and `TaskPolicy`, unchanged | `AgentRunPolicy` pushes `main`; `LogPolicy` runs the stop gate on `finish` |
+| `task` | The actor's declared `Task` | A `Task` built from the definition, the loaded tools and the milestones |
+| `writer` | `WriterId(agent, task_path, key)`, as now | The milestone that saves the kind, so a child saving a kind writes the same slot as `main` |
+| `check_view` | `TaskView`, as now | `MilestoneView` |
+| `approval_view` | `TaskView` over the tree, or the raw log with no actor, as now | The same `MilestoneView` the request was signed with |
+| `answer_kinds` | `tasks/choices.answer_kinds(tree)`, as now | The union of the milestones' `asks` save kinds |
+| `declared_choice` | The Task's interrupt at that point | The milestone's `asks` at that point |
+| `ending` | Blockers and unknowns from `run_state`, as now | Unmet required milestones as unknowns; blocked items as blockers |
+| `frame` | Read block, Task brief, key and rebuild notices | Latest summary, the tail across wakes, the pinned block |
+| `on_wake` | Re-enter the stale writers' nodes, resume or fresh | One notice turn, with the stale inputs masked |
+
+7. **D7, shared code stays shared.** What is the same for both controllers is a module function, not a controller method: `finalization.reserve_for(definition.milestones, allowed)` (the reserve over finalizer milestones), `contract_table(definition)` (one table printed from the milestones) and `child_result(log)` (a returned child's outcome and saved refs).
+8. **D8, `Task` is the scope.** Everything the gate and the registry read from a speaker is a `Task` value: layer 3 refuses a tool outside `task_tools(task)`, which reads only `task.tools` and `task.interrupt` (`policy/gate.py`, `policy/permissions.py`), and `Task` is a frozen dataclass that nothing forces to live in a tree (`tasks/types.py`). So the agent controller hands the runtime a real `Task` per actor, and the gate's layers, the outbox and the store are not edited. A separate `Scope` type is added the first time a field cannot fit on `Task`.
+9. **D9, the choice binding goes through the controller.** Today the `answer_only` refusal, the writable-kind filter, the answer save and the options builder all read the Task tree (`loop/calls.py`, `loop/turn.py`, `loop/answers.py`, `tasks/choices.py`). On an empty tree the set of answer kinds is empty, so a model could save a choice kind itself and satisfy an order rule that rests on it. All four sites call `controller.answer_kinds` and `controller.declared_choice` instead.
+10. **D10, one actor may have more than one person point.** `Task.interrupt` holds one declaration, but Patent as an agent gives `main` two: extraction asks for a missing detail, and selection is a choice with options and saves. `Task` gains `interrupts: tuple[NamedInterrupt, ...]`; the workflow loader fills it with one entry named after the Task, so the workflow controller sees the same single point as now. `ask` takes a `point` argument, required when the actor has more than one, the gate refuses a point the `Task` does not declare, and `interrupt.raised` records the point name (T10).
+
+### The kernel changes at seven sites
+
+11. **D11, the kernel's order is unchanged.** `evaluate_stop` keeps its order: holds first, then the generic candidate kinds (fault, overflow, malformed reply, resumed turn, pending person input), then `judge`, then limits, then one transaction with `stop.decided` last (`stop_policy/evaluation.py`). Seven sites change:
+    1. `derive_stack` calls `controller.levels` instead of building `RunPolicy` and calling `task_group` (`stop_policy/stack.py`).
+    2. The PUSH branch reads the group and the enter-or-re-enter answer from `controller.levels` instead of `task_group` and `run_state` (`stop_policy/evaluation.py`).
+    3. The DONE and FAIL pop finds the actor's level by an `actor` marker that `TaskPolicy` and `LogPolicy` both set, not by `isinstance(p, TaskPolicy)`.
+    4. **The recorded decision wins.** `commit_stop_decision` suppresses `AlreadyRecorded` and returns a bool without comparing the two decisions, and `_advance` acts on its in-memory decision (`stop_policy/commit.py`, `loop/drive.py`). It returns the recorded decision instead, and the kernel always acts on it. It raises `decision_mismatch` only when the two decisions read the same prefix (`seq_read` equal) and still differ, which is a purity bug. A losing pass that read a later prefix, for example after a person's answer committed between the two passes, legitimately decides differently and must not raise.
+    5. `held_back` takes `finalization.reserve_for(milestones, ...)` instead of reading the tree for finalizers (`finalization/reserve.py`), so an agent with an empty tree keeps its reserve.
+    6. `_ending` takes `controller.ending(view, run)` instead of `run_state` and `unknowns_at_end`, so a partial agent wake still ends with explicit unknowns (ADR-P24 D6).
+    7. The turn number recorded with CONTINUE counts across the log under the agent controller, not only within one run (`budgets/limits.py`), so two wakes on one log never share a step key.
+12. **D12, one decision vocabulary.** The existing verdicts cover every decision either controller makes. The agent controller parses the model's reserved calls into these same decisions, so the kernel has one code path for spawning, asking and finishing, whoever chose it.
+
+| Decision | Verdict | Workflow controller | Agent controller |
+|---|---|---|---|
+| Turn | CONTINUE with an actor | A leaf Task instance takes a turn | `main` or a child takes a turn |
+| Spawn | PUSH, or a spawn hold | Enter a Task instance; later, open a node's child log | The model called `spawn_subagent` or `run_workflow` |
+| Wait | HOLD | A person, an approval, a budget grant | The same, or children not yet returned |
+| Ask | HOLD on an interrupt | A declared choice or question | The model called `ask` with a point |
+| Finish | the `finish` candidate | The scheduler says the tree is done | The model called `finish` |
+| Pause | STOP `open` | Never | A text-only reply in a wake the person started |
+| End | STOP with an outcome | complete, partial, blocked, failed | The same |
+
+13. **D13, the purity rule.** A controller reads only the log and the definition. It imports nothing from `storage/`, `models/`, adapters, `time`, `random` or `uuid`, and an architecture test enforces it, as `tests/architecture/` already does for world data. Time reaches a controller only as recorded facts such as `timer.fired`. Model output reaches it only as recorded step results: the model is the one nondeterministic call, recorded once and replayed. So the same log prefix gives the same decision on every process, every resume and every audit.
+
+### Guarantees in each mode
+
+14. **D14, the kernel keeps every guarantee; the controller changes only what it hands over.** Every row below is runtime code both controllers pass through. "Same code" means no branch on the controller kind.
+
+| Guarantee | Same code? | What the agent controller hands it |
+|---|---|---|
+| 1. Policy gate | Yes | The synthesised `Task` |
+| 2. Approvals | Yes, via `approval_view` | The view it signed with |
+| 3. Person's choices | Yes, from stage 7 | Milestone `asks`, by point name |
+| 4. Order rules | Yes, for `order` | Declared `order` rules only |
+| 5. Outbox | Yes | Nothing new |
+| 6. Citations | Yes, from stage 4 | Spans keyed by log |
+| 7. Invalidation | The plan, yes; reopening is per controller | A log-grouped wake with stale inputs masked |
+| 8. Checks and stop gate | Same check functions | `MilestoneView`, owner-wide slots |
+| 9. Finalization reserve | Yes, via `reserve_for` | Finalizer milestones |
+| 10. Headless | Yes | The log's first-wake value |
+| 11. Provenance | Yes | `origin` on every call |
+| 12. Resume | Yes | One open run per log |
+| 13. Replay | Yes | Log-wide turn numbers |
+| 14. Budgets | Yes | Per wake; children spend from it |
+
+The detail behind the rows:
+
+1. Policy gate. Layer 3 reads the synthesised `Task`. `tool_search` changes what the model sees, never what the gate allows. New tools (`spawn_subagent`, `run_workflow`, `tool_search`) are registered only in agent-controller definitions, because the definition hash includes the tool registry's hash; stages 6 and 9 prove the workflow definitions' hashes are unchanged.
+2. Approvals. A signature binds the exact action, recipient and target versions (ADR-P17). The body is rebuilt in three places, each with its own view: the request, edit and handoff, and the outbox worker's delivery re-check. All three call `controller.approval_view`. The shared suite includes an approval rule whose `facts` reads the view, verified at request, edit, handoff and delivery under both controllers.
+3. Person's choices. Code builds the options, the runtime saves the answer, and a tool save of a choice kind is refused `answer_only`. Under the agent controller the choice sits on a milestone's `asks`, and `ask` names the point (D9, D10).
+4. Order rules. Under the workflow controller the scheduler enforces `needs`, plus declared `order` rules. Under the agent controller only declared `order` rules apply, as policy-gate refusals; approval before a send is the approval route.
+5. Outbox. The entry commits with the decision and sends exactly once (ADR-P03). Effects are never offered to a child.
+6. Citations. Shown spans are keyed by run and instance today, and by log key from stage 4, so a citation of a span shown in wake 1 passes in wake 3.
+7. Invalidation. The plan reads recorded reads and writer keys, not the tree (ADR-P05). Each stale writer maps to the log that saved it; if that log is sealed, the nearest unsealed ancestor is woken instead, once, and never while a person's stop holds it (T4). For an agent log, the rebuild run is that wake. Two rules are new: a per-input read generation, so a version saved in the notice turn does not still list the stale version read in an earlier wake (T5), and stale-read rules, so a redo cannot rest on stale content still in the window.
+8. Checks and stop gate. Under the workflow controller each Task's `done` runs on its instance. Under the agent controller every required milestone runs on `finish`, freshness first; three refusals end the wake partial or blocked, never complete. The check functions are the same, reading a `MilestoneView` whose `latest` spans the owner's slots.
+9. Finalization reserve. Held for finalizer Tasks or `finalizer=True` milestones by the shared `reserve_for`. At the reserve the offered tools stay the same, and the gate refuses spending from it (`reserve_held`), except a finalizer milestone's save and `finish`.
+10. Headless. Fixed at the run's start under the workflow controller. Under the agent controller it is fixed on the log's first wake and copied to every wake and child; a different value is refused `headless_mismatch`.
+11. Provenance. Every tool call's `step.started` records where it came from: `model` with the reply step, `code` with the decision, or `person` with the command. Text that code builds, such as a node's request or a rebuild brief, is recorded `origin: code`. Only a person's command counts as an approval or an answer.
+12. Resume. The recorded decision is read back and recorded steps return their results (ADR-P02). Under the agent controller a definition change ends only the wake, and the log stays wakeable. At most one run is open per log, so a resume never finds two writers.
+13. Replay. Model steps are answered by step key, and a request whose hash differs is refused `replay_mismatch` (ADR-P22). Turn numbers count across the log under the agent controller. The audit added in stage 5 does two things: the purity architecture test, and re-deriving each recorded stop decision from its log prefix. Under the agent controller this checks the harness, not the model: the model's choices are recorded inputs.
+14. Budgets. Per run under the workflow controller, with children as instances of the run. Per wake under the agent controller; children spend from the root's wake; there is no lifetime ceiling.
+
+### The definition names its controller
+
+15. **D15, one definition format, one contract.** An author writes one definition. It names a controller and declares the same contract either way: what the agent produces, which check decides each output is done, where the person is asked, and which orders code enforces. Only the workflow style adds how each step runs. The contract part of a Task gets a name, `Milestone` (see "Interface"). Workflow milestones are derived from the Tasks, with `finalizer` carried over.
+16. **D16, the `controller` field defaults to `workflow`, permanently.** The default never changes; it is a definition setting, not a migration flag. Research and Patent set `controller="agent"` explicitly when they switch. The resolved controller is added to the definition hash when it is not `workflow`, as the hash already does for resolved settings no file of the agent shows (`definitions/hashing.py`), and `run.started` records it. So a log never resumes under a different controller: `resume_refusal` compares the hashes, and a definition that does not set the field cannot change controller silently.
+
+| `Agent` field | Workflow | Agent |
+|---|---|---|
+| `controller` | `"workflow"`, the permanent default | `"agent"`, set explicitly |
+| `tasks` | the tree, unchanged | empty |
+| `milestones` | derived from the Tasks | declared |
+| `order` | optional extra tool-level orders | the only enforced orders |
+| `pins` | unused | kinds shown in the pinned block |
+| `subagents` | unused | optional `max_children`, `max_parallel`, `max_depth` |
+| `workflows` | optional | workflows this agent may run as tools |
+
+17. **D17, what never goes in the contract.** Approval points live on the tool (`ApprovalRule` and an outbox effect on the tool spec), and citation rules live on the artifact kind. The runtime already owns both.
+18. **D18, an enforced order is a policy-gate refusal named by tool.** For example `Requires(tool="fill_form", saved="patent.selection", key_in="/selected", refusal="not_selected")`. The rule is only as strong as the choice binding under it: it holds because a tool cannot save a choice kind (D9).
+19. **D19, one contract table per definition.** The loader prints one table per definition, whatever the controller, through `contract_table(definition)`, generalising today's state table: milestone, writes, after, for each, check (its name and docstring's first line), person point, and enforced ("scheduler", the `order` rule, or "free"). Plus one lifecycle table shared by every log: working; waiting for an answer, a choice or an approval; open, complete, partial, blocked or failed. "Next action" is the scheduler's next pick under the workflow controller and the model's latest plan under the agent controller. `aksha status` lists unmet, stale or unvalidated required milestones as a set, labelled status, never as the next action; the harness never picks the next step under the agent controller, and `after` is documentation only there.
+
+Worked example, toy numbers. The toy agent summarises three notes, one `line` per note and then one `summary`. Its workflow definition has a `collect` Task per note and a `summarise` Task that needs `collect`; the derived milestones are `collect` (writes `line`, for each note, check `line_saved`) and `summarise` (writes `summary`, after `collect`, check `summary_saved`). An agent-style toy would declare the same two milestones, with `summarise` marked `finalizer=True`. Under the workflow controller the scheduler enters `collect[n1]` to `collect[n3]` and then `summarise`. Under the agent controller the model saves three lines and calls `finish` after turn 4 without a summary. The stop gate runs both checks on `finish`, `summary_saved` fails, and the kernel records CONTINUE for turn 5. With a 6-turn budget and 1 turn held for the finalizer, any call in turn 5 other than saving `summary` or `finish` is refused `reserve_held`. If the model still does not save it, the wake ends partial with `summarise` as an explicit unknown, never complete.
+
+## Alternatives considered
+
+| Option | What it is | For | Against | Verdict |
+|---|---|---|---|---|
+| A. Two engines, one per style | A workflow engine and a separate agent loop | Each is simple on its own | Every guarantee is written twice and drifts | Rejected |
+| B. A `hybrid` controller value | A third kind that mixes code and model decisions | One name for a mixed agent | A third set of rules; composition (a workflow of agents, an agent running a workflow) already covers it | Rejected |
+| C. Controllers implement the guarantees | Each controller calls the gate, the outbox and the store itself | Flexible | Swapping the controller can drop a guarantee; the shared suite cannot prove a controller it does not own | Rejected |
+| D. A public controller protocol in version 1 | Authors write their own controllers | Extensible | Purity and the guarantee suite would have to hold for code the project does not see | Deferred; internal in version 1 |
+| E. A separate `Scope` type for an actor now | A new type instead of `Task` | Room to grow | Every field it needs fits on `Task` today | Deferred until a field does not fit (T10) |
+| F. The controller seam on the stop-policy stack, the kernel writing everything (lean) | D1 to D19 | Reuses an existing pure seam; one guarantee suite proves both controllers | Seven kernel sites change; the definition format grows | Chosen |
+
+## Interface
+
+```python
+# aksha/runtime/controllers/ports.py (proposal; design only; names are placeholders)
+class Controller(Protocol):
+    kind: ClassVar[Literal["workflow", "agent"]]   # recorded on each wake's run.started
+
+    # Who decides: the stop-policy levels whose judge() picks the next step
+    def levels(self, view: StopView, actor: InstanceRef | None) -> Levels: ...
+
+    # What one actor may do, and what its checks and approvals read
+    def task(self, actor: InstanceRef) -> Task: ...
+    def writer(self, actor: InstanceRef, kind: str) -> WriterId: ...
+    def check_view(self, log: LogView, actor: InstanceRef) -> TaskView | MilestoneView: ...
+    def approval_view(self, log: LogView, run: str | None, actor: str | None) -> Any: ...
+
+    # The person's choices: kinds only the runtime saves, and where they are declared
+    def answer_kinds(self) -> frozenset[str]: ...
+    def declared_choice(self, actor: InstanceRef, point: str) -> DeclaredInterrupt | None: ...
+
+    # How a partial or blocked wake ends
+    def ending(self, view: StopView, run: str) -> Ending: ...
+
+    # What it sees, and its duty at a wake
+    def frame(self, log: LogView, actor: InstanceRef, turn: int) -> Frame: ...
+    def on_wake(self, log: LogView, cause: WakeCause) -> WakePlan: ...
+
+
+# aksha/runtime/definitions/types.py (proposal; design only)
+@dataclass(frozen=True)
+class Milestone:
+    name: str                              # also the slot owner for writer()
+    writes: tuple[str, ...]                # kinds this milestone saves
+    check: Check                           # the current done= function, unchanged
+    for_each: KeySource | None = None      # one check per key, like Task.per
+    after: tuple[str, ...] = ()            # documented order; enforced only by workflow
+    asks: DeclaredInterrupt | None = None  # a person point named after the milestone
+    on_item_blocked: Literal["block", "partial"] = "block"
+    finalizer: bool = False                # the budget reserve is held for it
+    required: bool = True
+```
+
+`levels` returns the root level, the actor's group and the enter-or-next answer for a child in one value. `Frame` is the head messages, the turns shown, the pinned block and the reads the rendering showed.
+
+## Staged plan
+
+Each stage is one pull request, and every stage keeps main green: the full suite passes, and until stage 16 the Research and Patent recordings and transcripts are byte-identical, because their shipped folders are not edited. Estimates are working days for one engineer with coding agents, including tests and review.
+
+| Stage | What lands | Proof it must show | Days |
+|---|---|---|---|
+| 0 | This ADR | The maintainer's review, with T1 answered | 1 |
+| 1 | Protocol; `WorkflowController` over the current policies; the three stack sites; the recorded decision wins | Whole suite unchanged, no transcript diff; a forced race on the same prefix acts on the recorded decision; a race on a later prefix does not raise | 2 |
+| 2 | `task`, `writer`, `check_view`, `reserve_for`, `frame` through the controller | Byte-identical requests in every transcript test | 2.5 |
+| 3 | Definition format: `Milestone`, the new fields, derived milestones, the contract table, the controller in the hash when not `workflow` | README tables identical for the current agents; definition hashes unchanged | 2 |
+| 4 | Log key: an optional `log` on `run.started` (T6 answered); `log_key`; four readers by it | Workflow suites unchanged and no reader called with a set `log`; a save in wake 2 carries a wake-1 read | 2 |
+| 5 | Determinism: architecture test on the controllers; re-derive each recorded stop decision in CI | Every golden fixture re-derives; a seeded clock read in a controller fails | 1 |
+| 6 | Artifact tools with recorded reads; `tool_search` | A read shows in lineage; the gate never widens; a replay loads the same tools; workflow definition hashes unchanged | 2.5 |
+| 7 | Agent controller, one wake, on the toy: policies, synthesised `Task`, named interrupts, milestones, stop gate, `MilestoneView`, `open`, `reserve_held`, `ending`, order rules, choice binding, `approval_view`, tree readers mapped | No wake ends complete with a check failing; `not_selected` refusals; a model save of a choice kind refused `answer_only`; an approval rule whose `facts` reads the view verifies at request, edit, handoff and delivery; a sentinel tree that raises on every attribute is never touched; every check passes a `MilestoneView` conformance test | 6.5 |
+| 8 | Wakes: the router stamps `log`, one open run per log, log-wide turns, replay over a log, headless per log, rolling summaries, the pinned block | A mid-turn crash resumes to the same bytes; two wakes on one log give distinct step keys and replay answers each once; a 300-turn fake log compacts three times; a definition change ends only the wake | 5 |
+| 9 | Child logs for subagents: spawn hold, `child.*` events, sealing, `abandoned`, provenance, limits, cycle and asking rules | A kill during spawn or return leaves one child and one return; a fan-out with no limit ends on budget; workflow definition hashes unchanged | 5.5 |
+| 10 | Invalidation: the rebuild run as the agent's wake, grouped and keyed per log; nearest unsealed log; per-input read generation; stale-input masking; `stale_input_unread` | A crash between change and wake wakes once; a redo is not born stale; a redo that does not re-read the changed input is refused; a message sent during a stale wake opens no second run; an attended log still routes a send to approval | 4.5 |
+| 11 | Shared guarantee suite under both controllers, the toy green under both | Suite green twice | 2 |
+| 12 | Narrowed lineage, if the maintainer decides for it | Amended-answer and new-hit eval cases | 1.5 |
+| 13 | `agents/research_agent/` beside the unchanged Research (T8, T12) | Research and scripted eval sets pass under the agent definition; the shipped Research hash unchanged | 4.5 |
+| 14 | `agents/patent_agent/` beside the unchanged Patent | Patent and portfolio eval sets pass; the shipped Patent hash unchanged | 7 |
+| 15 | Per-log hash chain, schema 3 (T1) | Each log verifies alone; a version 2 store refused `schema_mismatch` | 2.5 |
+| 16 | Switch which definition the router serves, re-record, regenerate fixtures once | `make demo`; every eval set reported; decision re-derivation green; the workflow Research and Patent scripted eval sets still pass in CI under the workflow controller | 2.5 |
+| 17 | Workflow nodes as child logs (T9) | Task suites pass with each node a child log | 4 |
+| 18 | `run_workflow`, `workflows=`, nesting defaults | An example workflow run by an agent gives one child log and one result | 2 |
+
+Stages 0 to 16, the path to switching Research and Patent, are about 54.5 working days; stage 12 drops out if narrowed lineage is not chosen. Composition, stages 17 and 18, adds about 6 days and hangs off stage 11, not off the switch path.
+
+```mermaid
+flowchart LR
+    S0[0 ADR] --> S1[1 Seam]
+    S1 --> S2[2 Scope and frame]
+    S2 --> S3[3 Definition]
+    S3 --> S4[4 Log key]
+    S4 --> S5[5 Re-derive]
+    S4 --> S6[6 Artifact tools]
+    S5 --> S7[7 Agent on toy]
+    S6 --> S7
+    S7 --> S8[8 Wakes]
+    S8 --> S9[9 Child logs]
+    S8 --> S10[10 Invalidation]
+    S9 --> S11[11 Shared suite]
+    S10 --> S11
+    S11 --> S12[12 Lineage]
+    S12 --> S13[13 Research agent]
+    S13 --> S14[14 Patent agent]
+    S14 --> S15[15 Chain]
+    S15 --> S16[16 Switch]
+    S11 --> S17[17 Nodes as logs]
+    S17 --> S18[18 run_workflow]
+```
+
+Caption: stages 1 to 5 change no behaviour and make the current workflow runs re-derivable from their logs, so they are worth landing even if everything after slips; a dark agent controller runs end to end on the toy after stage 7.
+
+How main stays green:
+
+1. The definition hash covers every file in the agent folder, so stages 13 and 14 add the agent definitions beside the unchanged workflow ones, and stage 16 swaps which one the router serves. New tools are registered only for agent definitions, so the shipped definitions' tool hashes do not move either.
+2. The agent controller runs only for the toy, the test agents under `tests/` and the two sibling folders until stage 16.
+3. The per-log chain lands in stage 15, right before the switch, so golden fixtures are regenerated once, in stage 16. If stage 15 alone forces a regeneration, stages 15 and 16 merge.
+4. From stage 5 the decision re-derivation runs in CI; from stage 11 the shared guarantee suite runs under both controllers.
+5. The workflow controller keeps `(run, instance)` and rebuild runs until stage 17.
+6. After stage 16 the workflow Research and Patent definitions stay in the repository, and their scripted eval sets keep running in CI under the workflow controller.
+
+## Open decisions T1 to T12
+
+None of these is answered by the maintainer. Each answer below is the **recommended default, pending owner review**; the build follows it until the maintainer decides.
+
+| # | Decision | Answer (recommended default, pending owner review) |
+|---|---|---|
+| T1 | A hash chain per log is wanted. May it land late, in stage 15 just before the switch, rather than first? Needed before this ADR is accepted. | Yes, land it in stage 15: no controller needs it to work, and landing it first regenerates every fixture before any behaviour exists to test. Recommended default, pending owner review. |
+| T2 | Children are their own logs but run inside the parent's wake: their spend is the wake's, recovery resumes them with it, and open children return `abandoned` when it ends. | Yes: it keeps child logs and gets budget and recovery right with no new code. Recommended default, pending owner review. |
+| T3 | Seal a child log when it returns; redoing its work is a new child, `#2`, that may continue from the sealed one. | Yes: closed logs verify once, and lineage cuts at a new log for free. Recommended default, pending owner review. |
+| T4 | A stale writer wakes the nearest unsealed log, or always the root. | The nearest unsealed log: finer than the root, and still safe because a sealed child is never woken. Recommended default, pending owner review. |
+| T5 | Add the per-input read generation and the stale-read rules in stage 10, even while narrowed lineage is undecided. | Yes: without them an agent's redo is stale the moment it is saved, or rests on stale content in its window. Recommended default, pending owner review. |
+| T6 | Event shapes: wake and pause as fields on `run.started` and `run.ended` (with `open`), and `child.*` events instead of `subagent.*`. Needed before stage 4. | Yes, while nothing is built. Recommended default, pending owner review. |
+| T7 | Asking flows down from the top: a `run_workflow` child may ask the person only if the calling definition allows it, and a subagent may call `run_workflow` only if its definition allows it. | Yes, both off by default. Recommended default, pending owner review. |
+| T8 | Rewrite Research's empty-comparison check to count only selling pages, in the agent-style folder only. | Yes, in stage 13. Recommended default, pending owner review. |
+| T9 | Workflow nodes become child logs in stage 17, off the switch path; until then the workflow controller keeps `(run, instance)` and rebuild runs. | Yes. Recommended default, pending owner review. |
+| T10 | Two person points on one actor: named interrupts on `Task` and a `point` argument to `ask`, or a separate `Scope` type now. | Named interrupts on `Task`: the field fits, and the workflow loader fills one entry, so nothing changes for workflows. Recommended default, pending owner review. |
+| T11 | A person's message during a stale wake: refuse it `lane_required`, as for a busy session, or queue it as person input into that wake. | Refuse it in version 1: it reuses an existing refusal, and queuing can come later without changing events. Recommended default, pending owner review. |
+| T12 | Agent-style Research and Patent in sibling folders until the switch, or edit the shipped folders and regenerate their fixtures in stages 13 and 14. | Sibling folders: main stays byte-identical until stage 16, and the workflow versions remain as real definitions for CI. Recommended default, pending owner review. |
+
+Not decisions, because they are fixes or follow from choices already made: the recorded decision winning on a dedup hit, the reserve for finalizer milestones, the tree-reader map, the choice binding through the controller, one approval view at every site, one open run per log, log-wide turn numbers, the permanent `workflow` default, provenance on every call, the cycle refusal, no `hybrid` controller value, and the protocol staying internal in version 1.
+
+## Risks
+
+| Risk | What contains it |
+|---|---|
+| Stages 13 and 14 overrun: large fakes, and live runs expose prompt problems | They come last; stages 1 to 11 are useful to the workflow controller alone |
+| An agent path reaches a tree reader nobody mapped | The sentinel tree that raises on every attribute, added in stage 7 |
+| A check reads a `MilestoneView` attribute it lacks and passes vacuously | The `MilestoneView` conformance test in stage 7 |
+| A reader of run outcomes breaks on `open` | Stage 7 lists every outcome reader (the terminal interface, the evals) and tests each |
+| Two writers on one log | One open run per log as a kernel invariant, and a message-during-stale-wake test in stage 10 |
+| The two controllers drift in what they enforce | The guarantees live in the kernel; the shared suite runs under both from stage 11 |
+| Workflow mode rots after the switch | The workflow Research and Patent eval sets keep running in CI |
+| A runaway fan-out with no runtime cap | The wake budget, definition-declared limits, and an eval case that exhausts the budget |
+| Children are interleaved, not truly parallel, because the store has one writer | Correct now; true parallel appends wait for a store that allows them |
