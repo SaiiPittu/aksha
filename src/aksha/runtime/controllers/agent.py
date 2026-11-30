@@ -64,7 +64,7 @@ from typing import Any, ClassVar, Literal, cast
 
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion, WriterId
-from aksha.runtime.budgets.limits import turns_used, vetoes_since_entry
+from aksha.runtime.budgets.limits import turns_used
 from aksha.runtime.context.assembly import Frame, agent_frame
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import Ending, Levels
@@ -76,10 +76,10 @@ from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy import hold as holds
 from aksha.runtime.stop_policy.core import (
     FAULT_REASON,
-    MALFORMED_REASON,
-    OVERFLOW_REASON,
     InterruptPolicy,
     RunPolicy,
+    finish_veto_limit,
+    leaf_verdict,
     run_ref,
     task_ref,
 )
@@ -517,9 +517,10 @@ class LogPolicy:
         return Prep()
 
     def judge(self, view: StopView, c: StopCandidate) -> Verdict:
-        """Entry, turn ends and finish requests of ``main``."""
+        """The generic turn rules (``leaf_verdict``), with the stop gate as the finish rule."""
         ref = self.instance
-        if c.kind == "finish":
+
+        def finish() -> Verdict:
             gate = self.controller.stop_gate(view.log, ref.run)
             fact = (_gate_fact(ref, gate),)
             if gate.ok:
@@ -527,27 +528,13 @@ class LogPolicy:
             if gate.raised:
                 return Verdict("fail", gate.message(), facts=fact, code="check_raised")
             return Verdict("continue", gate.message(), facts=fact)
-        if c.kind == "fault":
-            return Verdict("fail", c.reason or FAULT_REASON, code="fault")
-        if c.kind == "overflow":
-            return Verdict("fail", OVERFLOW_REASON, code=OVERFLOW_REASON)
-        if c.kind == "malformed":
-            return Verdict("continue", MALFORMED_REASON)
-        if c.kind == "resume":
-            return Verdict("continue", resumes_turn=True)
-        return Verdict("continue")
+
+        return leaf_verdict(view, c, ref, finish)
 
     def limit(self, view: StopView, c: StopCandidate, proposed: Verdict) -> Verdict | None:
-        """The stop-veto limit: the ``max_finish_vetoes``-th refused finish is FAIL."""
+        """The stop-veto limit (``finish_veto_limit``): the ``max_finish_vetoes``-th is FAIL."""
         if proposed.resumes_turn:
             return None
         ref = self.instance
-        if c.kind != "finish" or c.instance != ref:
-            return None
         allowed = self.controller.task(ref).max_finish_vetoes
-        vetoes = vetoes_since_entry(view.log, ref.run, ref.instance) + 1
-        if vetoes < allowed:
-            return None
-        reason = f"{vetoes} finish requests refused: {proposed.reason}".rstrip(": ")
-        counts = (("vetoes", vetoes), ("allowed", allowed))
-        return Verdict("fail", reason, code="stop_veto_limit", counts=counts)
+        return finish_veto_limit(view, c, ref, proposed, allowed)

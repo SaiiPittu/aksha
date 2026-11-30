@@ -36,6 +36,7 @@ from aksha.runtime.outbox.worker import OutboxWorker
 from aksha.runtime.projections.view import LogView, load_view
 from aksha.runtime.storage.ports import EventStore
 from aksha.runtime.tasks.keys import keys_listed_fact
+from aksha.runtime.tasks.types import InstanceRef
 from tests.support.agents import FIXTURES
 from tests.support.events import START
 from tests.support.systems import Ledger
@@ -111,9 +112,11 @@ class AgentBench:
 
     def _executor(self, store: EventStore) -> StepExecutor:
         spec = self.loaded.registry.get("publish").spec
-        authority = approval_authority(
-            {"publish": ApprovalTool(spec)}, lambda entry: self.loaded.definition_hash
-        )
+        # The delivery re-check rebuilds the body through the controller's approval view,
+        # as the loop's request does; the session does not bind this yet (controller_unbuilt).
+        main = InstanceRef(RUN, "main")
+        tool = ApprovalTool(spec, view_of=lambda log: self.controller.approval_view(log, main))
+        authority = approval_authority({"publish": tool}, lambda entry: self.loaded.definition_hash)
         self.worker = OutboxWorker(store, OWNER, self.clock, {"toy.board": self.board},
                                    authority=authority)  # fmt: skip
         return StepExecutor(store, OWNER, self.clock, outbox=self.worker)

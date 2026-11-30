@@ -62,8 +62,14 @@ def _tone_content(view: Any, chosen: tuple[str, ...]) -> Mapping[str, Any]:
     return {"tone": list(chosen)}
 
 
-def _facts(view: object, args: Mapping[str, object]) -> Mapping[str, str]:
-    return {"text": str(args["text"])}
+def _facts(view: Any, args: Mapping[str, object]) -> Mapping[str, str]:
+    """What the reviewer sees: the text, and the summary saved when the approval was asked.
+
+    It reads the view the controller builds for approvals, so a wrong view fails here.
+    """
+    summary = view.latest("summary")
+    saved = "" if summary is None else str(summary.content.get("text", ""))
+    return {"text": str(args["text"]), "summary": saved}
 
 
 def _never(ctx: ToolContext, args: Mapping[str, Any]) -> ToolOutcome:
