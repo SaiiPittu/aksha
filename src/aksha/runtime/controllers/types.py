@@ -17,6 +17,12 @@ if TYPE_CHECKING:
     from aksha.runtime.finalization.types import UnknownEntry
     from aksha.runtime.stop_policy.ports import StopPolicy
 
+ENTERED_FROM: frozenset[str] = frozenset({"new", "done", "blocked"})
+"""Statuses a pushed instance is entered from; a settled one the scheduler picked is a
+re-entry for a rebuild (ADR-P05 D7). Any other status is offered ``next``. The workflow
+controller's offer and ``TaskPolicy.judge`` read this one constant, so they cannot
+disagree."""
+
 
 @dataclass(frozen=True)
 class Levels:

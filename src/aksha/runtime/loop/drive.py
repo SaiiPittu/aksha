@@ -122,8 +122,12 @@ def _advance(
     decision = evaluate_stop(stop_view(setup, run), candidate)
     if commit_stop_decision(setup.store, setup.owner, decision):
         acted = RecordedDecision.of(decision)
-    else:  # another pass recorded this walk first: its decision wins (ADR-P32 D11, site 4)
-        acted = recorded_decision(setup.view(), decision)
+    else:  # another pass recorded this walk first: its record wins (ADR-P32 D11, site 4)
+        acted = recorded_decision(setup.view(), decision)  # decision_mismatch on one prefix
+        if acted != RecordedDecision.of(decision):
+            # The winner may be no evaluation at all (recovery's resume record, a stop
+            # request's ending), so the next point is read from the log, not mapped here.
+            return control_point(setup.view(), run, blobs=setup.blobs)
     verdict, instance = acted.verdict, acted.instance
     if verdict == "continue" and instance is not None:
         turn = acted.turn or max(1, turns_used(setup.view(), run, instance.instance))

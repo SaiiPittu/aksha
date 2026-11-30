@@ -50,6 +50,7 @@ from aksha.runtime.budgets.limits import (
 )
 from aksha.runtime.context.reentry import choose_reentry
 from aksha.runtime.context.types import effective_policy
+from aksha.runtime.controllers.types import ENTERED_FROM
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.finalization.state import finalizing
 from aksha.runtime.inputs.reducers import pending_input
@@ -243,7 +244,7 @@ class TaskPolicy:
         node = view.tree.node(ref.task_path)
         state = run_state(view.log, view.tree, ref.run)
         status = state.status(ref)
-        entering = c.kind == "enter" and status in ("new", "done", "blocked")
+        entering = c.kind == "enter" and status in ENTERED_FROM
         if entering and ref in rebuild_targets(view.log, view.tree, ref.run):  # P05 D7, D8
             choice = None
             if node.is_leaf:  # decision 36: the mode is chosen once, here, and recorded

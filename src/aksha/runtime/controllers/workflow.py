@@ -30,7 +30,7 @@ from aksha.runtime.artifacts.types import ArtifactKind, WriterId
 from aksha.runtime.budgets import limits
 from aksha.runtime.context.assembly import Frame, workflow_frame
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
-from aksha.runtime.controllers.types import Ending, Levels
+from aksha.runtime.controllers.types import ENTERED_FROM, Ending, Levels
 from aksha.runtime.finalization.reserve import finalizer_paths
 from aksha.runtime.finalization.unknowns import unknowns_at_end
 from aksha.runtime.projections.view import LogView
@@ -42,10 +42,6 @@ from aksha.runtime.tasks.status import all_instances, run_state
 from aksha.runtime.tasks.tree import CompiledTree
 from aksha.runtime.tasks.types import InstanceRef, Task
 from aksha.runtime.tasks.view import TaskView
-
-ENTERED_FROM: frozenset[str] = frozenset({"new", "done", "blocked"})
-"""Statuses a pushed instance is entered from; a settled one the scheduler picked is a
-re-entry for a rebuild (ADR-P05 D7). Any other status is offered ``next``."""
 
 
 @dataclass(frozen=True)

@@ -10,12 +10,18 @@ the kernel does not act on its own decision but on the one the log holds for tha
 (:func:`recorded_decision`):
 
 1. The same record: nothing raced, or a pass reached the same decision. Act on it.
-2. A different record that read a later prefix than the losing pass (its ``seq_read`` is
-   another): a person's answer, a stop request or another fact committed between the two
-   reads, so the winner legitimately decided otherwise. Act on the winner; this is not an
-   error.
+2. A different record that read another prefix than the losing pass (its ``seq_read`` is
+   another, or it has none): a person's answer, a stop request or another fact committed
+   between the two reads, so the winner legitimately decided otherwise. This is not an
+   error. The winner need not be an evaluation at all: recovery's resume record
+   (``cause: resume``) and a stop request's ending write ``stop.decided`` with the same
+   walk numbering and no ``seq_read``. So the driver does not map the winner's verdict
+   itself; it reads its next point from the log (``loop.drive.control_point``), which
+   already skips resume records and reads ended and held runs.
 3. A different record that read the same prefix: the same log gave two answers, which is
-   a purity bug in a stop policy or a controller. Refused ``decision_mismatch``.
+   a purity bug in a stop policy or a controller. Refused ``decision_mismatch``. Two
+   processes whose setups differ (another stop policy, limit or context policy) and race
+   the same prefix also land here; a restart resumes from the recorded decision.
 
 When no record holds the walk, the transaction was refused for another of its facts (a run
 already ended), nothing of this decision was recorded, and the kernel acts on it as it

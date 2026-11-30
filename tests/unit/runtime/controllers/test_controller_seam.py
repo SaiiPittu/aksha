@@ -77,6 +77,7 @@ def test_the_pushed_level_and_its_entry_are_the_controllers() -> None:
         found = real(view, run, actor, pushed=pushed)
         return found if not pushed else type(found)(found.root, found.group, False)
 
+    assert "task.entered" in [f.type for f in _retry_cap()[0].facts]  # the baseline enters
     spy.answers["levels"] = never_entered
     first = _retry_cap(spy)[0]
     # Offered ``next`` instead of ``enter``, the instance takes a turn without an entry.
