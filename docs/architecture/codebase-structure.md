@@ -230,6 +230,7 @@ src/aksha/
 │   │   ├── answers.py                       save_from_answer: the runtime saves a declared choice from the person's answer
 │   │   ├── turn.py                          run_turn: prep, context, model step, call positions, the turn end
 │   │   ├── drive.py                         drive, drive_pass, control_point, LoopDriver (the RunDriver recovery calls); acts on the recorded decision
+│   │   ├── rederive.py                      rederive_decisions: every recorded stop decision evaluated again from its log prefix
 │   │   └── tier.py                          http_for, exec_for, with_records: tier 3 per call attempt, records on the step
 │   ├── sandbox/                             P12 sandbox, P28 environment images (tier 3's port and refuse backend)
 │   │   ├── __init__.py                      what is built, what is planned
@@ -277,12 +278,13 @@ src/aksha/
 │   │   ├── hold.py                          hold_reason (S1 scopes), rebuild_blocked, held_auto_starts (TC-4 audit)
 │   │   ├── evaluation.py                    evaluate_stop: hold first, judge inner to outer, limits outer to inner; pure
 │   │   └── commit.py                        commit_stop_decision: the one U3 transaction; recorded_decision: the recorded decision wins
-│   ├── controllers/                         P32 one runtime, two controllers (stages 1 and 2: the workflow controller)
+│   ├── controllers/                         P32 one runtime, two controllers (stages 1 and 2: the workflow controller; stage 7: the agent controller, one wake)
 │   │   ├── __init__.py                      what is built, what is planned
-│   │   ├── ports.py                         Controller (Protocol): levels, task, writer, check_view, answer_kinds, finalizers, ending, turns_used, frame
+│   │   ├── ports.py                         Controller (Protocol): levels, task, writer, check_view, answer_kinds, finalizers, ending, turns_used, frame, full_kind, key_source, listed_key_refusal, declared_reads, approval_view, offer_bound
 │   │   ├── types.py                         Levels, Ending
 │   │   ├── resolve.py                       controller_for: the given controller, else the workflow one over the tree
-│   │   └── workflow.py                      WorkflowController: the Task tree and scheduler behind the protocol, unchanged in behaviour
+│   │   ├── workflow.py                      WorkflowController: the Task tree and scheduler behind the protocol, unchanged in behaviour
+│   │   └── agent.py                         AgentController: the model decides; AgentRunPolicy, LogPolicy, the stop gate, MilestoneView, the NO_TREE sentinel
 │   ├── cancellation/                        P18 cancellation
 │   │   ├── __init__.py                      what is built, what is planned
 │   │   ├── types.py                         StopScope, StopRequestView, StopHold, HeldStart, KillPolicy

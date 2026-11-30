@@ -705,3 +705,49 @@ def loop_writers(root: Path) -> list[Violation]:
             ):
                 out.append(Violation(me, name, "only the driver commits, and only a decision"))
     return out
+
+
+# --- ADR-P32 D13: a controller reads only the log and the definition ----------------------
+
+CONTROLLER_LAYERS = (
+    ("aksha.runtime.storage", "a controller reaches no store: the kernel records"),
+    ("aksha.runtime.models", "a controller calls no model: replies are recorded results"),
+    ("aksha.adapters", "a controller imports no adapter"),
+    ("aksha.app", "a controller imports no composition root"),
+    ("aksha.interfaces", "a controller imports no interface"),
+)
+"""Runtime layers a controller module may not import, and why (ADR-P32 D13)."""
+
+CONTROLLER_CALLS = PURE_STOP_CALLS | frozenset(
+    {"monotonic", "perf_counter", "time_ns", "random", "randint", "choice", "shuffle",
+     "uuid4", "uuid1", "urandom", "token_hex", "__import__", "import_module", "eval", "exec"}
+)  # fmt: skip
+"""Calls a controller module may not make: clocks, randomness, I/O and dynamic imports."""
+
+
+def controller_impurities(root: Path) -> list[Violation]:
+    """Every clock, randomness, I/O, store, model or adapter use in ``runtime/controllers``.
+
+    A controller reads only the log and the definition and writes nothing (ADR-P32 D13), so
+    the same log prefix gives the same decision on every process, resume and audit.
+    Imports under ``TYPE_CHECKING`` count too: a type is still a dependency.
+    """
+    out: list[Violation] = []
+    files = sorted((root / "aksha").rglob("*.py"))
+    modules = frozenset(module_name(root, f) for f in files)
+    for f in sorted((root / "aksha" / "runtime" / "controllers").rglob("*.py")):
+        me = module_name(root, f)
+        for target in imports_of(root, f, modules):
+            if target.split(".")[0] in IMPURE_MODULES | {"datetime"}:
+                out.append(Violation(me, target, "a controller imports no clock, chance or I/O"))
+                continue
+            for layer, rule in CONTROLLER_LAYERS:
+                if _within(target, layer):
+                    out.append(Violation(me, target, rule))
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"), filename=str(f))):
+            if isinstance(node, ast.Call):
+                fn = node.func
+                called = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", None)
+                if called in CONTROLLER_CALLS:
+                    out.append(Violation(me, str(called), "a controller calls no clock or I/O"))
+    return out

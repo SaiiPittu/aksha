@@ -98,7 +98,7 @@ def run_turn(
     runtime_only = controller.answer_kinds()  # only the runtime saves these
     writable = {
         n: kinds[n]
-        for n in (setup.tree.kind(w) for w in task.writes)
+        for n in (controller.full_kind(w) for w in task.writes)
         if n in kinds and n not in runtime_only
     }
     tools = offered_for_task(setup.registry.offered(task, prep.tools), writable)

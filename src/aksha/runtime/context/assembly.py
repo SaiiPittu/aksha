@@ -258,6 +258,39 @@ def workflow_frame(
     )
 
 
+NO_READS = RenderedReads("", (), ())
+"""A frame that rendered no read block."""
+
+
+def agent_frame(
+    view: LogView,
+    instance: InstanceRef,
+    turn: int,
+    *,
+    inputs: AssemblyInputs,
+    contract: str,
+    blobs: BlobStore | None,
+) -> Frame:
+    """The agent controller's frame for ``instance``'s ``turn`` (ADR-P32 D6, stage 7).
+
+    The head is the person's request, then ``contract``: the milestones the stop gate
+    checks on ``finish``, printed from the definition. The turns shown are every turn the
+    actor recorded in this run since its latest summary. One wake, one log: the rolling
+    summaries and the pinned block across wakes are stage 8.
+    """
+    compaction = latest_compaction(view, instance.run, instance.instance)
+    covered = compaction.through_turn if compaction else 0
+    turns = tuple(
+        t
+        for t in instance_turns(view, instance.run, instance.instance, blobs=blobs)
+        if covered < t.number < turn
+    )
+    head = tuple(Message("user", text) for text in (inputs.request, contract) if text)
+    return Frame(
+        head=head, session=(), notice=None, turns=turns, compaction=compaction, reads=NO_READS
+    )
+
+
 def _system(inputs: AssemblyInputs, prep: Prep) -> tuple[Message, ...]:
     """The runtime's ``system`` messages: instructions, the stack's briefs, the data rule."""
     out: list[Message] = []

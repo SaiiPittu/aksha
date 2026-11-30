@@ -1,8 +1,9 @@
-"""An agent-controller definition loads, but no session binds it until the controller exists.
+"""An agent-controller definition loads, but no session binds it yet.
 
-ADR-P32 stage 3 adds the ``controller`` field; the agent controller is stage 7. Until then
-the composition root refuses to bind such a definition, rather than run it under the
-workflow controller over an empty Task tree, which would end it having done nothing.
+ADR-P32 stage 3 adds the ``controller`` field; stage 7's first cut runs it in the kernel
+(``tests/integration/test_agent_controller.py``). The session surface is not wired to the
+controller yet, so the composition root refuses to bind such a definition rather than run
+it under the workflow controller over an empty Task tree.
 """
 
 from __future__ import annotations

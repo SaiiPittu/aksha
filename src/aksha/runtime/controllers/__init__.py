@@ -5,10 +5,12 @@ the log and the definition, writes nothing, and answers the kernel's questions: 
 stop-policy levels judge the next step, what one actor may do and which view its checks
 read, how a partial or blocked run ends, and which part of the model's window is its own.
 
-Built (stages 1 and 2 of ADR-P32, whose status is still Proposed): ``ports.py`` (the
+Built (stages 1, 2 and 7 of ADR-P32, whose status is still Proposed): ``ports.py`` (the
 ``Controller`` Protocol), ``types.py`` (``Levels`` and ``Ending``), ``workflow.py``
 (``WorkflowController``, the current Task tree and scheduler behind the protocol, with no
-change in behaviour) and ``resolve.py`` (the controller a view or a loop setup uses when
-none is given: the workflow controller over its tree). Not built: the agent controller
-(stage 7), and the methods later stages add (``approval_view``, ``declared_choice``, ``on_wake``).
+change in behaviour), ``resolve.py`` (the controller a view or a loop setup uses when none
+is given: the workflow controller over its tree) and ``agent.py`` (``AgentController``: the
+model decides the next step, through the same kernel; one wake, one log, no child logs
+and no invalidation yet). Not built: wakes across runs (stage 8), child logs (stage 9),
+invalidation for agent logs (stage 10), and ``declared_choice`` and ``on_wake``.
 """

@@ -4,27 +4,30 @@ A controller reads only the log and the definition and writes nothing (D3, D13):
 kernel records every decision and runs the one step it allows. The protocol is internal
 in version 1; an author names a controller in the definition and never implements one.
 
-This is the protocol as stages 1 and 2 build it. Later stages add ``approval_view``,
-``declared_choice`` and ``on_wake`` with the agent controller (stage 7 onward); until then
-the workflow controller is the only implementation and the runtime's behaviour does not
-change.
+Stages 1 and 2 built the first eleven methods; stage 7 adds the questions the agent
+controller made necessary, each answered by the workflow controller with the call the kernel
+made by name before: a kind's full name (``full_kind``), an actor's key source (``key_source``),
+the listed-keys refusal (``listed_key_refusal``), the versions an actor's declared reads
+name (``declared_reads``), the view an approval body is built from at the request
+(``approval_view``) and the evaluation's offer bound (``offer_bound``). ``declared_choice``
+and ``on_wake`` arrive with named person points (T10) and wakes (stage 8).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 if TYPE_CHECKING:
     from aksha.runtime.artifacts.ports import BlobStore
-    from aksha.runtime.artifacts.types import ArtifactKind, WriterId
+    from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion, WriterId
     from aksha.runtime.context.assembly import Frame
     from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
     from aksha.runtime.controllers.types import Ending, Levels
     from aksha.runtime.projections.view import LogView
     from aksha.runtime.stop_policy.types import StopView
     from aksha.runtime.tasks.tree import CompiledTree
-    from aksha.runtime.tasks.types import InstanceRef, Task
+    from aksha.runtime.tasks.types import InstanceRef, KeySource, Task
     from aksha.runtime.tasks.view import TaskView
 
 ControllerKind = Literal["workflow", "agent"]
@@ -94,4 +97,30 @@ class Controller(Protocol):
         blobs: BlobStore | None,
     ) -> Frame:
         """The controller's part of ``actor``'s window for ``turn``; the runtime adds the rest."""
+        ...
+
+    def full_kind(self, name: str) -> str:
+        """A kind's full name as this definition wrote it: ``line`` is ``<agent>.line``."""
+        ...
+
+    def key_source(self, actor: InstanceRef) -> KeySource | None:
+        """The key source ``actor``'s key comes from, or None for an un-keyed actor."""
+        ...
+
+    def listed_key_refusal(self, kind: str, content: Mapping[str, Any]) -> tuple[str, str] | None:
+        """``(pointer, message)`` when ``content`` of full kind ``kind`` lists an unusable key."""
+        ...
+
+    def declared_reads(
+        self, log: LogView, actor: InstanceRef, *, blobs: BlobStore | None = None
+    ) -> tuple[ArtifactVersion, ...]:
+        """The current versions ``actor``'s declared reads name: what a choice is drawn from."""
+        ...
+
+    def approval_view(self, log: LogView, actor: InstanceRef) -> Any:
+        """The view an approval rule's ``facts`` read when ``actor`` requests an action."""
+        ...
+
+    def offer_bound(self, view: StopView, run: str) -> int:
+        """More offers than one stop evaluation of ``run`` can need: a bound on a bug."""
         ...

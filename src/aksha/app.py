@@ -973,11 +973,13 @@ def session_agent(
     passes the ones its recording ran under.
 
     A definition that names the agent controller is refused ``controller_unbuilt``: it
-    loads and hashes (ADR-P32 stage 3), but the agent controller that runs it is stage 7,
-    and the workflow controller over its empty Task tree would end it with nothing done.
+    loads and hashes (ADR-P32 stage 3), and the kernel runs it under the agent controller
+    (stage 7, first cut), but a session does not bind it yet: approval edits, handoffs and
+    the outbox worker's delivery re-check still build their view without the controller.
     """
     if loaded.agent.controller != "workflow":
-        message = f"{loaded.module}: the {loaded.agent.controller!r} controller is not built yet"
+        kind = loaded.agent.controller
+        message = f"{loaded.module}: a session does not bind the {kind!r} controller yet"
         raise BindRefused((BindRefusal("*", "controller_unbuilt", message),))
     agent = loaded.agent
     if limits is not None:

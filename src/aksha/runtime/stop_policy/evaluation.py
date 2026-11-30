@@ -66,7 +66,7 @@ from aksha.runtime.stop_policy.types import (
     StopView,
     Verdict,
 )
-from aksha.runtime.tasks.status import STOP_DECIDED, all_instances, run_state
+from aksha.runtime.tasks.status import STOP_DECIDED
 from aksha.runtime.tasks.types import InstanceRef
 
 RUN_ENDED_REASON = "run_ended"
@@ -122,9 +122,8 @@ def _limit(
 
 
 def _bound(view: StopView, run: str) -> int:
-    """More offers than the stack can need: four per instance, plus slack."""
-    state = run_state(view.log, view.tree, run)
-    return 16 + 4 * sum(1 for _ in all_instances(state))
+    """More offers than the stack can need, as the controller counts them (a bug's bound)."""
+    return controller_of(view).offer_bound(view, run)
 
 
 def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
