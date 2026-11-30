@@ -1,4 +1,4 @@
-"""Declared values: ``Agent``, ``Extension`` and ``Projection`` (ADR-P20 D3, D4, S1, S2).
+"""Declared values: ``Agent``, ``Milestone``, ``Extension`` and ``Projection`` (ADR-P20, ADR-P32).
 
 An agent definition is one frozen ``Agent`` value; an extension is one frozen
 ``Extension`` value. Both are data the loader inspects. Neither can register a hook: the
@@ -16,6 +16,7 @@ from aksha.runtime.budgets.types import Budget, Limits
 from aksha.runtime.context.types import ContextPolicy
 from aksha.runtime.egress.types import EgressPolicy
 from aksha.runtime.events.catalogue import EventTypeSpec
+from aksha.runtime.interrupts.types import DeclaredInterrupt
 from aksha.runtime.invalidation.keying import DEFAULT_KEYS, InvalidationKeys
 from aksha.runtime.invalidation.modes import DEFAULT_MODE, InvalidationMode
 from aksha.runtime.invalidation.types import VersionedSourceSpec
@@ -24,7 +25,7 @@ from aksha.runtime.outbox.types import SystemOfRecordSpec
 from aksha.runtime.projections.ports import Reducer
 from aksha.runtime.sandbox.types import EnvironmentSpec, SandboxBackendSpec
 from aksha.runtime.stop_policy.types import StopPolicyOptIn
-from aksha.runtime.tasks.types import Check, Task
+from aksha.runtime.tasks.types import Check, KeySource, Task
 from aksha.runtime.tools.types import ToolDecl, ToolUse
 
 
@@ -71,6 +72,42 @@ class Extension:
     event_types: tuple[EventTypeSpec, ...] = ()
 
 
+ControllerKind = Literal["workflow", "agent"]
+"""What decides a log's next step (ADR-P32 D2): the Task tree's scheduler, or the model."""
+
+CONTROLLERS: tuple[ControllerKind, ...] = ("workflow", "agent")
+"""Every controller a definition may name; ``workflow`` is the permanent default (D16)."""
+
+DEFAULT_CONTROLLER: ControllerKind = "workflow"
+
+
+@dataclass(frozen=True)
+class Milestone:
+    """A named output with a code check: the contract part of a Task (ADR-P32 D15).
+
+    ``name`` is local and also the slot owner of the kinds it ``writes`` under the agent
+    controller. ``check`` is a completion check, the same function a Task's ``done=``
+    names; it decides from saved outputs, never from a step. ``for_each`` runs one check
+    per key, as ``Task.per`` does. ``after`` documents an order: the workflow controller's
+    scheduler enforces it (as ``Task.needs``), the agent controller does not. ``asks`` is a
+    person point named after the milestone. ``on_item_blocked``, ``finalizer`` and
+    ``required`` mean what ``Task.on_child_blocked`` and ``Task.finalizer`` mean, and whether
+    ``finish`` runs the check. Under the workflow controller milestones are derived from
+    the Tasks (``definitions.contract.milestones_of``); under the agent controller they are
+    declared, and the loader checks them (``definitions.milestone_checks``).
+    """
+
+    name: str
+    writes: tuple[str, ...]
+    check: Check
+    for_each: KeySource | None = None
+    after: tuple[str, ...] = ()
+    asks: DeclaredInterrupt | None = None
+    on_item_blocked: Literal["block", "partial"] = "block"
+    finalizer: bool = False
+    required: bool = True
+
+
 @dataclass(frozen=True)
 class Agent:
     """One agent definition: purpose, instructions, Task tree, tools, kinds and opt-ins.
@@ -92,6 +129,12 @@ class Agent:
     ``reuse`` is whether a later run may reuse an earlier run's versions by writer key
     when their recorded inputs still hold (ADR-P04 R1, ``tasks.reuse``); ``off`` makes
     every run recompute (``reuse_unknown`` for any other value).
+    ``controller`` names what decides the agent's next step (ADR-P32 D16): ``workflow``,
+    the permanent default, walks ``tasks``; ``agent`` lets the model decide, against the
+    declared ``milestones``, and declares no Tasks. The loader refuses any other value
+    (``controller_unknown``) and hashes the controller only when it is not ``workflow``, so
+    a definition that does not set it keeps its hash. A workflow definition declares no
+    ``milestones``: its milestones are derived from its Tasks.
     """
 
     name: str
@@ -117,3 +160,5 @@ class Agent:
     invalidation: InvalidationMode = DEFAULT_MODE
     invalidation_keys: InvalidationKeys = DEFAULT_KEYS
     reuse: Literal["on", "off"] = "on"
+    controller: ControllerKind = DEFAULT_CONTROLLER
+    milestones: tuple[Milestone, ...] = ()

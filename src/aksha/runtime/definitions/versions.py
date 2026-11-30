@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-API_VERSION = "3.3"
+API_VERSION = "3.4"
 """The version of :mod:`aksha.runtime.api`; the snapshot test pins its names to it.
 
 1.0 is the first frozen snapshot (ADR-P20 S1). 1.1 added ``Extension.event_types`` and
@@ -114,6 +114,10 @@ a fill), ``FORM_TOOLS``, ``form_kind`` (the filled form's kind, counts computed)
 3.3 (28 Nov 2026) added ``form_name``: the name a form is saved under
 (``<key>~<form name>``), so an agent can match a plan that names a form by its file to
 the filled form.
+3.4 (1 Dec 2026, ADR-P32 stage 3) added ``Milestone`` (a named output with a code check)
+and the trailing fields ``Agent.controller`` (``workflow`` by default, permanently) and
+``Agent.milestones``. The controller enters the definition hash only when it is not
+``workflow``; the version string itself is part of the hash, as at every bump.
 """
 
 Version = tuple[int, int]

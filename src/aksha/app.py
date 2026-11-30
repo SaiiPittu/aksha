@@ -971,7 +971,14 @@ def session_agent(
     the factor its recording ran under. ``limits`` (:func:`run_limits`) replace the
     active-time cap, model step timeout, retries and backoff the mode would set: a replay
     passes the ones its recording ran under.
+
+    A definition that names the agent controller is refused ``controller_unbuilt``: it
+    loads and hashes (ADR-P32 stage 3), but the agent controller that runs it is stage 7,
+    and the workflow controller over its empty Task tree would end it with nothing done.
     """
+    if loaded.agent.controller != "workflow":
+        message = f"{loaded.module}: the {loaded.agent.controller!r} controller is not built yet"
+        raise BindRefused((BindRefusal("*", "controller_unbuilt", message),))
     agent = loaded.agent
     if limits is not None:
         agent = with_run_limits(agent, limits)
