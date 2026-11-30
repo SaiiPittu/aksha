@@ -19,6 +19,7 @@ from aksha.runtime.definitions.names import resolve_kind
 from aksha.runtime.definitions.types import Agent, Milestone
 from aksha.runtime.tasks.checks import check_name
 from aksha.runtime.tasks.types import KeySource, Task
+from aksha.runtime.tools.checks import declarer_of
 from aksha.runtime.tools.types import ToolDecl
 
 if TYPE_CHECKING:
@@ -131,11 +132,20 @@ def _approvals_listed(tools: Sequence[str], decls: Mapping[str, ToolDecl]) -> tu
 
 
 def _approvals_over(m: Milestone, namespace: str, decls: Mapping[str, ToolDecl]) -> tuple[str, ...]:
-    """The agent's tools that need approval and read or write a kind the milestone saves."""
+    """The agent's tools that need approval and read or write a kind the milestone saves.
+
+    A tool names its kinds as its declarer does (an own tool by local name), so they are
+    resolved against the declarer before they are compared, as the registry checks do.
+    """
     kinds = {resolve_kind(k, namespace) for k in m.writes}
     return tuple(
         name
         for name, decl in decls.items()
-        if decl.spec.approval is not None
-        and kinds & (set(decl.spec.reads_kinds) | set(decl.spec.writes_kinds))
+        if decl.spec.approval is not None and kinds & _tool_kinds(name, decl, namespace)
     )
+
+
+def _tool_kinds(name: str, decl: ToolDecl, namespace: str) -> set[str]:
+    """Every kind ``decl`` reads or writes, resolved against whoever declared the tool."""
+    declarer = declarer_of(name, namespace)
+    return {resolve_kind(k, declarer) for k in (*decl.spec.reads_kinds, *decl.spec.writes_kinds)}

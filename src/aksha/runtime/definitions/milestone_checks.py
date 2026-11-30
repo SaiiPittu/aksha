@@ -156,4 +156,4 @@ def _after(agent: Agent, names: frozenset[str], out: Refusals) -> None:
     for m in declared:
         if _reaches(graph, m.name, m.name):
             _add(out, m.name, "after", "after_cycle", f"{m.name!r} comes after itself")
-            break  # one refusal per cycle
+            break  # one refusal in all, as for Task.needs

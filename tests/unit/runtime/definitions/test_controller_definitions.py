@@ -19,10 +19,14 @@ import pytest
 
 from aksha.runtime.api import (
     Agent,
+    AnswerSave,
+    ApprovalRule,
     CheckResult,
     DeclaredInterrupt,
     Milestone,
     Task,
+    ToolDecl,
+    ToolSpec,
     artifact_keys,
     source_keys,
 )
@@ -150,6 +154,8 @@ def test_a_workflow_contract_is_derived_from_its_tasks(name: str, tmp_path: Path
     rows = contract_table(loaded).splitlines()[2:]
     assert len(rows) == len(checked)
     assert all(r.endswith("| scheduler |") for r in rows)
+    if name == "patent":
+        assert any("approval on `send_packet`" in r for r in rows)
 
 
 def test_the_toys_derived_milestones_inherit_the_key_and_read_needs_as_after(
@@ -175,6 +181,25 @@ def test_an_agent_contract_lists_its_declared_milestones(tmp_path: Path) -> None
     assert "| complete |" in LIFECYCLE_TABLE and "| open |" in LIFECYCLE_TABLE
 
 
+def _approve_facts(view: object, args: object) -> dict[str, str]:
+    return {"line": "approve"}
+
+
+def test_an_agent_contract_names_the_approval_on_a_tool_over_a_milestone_kind(
+    tmp_path: Path,
+) -> None:
+    """An own tool names its kinds locally; the table must still find its approval."""
+    loaded = _toy_agent(tmp_path)
+    spec = ToolSpec("publish_line", "toy_agent", "external", "Publish a line.", {},
+                    writes_kinds=frozenset({"line"}),
+                    approval=ApprovalRule(facts=_approve_facts))  # fmt: skip
+    loaded = replace(loaded, tools={**loaded.tools, "publish_line": ToolDecl(spec, None)})
+    rows = contract_table(loaded).splitlines()
+    assert rows[2].startswith("| `lines` |")
+    assert "approval on `publish_line`" in rows[2]
+    assert "approval on" not in rows[3]
+
+
 # --- the loader -------------------------------------------------------------------------
 
 
@@ -198,6 +223,16 @@ def test_the_agent_style_toy_loads_with_no_refusal(agent_style: Agent) -> None:
 
 def _with(agent: Agent, *milestones: Milestone) -> Agent:
     return replace(agent, milestones=milestones)
+
+
+def _choice_saving(kind: str) -> DeclaredInterrupt:
+    """A choice whose answer the runtime saves as ``kind``."""
+    return DeclaredInterrupt(
+        "choice",
+        "pick",
+        options=lambda view: (("a", "A"), ("b", "B")),
+        saves=AnswerSave(kind, "chosen", lambda view, codes: {"chosen": list(codes)}),
+    )
 
 
 @pytest.mark.parametrize(
@@ -233,6 +268,12 @@ def _with(agent: Agent, *milestones: Milestone) -> Agent:
                                       on_item_blocked="skip")),  # type: ignore[arg-type]
          "on_item_blocked_unknown"),
         (lambda a: _with(a, "lines"), "milestone_invalid"),  # type: ignore[arg-type]
+        (lambda a: _with(a, Milestone("lines", writes=("line",), check=_ok,
+                                      for_each="notes")),  # type: ignore[arg-type]
+         "per_not_key_source"),
+        (lambda a: _with(a, Milestone("lines", writes=("line",), check=_ok,
+                                      asks=_choice_saving("summary"))),
+         "answer_save_not_written"),
     ],
 )  # fmt: skip
 def test_the_loader_refuses_milestones_that_do_not_check_saved_outputs(
@@ -246,6 +287,11 @@ def test_a_milestone_may_ask_a_person(agent_style: Agent) -> None:
     asks = DeclaredInterrupt("input", "missing detail")
     agent = _with(agent_style, Milestone("lines", writes=("line",), check=_ok, asks=asks))
     assert _codes(agent) == []
+
+
+def test_a_milestone_may_save_a_persons_choice_as_a_kind_it_writes(agent_style: Agent) -> None:
+    milestone = Milestone("lines", writes=("line",), check=_ok, asks=_choice_saving("line"))
+    assert _codes(_with(agent_style, milestone)) == []
 
 
 def test_a_workflow_definition_declares_no_milestones(tmp_path: Path) -> None:
