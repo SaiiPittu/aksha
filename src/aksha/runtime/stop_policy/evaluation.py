@@ -26,6 +26,14 @@ Only CONTINUE spends budget, one model turn each (its ``turn``); a resumed turn 
 nothing. The record holds counts, never times, so two fake-model runs give equal records.
 ``commit.py`` commits the transaction; the record's dedup key ``stop:{run}/w{nnn}`` makes
 a restart that reaches the same decision write nothing. Nothing here holds a store.
+
+The controller (ADR-P32 D11) answers at seven sites, and the order above does not change:
+the stack's root and group (step 2) and a pushed child's group and entry (step 4), through
+``Controller.levels``; the level a DONE or FAIL pops back to, by the ``actor`` marker; the
+finalizers the reserve is held for (step 1, ``Controller.finalizers``); the blockers and
+unknowns of a partial or blocked ending (``Controller.ending``); and the turns already
+charged, which the CONTINUE's turn number counts on (``Controller.turns_used``). The
+seventh, the recorded decision winning a race, is the driver's (``commit.py``).
 """
 
 from __future__ import annotations
@@ -36,13 +44,11 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from aksha.runtime.budgets.facts import budget_reached
-from aksha.runtime.budgets.limits import turns_used
 from aksha.runtime.budgets.meter import meter
 from aksha.runtime.cancellation.ending import ending_facts
 from aksha.runtime.events.envelope import Event, NewEvent
 from aksha.runtime.execution.types import StepId
-from aksha.runtime.finalization.reserve import held_back
-from aksha.runtime.finalization.unknowns import unknowns_at_end
+from aksha.runtime.finalization.reserve import held_back_for
 from aksha.runtime.inputs.reducers import pending_input
 from aksha.runtime.inputs.types import INPUT_CONSUMED
 from aksha.runtime.interrupts.reducers import INTERRUPT_RAISED, INTERRUPT_VOIDED, pending_interrupts
@@ -51,7 +57,7 @@ from aksha.runtime.stop_policy import hold as holds
 from aksha.runtime.stop_policy.core import PERSON_INPUT, InterruptPolicy, TaskPolicy, run_ref
 from aksha.runtime.stop_policy.errors import StopRefused
 from aksha.runtime.stop_policy.ports import StopPolicy
-from aksha.runtime.stop_policy.stack import derive_stack, task_group
+from aksha.runtime.stop_policy.stack import controller_of, derive_stack
 from aksha.runtime.stop_policy.types import (
     PolicyVerdict,
     RunScope,
@@ -125,7 +131,8 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
     """Decide candidate ``c`` (module doc, steps 1 to 6). Pure: writes nothing."""
     log0 = view.log
     seq_no = _seq_no(log0, c.run)
-    spent = held_back(log0, view.tree, c.run, meter(log0, c.run, budget=view.budget))
+    finalizers = controller_of(view).finalizers()
+    spent = held_back_for(log0, finalizers, c.run, meter(log0, c.run, budget=view.budget))
     view = replace(view, meter=spent)  # step 1 (the reserve held back, ADR-P24 D5)
     stack = derive_stack(view, c)  # step 2
     derived = tuple(p.ref for p in stack)
@@ -196,7 +203,7 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
             working = with_facts(working, (mark,))
             if kind == "fail":  # never picked again in this evaluation (ADR-P15 S6, #95)
                 working = replace(working, failed=working.failed | {ref})
-            base = next(i for i, p in enumerate(stack) if isinstance(p, TaskPolicy))
+            base = next(i for i, p in enumerate(stack) if getattr(p, "actor", False))
             stack = stack[:base]
             level = len(stack) - 1
             offer = c.offered("next", None)
@@ -205,12 +212,11 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
             child = verdict.child
             assert child is not None  # Verdict refuses a PUSH without one
             # The policies inside the pusher already passed: they leave the stack.
-            stack = stack[: level + 1] + task_group(working, child)
+            pushed = controller_of(working).levels(working, c.run, child, pushed=True)
+            stack = stack[: level + 1] + pushed.group
             level = len(stack) - 1
-            status = run_state(working.log, working.tree, c.run).status(child)
             # A settled child the scheduler picked is a re-entry for a rebuild (ADR-P05 D7).
-            entering = status in ("new", "done", "blocked")
-            offer = c.offered("enter" if entering else "next", child)
+            offer = c.offered("enter" if pushed.entering else "next", child)
             continue
         return _decide(
             working, c, seq_no, derived, trail, policy, verdict, offer.instance,
@@ -270,7 +276,7 @@ def _decide(
         if verdict.resumes_turn:
             record["resumes_turn"] = True
         else:
-            turn = turns_used(log, run, deciding.instance) + 1
+            turn = controller_of(view).turns_used(log, run, deciding.instance) + 1
             record["turn"] = turn
     if verdict.kind == "continue" and verdict.code == PERSON_INPUT and deciding is not None:
         waiting = pending_input(log, deciding)
@@ -338,13 +344,11 @@ def _ending(view: StopView, run: str, verdict: Verdict) -> tuple[NewEvent, ...]:
     )
     payload: dict[str, Any] = {"outcome": verdict.outcome, "reason": verdict.reason or "ended"}
     if verdict.outcome in ("partial", "blocked"):
-        state = run_state(view.log, view.tree, run)
-        blocked = tuple(r.instance for r in all_instances(state) if state.status(r) == "blocked")
-        if blocked:
-            payload["blockers"] = list(blocked)
-        found = unknowns_at_end(state)
-        if found:
-            payload["unknowns"] = [u.as_json() for u in found]
+        ending = controller_of(view).ending(view, run)
+        if ending.blockers:
+            payload["blockers"] = list(ending.blockers)
+        if ending.unknowns:
+            payload["unknowns"] = [u.as_json() for u in ending.unknowns]
     return (*voided, NewEvent("run.ended", payload, run=run))
 
 
@@ -390,7 +394,8 @@ def summary_refusal(view: StopView, ref: InstanceRef) -> str | None:
         return SUMMARY_HELD
     if holds.hold_reason(log, ref) is not None:
         return SUMMARY_HELD
-    spent = held_back(log, view.tree, ref.run, meter(log, ref.run, budget=view.budget))
+    finalizers = controller_of(view).finalizers()
+    spent = held_back_for(log, finalizers, ref.run, meter(log, ref.run, budget=view.budget))
     if spent.exhausted():
         return SUMMARY_BUDGET
     return None

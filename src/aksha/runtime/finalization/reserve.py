@@ -9,6 +9,11 @@ reserve is theirs. An agent with no finalizer sets nothing aside.
 The share is a placeholder (PF-2, lean A, ``types.py``): ``RESERVE_SHARE_PERCENT`` of each
 capped dimension, rounded down, and ``RESERVE_TURNS_PER_FINALIZER`` model turns per
 finalizer Task; never more than ``RESERVE_MAX_PERCENT`` of the allowance.
+
+The reserve is shared code, not a controller's (ADR-P32 D7): :func:`reserve_of` and
+:func:`held_back_for` take the finalizers a controller names, so the kernel holds the same
+reserve back whichever controller decides. :func:`reserve_for` and :func:`held_back` are
+the same over a Task tree's finalizer Tasks.
 """
 
 from __future__ import annotations
@@ -35,7 +40,11 @@ def finalizer_paths(tree: CompiledTree) -> tuple[str, ...]:
 
 def reserve_for(tree: CompiledTree, allowed: Mapping[Dimension, int]) -> Mapping[Dimension, int]:
     """The reserve per capped dimension (module doc); empty for a tree with no finalizer."""
-    count = len(finalizer_paths(tree))
+    return reserve_of(len(finalizer_paths(tree)), allowed)
+
+
+def reserve_of(count: int, allowed: Mapping[Dimension, int]) -> Mapping[Dimension, int]:
+    """The reserve per capped dimension for ``count`` finalizers; empty for none."""
     if count == 0:
         return MappingProxyType({})
     out: dict[Dimension, int] = {}
@@ -53,9 +62,14 @@ def reserve_for(tree: CompiledTree, allowed: Mapping[Dimension, int]) -> Mapping
 
 def held_back(view: LogView, tree: CompiledTree, run: str, m: Meter) -> Meter:
     """``m`` with the reserve taken off each allowance, unless ``run`` is finalizing (D5)."""
+    return held_back_for(view, finalizer_paths(tree), run, m)
+
+
+def held_back_for(view: LogView, finalizers: tuple[str, ...], run: str, m: Meter) -> Meter:
+    """:func:`held_back` for the ``finalizers`` a controller names (module doc)."""
     if finalizing(view, run) is not None:
         return m
-    reserve = reserve_for(tree, m.allowed)
+    reserve = reserve_of(len(finalizers), m.allowed)
     if not reserve:
         return m
     allowed = {d: cap - reserve.get(d, 0) for d, cap in m.allowed.items()}

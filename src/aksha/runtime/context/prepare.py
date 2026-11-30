@@ -37,6 +37,7 @@ from aksha.runtime.context.types import (
     ContextOverLimit,
     ContextPolicy,
 )
+from aksha.runtime.controllers.ports import Controller
 from aksha.runtime.execution.ports import DurableStepExecutor
 from aksha.runtime.execution.types import StepId, StepPolicy
 from aksha.runtime.models.routing import AliasTable
@@ -83,6 +84,7 @@ def prepare_context(
     blobs: BlobStore | None = None,
     approve_summary: SummaryApproval | None = None,
     model_policy: StepPolicy | None = None,
+    controller: Controller | None = None,
 ) -> Prepared:
     """Turn ``turn``'s context for ``instance``, with a summary step when due (module doc)."""
     step = StepId(instance.run, instance.instance, turn=turn)
@@ -94,6 +96,7 @@ def prepare_context(
         return assemble_context(
             view, tree, instance, turn=turn, inputs=inputs, prep=prep, policy=policy,
             tools=tools, kinds=kinds, alias=alias, recovery=recovery, blobs=blobs,
+            controller=controller,
         )  # fmt: skip
 
     if policy.summary is None:

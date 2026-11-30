@@ -1,0 +1,97 @@
+"""The controller port (ADR-P32 D6): the one Protocol both controllers implement.
+
+A controller reads only the log and the definition and writes nothing (D3, D13): the
+kernel records every decision and runs the one step it allows. The protocol is internal
+in version 1; an author names a controller in the definition and never implements one.
+
+This is the protocol as stages 1 and 2 build it. Later stages add ``approval_view``,
+``declared_choice`` and ``on_wake`` with the agent controller (stage 7 onward); until then
+the workflow controller is the only implementation and the runtime's behaviour does not
+change.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Literal, Protocol
+
+if TYPE_CHECKING:
+    from aksha.runtime.artifacts.ports import BlobStore
+    from aksha.runtime.artifacts.types import ArtifactKind, WriterId
+    from aksha.runtime.context.assembly import Frame
+    from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
+    from aksha.runtime.controllers.types import Ending, Levels
+    from aksha.runtime.projections.view import LogView
+    from aksha.runtime.stop_policy.types import StopView
+    from aksha.runtime.tasks.tree import CompiledTree
+    from aksha.runtime.tasks.types import InstanceRef, Task
+    from aksha.runtime.tasks.view import TaskView
+
+ControllerKind = Literal["workflow", "agent"]
+"""The two controllers (ADR-P32 D2); there is no third ``hybrid`` value."""
+
+
+class Controller(Protocol):
+    """What decides a log's next step (module doc). Pure: no store, clock, model or chance."""
+
+    @property
+    def kind(self) -> ControllerKind:
+        """Which controller this is (recorded on each wake's ``run.started`` from stage 4)."""
+        ...
+
+    @property
+    def tree(self) -> CompiledTree:
+        """The Task tree the readers not yet routed through the controller still read."""
+        ...
+
+    def levels(
+        self, view: StopView, run: str, actor: InstanceRef | None, *, pushed: bool = False
+    ) -> Levels:
+        """The stop-policy levels for ``actor`` of ``run`` (kernel sites 1 and 2).
+
+        ``pushed`` asks, for an actor a level pushed, whether it is entered or offered
+        ``next``; the answer is ``Levels.entering``.
+        """
+        ...
+
+    def task(self, actor: InstanceRef) -> Task:
+        """What ``actor`` may do: the ``Task`` the gate, the registry and the limits read."""
+        ...
+
+    def writer(self, actor: InstanceRef, kind: str) -> WriterId:
+        """The slot owner when ``actor`` saves full kind ``kind``."""
+        ...
+
+    def check_view(self, log: LogView, actor: InstanceRef) -> TaskView:
+        """The view ``actor``'s checks and declared choices read."""
+        ...
+
+    def answer_kinds(self) -> frozenset[str]:
+        """The full kind names only the runtime saves, from a person's answer (ADR-P04)."""
+        ...
+
+    def finalizers(self) -> tuple[str, ...]:
+        """The finalizers the shared budget reserve is held for (kernel site 5, ADR-P24 D5)."""
+        ...
+
+    def ending(self, view: StopView, run: str) -> Ending:
+        """The blockers and unknowns of a partial or blocked ``run`` (kernel site 6)."""
+        ...
+
+    def turns_used(self, log: LogView, run: str, instance: str) -> int:
+        """Model turns already charged to ``instance``; a CONTINUE records one more (site 7)."""
+        ...
+
+    def frame(
+        self,
+        log: LogView,
+        actor: InstanceRef,
+        turn: int,
+        *,
+        inputs: AssemblyInputs,
+        policy: ContextPolicy,
+        kinds: Mapping[str, ArtifactKind],
+        blobs: BlobStore | None,
+    ) -> Frame:
+        """The controller's part of ``actor``'s window for ``turn``; the runtime adds the rest."""
+        ...

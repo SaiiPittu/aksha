@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,6 +23,7 @@ from aksha.runtime.api import artifact_keys
 from aksha.runtime.artifacts.store import ArtifactStore
 from aksha.runtime.artifacts.types import ArtifactKind
 from aksha.runtime.artifacts.versions import current
+from aksha.runtime.controllers.workflow import WorkflowController
 from aksha.runtime.definitions.types import Agent
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.execution.executor import StepExecutor
@@ -41,6 +43,7 @@ from aksha.runtime.tasks.types import CheckResult, Task
 from aksha.runtime.tasks.view import TaskView
 from aksha.runtime.tools.registry import ToolRegistry
 from aksha.runtime.tools.types import ToolUse
+from tests.support.controllers import Spy
 from tests.support.events import START
 from tests.support.loop import Recorder, call, tools_reply
 
@@ -440,3 +443,47 @@ def test_an_empty_answer_is_refused_not_recorded_as_none(bench: Bench) -> None:
     receipt = answer(bench.store, OWNER, bench.open_choice().id, by="person", choices=[],
                      tree=bench.tree)  # fmt: skip
     assert receipt.accepted  # an explicit empty list is a choice of none
+
+
+def _watched(b: Bench) -> Spy:
+    spy = Spy(WorkflowController(b.tree, agent=AGENT))
+    b.setup = replace(b.setup, controller=spy)
+    return spy
+
+
+def test_the_options_are_built_from_the_view_the_controller_gives(bench: Bench) -> None:
+    """ADR-P32 stage 2: the choice's options read the controller's ``check_view``."""
+    spy = _watched(bench)
+    real = spy.inner.check_view
+    menu = SimpleNamespace(content={"items": [{"code": "SYN-X", "label": "planted"}]})
+
+    class Planted:
+        """The real view, except that its latest menu is a planted one."""
+
+        def __init__(self, inner: TaskView) -> None:
+            self.inner = inner
+
+        def latest(self, kind: str, *args: Any, **kw: Any) -> Any:
+            return menu if kind == "menu" else self.inner.latest(kind, *args, **kw)
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.inner, name)
+
+    spy.answers["check_view"] = lambda log, actor: Planted(real(log, actor))
+    assert bench.drive().state == "held"
+    assert "check_view" in spy.calls
+    assert list(bench.open_choice().payload["options"]) == ["SYN-X"]
+
+
+def test_the_answer_is_saved_from_the_view_the_controller_gives(bench: Bench) -> None:
+    """ADR-P32 stage 2: the answer save reads the controller's ``check_view``."""
+    bench.drive()
+    before = bench.view().seq_read
+    bench.answer("C, A")
+    spy = _watched(bench)
+    real = spy.inner.check_view
+    # A view from before the answer: the controller's answer shows no answer to save.
+    spy.answers["check_view"] = lambda log, actor: real(log.upto(before), actor)
+    bench.drive()
+    assert "check_view" in spy.calls
+    assert bench.pick() is None

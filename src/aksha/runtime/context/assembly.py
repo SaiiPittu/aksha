@@ -30,6 +30,13 @@ The order keeps the stable prefix first, so a provider's prefix cache stays warm
    the reason the runtime refused the last finish.
 6. The tools the stop policies left (``Prep.tools``), and the ``tool_choice`` hint.
 
+The controller supplies its own part of the window (ADR-P32, ``Controller.frame``): the
+``user`` head of item 2 up to the key notice, the resumed session and its notice of item 3,
+and the recorded summary and turns of item 4. Under the workflow controller that is
+:func:`workflow_frame`, exactly the parts listed above. The runtime adds the rest (the
+``system`` messages, the person's answers, the steers, masking, item 5 and item 6) and
+sizes the whole, whichever controller framed it.
+
 Over ``context_limit_chars`` nothing is sent: :class:`ContextOverLimit` is returned, and
 the loop ends the turn ``context_overflow`` for stop-policy evaluation to judge. Each
 instance's context is built from its own events only (decision 8): another instance's
@@ -82,6 +89,8 @@ from aksha.runtime.context.types import (
     StaleRead,
     Turn,
 )
+from aksha.runtime.controllers.ports import Controller
+from aksha.runtime.controllers.resolve import controller_for
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.execution.types import StepId
 from aksha.runtime.grounding.spans import span_index, spans_shown
@@ -189,21 +198,87 @@ class _Parts:
     now: Message | None
 
 
-def _head(
+@dataclass(frozen=True)
+class Frame:
+    """A controller's part of one window (module doc; ADR-P32 D6).
+
+    ``head`` comes after the ``system`` messages and before the person's answers;
+    ``session`` and ``notice`` are a resumed re-entry's session and its notice; ``turns``
+    are the recorded turns shown, before masking, after ``compaction``'s summary.
+    ``reads`` is what the read block rendered, and ``key_reads`` the further reads the
+    head showed; both commit with the step, ``via="context"``.
+    """
+
+    head: tuple[Message, ...]
+    session: tuple[SessionBlock, ...]
+    notice: Message | None
+    turns: tuple[Turn, ...]
+    compaction: Compaction | None
+    reads: RenderedReads
+    key_reads: tuple[InputRef, ...] = ()
+
+
+def workflow_frame(
     view: LogView,
+    tree: CompiledTree,
     instance: InstanceRef,
+    turn: int,
+    *,
     inputs: AssemblyInputs,
-    prep: Prep,
     policy: ContextPolicy,
-    reads: RenderedReads,
+    kinds: Mapping[str, ArtifactKind],
     blobs: BlobStore | None,
-    keyed: str = "",
-) -> tuple[Message, ...]:
+) -> Frame:
+    """The workflow controller's frame for ``instance``'s ``turn`` over ``view`` (module doc).
+
+    ``view`` is the log as it stood before the turn's model step. The turns shown are the
+    entry's own since its latest summary; a fresh re-entry shows none before it.
+    """
+    choice = recorded_choice(view, instance)
+    first = 1 if choice is None else choice.from_turn
+    compaction = latest_compaction(view, instance.run, instance.instance, since_turn=first)
+    covered = compaction.through_turn if compaction else first - 1
+    turns = tuple(
+        t
+        for t in instance_turns(view, instance.run, instance.instance, blobs=blobs)
+        if max(covered, first - 1) < t.number < turn
+    )
+    session = _session(view, instance, choice, blobs)
+    reads = render_reads(view, tree, instance, policy, kinds, blobs=blobs)
+    keyed, entry_read = key_notice(view, tree, instance, policy)
+    key_reads = () if entry_read is None or _covered(entry_read, reads.inputs) else (entry_read,)
+    return Frame(
+        head=_head(view, instance, inputs, policy, reads, blobs, keyed),
+        session=session,
+        notice=_notice(view, instance, choice, blobs) if session else None,
+        turns=turns,
+        compaction=compaction,
+        reads=reads,
+        key_reads=key_reads,
+    )
+
+
+def _system(inputs: AssemblyInputs, prep: Prep) -> tuple[Message, ...]:
+    """The runtime's ``system`` messages: instructions, the stack's briefs, the data rule."""
     out: list[Message] = []
     if inputs.instructions:
         out.append(Message("system", inputs.instructions))
     out += [Message("system", b) for b in prep.brief if b]
     out.append(Message("system", DATA_RULE))
+    return tuple(out)
+
+
+def _head(
+    view: LogView,
+    instance: InstanceRef,
+    inputs: AssemblyInputs,
+    policy: ContextPolicy,
+    reads: RenderedReads,
+    blobs: BlobStore | None,
+    keyed: str = "",
+) -> tuple[Message, ...]:
+    """The workflow head after the ``system`` messages, up to the key notice."""
+    out: list[Message] = []
     if reads.text:
         out.append(Message("user", reads.text))
     summary = rebuild_brief_for(view, instance, blobs=blobs)
@@ -218,9 +293,6 @@ def _head(
         out.append(Message("user", request))
     if keyed:
         out.append(Message("user", keyed))
-    said = answers(view, instance)
-    if said:
-        out.append(Message("user", said))
     return tuple(out)
 
 
@@ -297,23 +369,19 @@ def assemble_context(
     alias: str = GENERATE,
     recovery: bool = False,
     blobs: BlobStore | None = None,
+    controller: Controller | None = None,
 ) -> Assembled | ContextOverLimit:
-    """Turn ``turn``'s request for ``instance`` (module doc). Pure: it reads only ``view``."""
+    """Turn ``turn``'s request for ``instance`` (module doc). Pure: it reads only ``view``.
+
+    ``controller`` frames the window; None is the workflow controller over ``tree``.
+    """
     step = StepId(instance.run, instance.instance, turn=turn)
     v = as_of(view, step)
-    choice = recorded_choice(v, instance)
-    first = 1 if choice is None else choice.from_turn
-    compaction = latest_compaction(v, instance.run, instance.instance, since_turn=first)
-    covered = compaction.through_turn if compaction else first - 1
-    turns = tuple(
-        t
-        for t in instance_turns(v, instance.run, instance.instance, blobs=blobs)
-        if max(covered, first - 1) < t.number < turn
+    frame = controller_for(tree, controller).frame(
+        v, instance, turn, inputs=inputs, policy=policy, kinds=kinds or {}, blobs=blobs
     )
-    session = _session(v, instance, choice, blobs)
-    reads = render_reads(v, tree, instance, policy, kinds or {}, blobs=blobs)
-    keyed, entry_read = key_notice(v, tree, instance, policy)
-    key_reads = () if entry_read is None or _covered(entry_read, reads.inputs) else (entry_read,)
+    session, turns, compaction, reads = frame.session, frame.turns, frame.compaction, frame.reads
+    said_before = answers(v, instance)
     kept = tuple(t for t in tools if prep.tools is None or t.name in prep.tools)
     reason = continue_reason(v, instance, turn)
     steers = pending_input(v, instance, lane="steer")
@@ -323,9 +391,13 @@ def assemble_context(
         if at != str(step)  # a follow-up of this turn is the tail's reason
     }  # fmt: skip
     parts = _Parts(
-        head=_head(v, instance, inputs, prep, policy, reads, blobs, keyed),
+        head=(
+            *_system(inputs, prep),
+            *frame.head,
+            *((Message("user", said_before),) if said_before else ()),
+        ),
         session=session,
-        notice=_notice(v, instance, choice, blobs) if session else None,
+        notice=frame.notice,
         turns=turns,
         compaction=compaction,
         reads=reads,
@@ -359,7 +431,7 @@ def assemble_context(
         plan=plan,
         compaction=compaction,
         stale=stale,
-        facts=_facts(v, instance, step, reads, (*key_reads, *notice_reads), steers),
+        facts=_facts(v, instance, step, reads, (*frame.key_reads, *notice_reads), steers),
     )
 
 

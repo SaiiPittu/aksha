@@ -15,6 +15,10 @@ holds no state between iterations; each pass re-reads the event store:
    progress). A HOLD of one instance offers ``next``, so the run's other work goes on
    (ADR-P16 S1); a HOLD of the run returns ``held``; a STOP returns ``ended``. PASS, PUSH,
    DONE and FAIL resolve inside evaluation and never reach the driver.
+3. The driver acts on the decision the log records, never only on the one it computed
+   (ADR-P32 D11, site 4): when another pass recorded the same walk first, that decision
+   wins (``stop_policy.commit.recorded_decision``), and two different decisions over the
+   same prefix are refused ``decision_mismatch``.
 
 The turn limit, the stop-veto limit, a person's stop request and an open interrupt are all
 read in evaluation, never here. :func:`drive_rebuilds` opens and drives the rebuild runs
@@ -38,7 +42,11 @@ from aksha.runtime.loop.types import DriveResult, LoopSetup, TurnEnd
 from aksha.runtime.projections.project import rebuild
 from aksha.runtime.projections.runs import RUNS, RunSummary
 from aksha.runtime.projections.view import LogView
-from aksha.runtime.stop_policy.commit import commit_stop_decision
+from aksha.runtime.stop_policy.commit import (
+    RecordedDecision,
+    commit_stop_decision,
+    recorded_decision,
+)
 from aksha.runtime.stop_policy.errors import StopRefused
 from aksha.runtime.stop_policy.evaluation import awaiting_person, evaluate_stop
 from aksha.runtime.stop_policy.types import StopCandidate
@@ -112,14 +120,21 @@ def _advance(
         assert point.candidate is not None
         candidate = point.candidate
     decision = evaluate_stop(stop_view(setup, run), candidate)
-    commit_stop_decision(setup.store, setup.owner, decision)
-    verdict, instance = decision.verdict, decision.instance
-    if verdict.kind == "continue" and instance is not None:
-        turn = decision.turn or max(1, turns_used(setup.view(), run, instance.instance))
+    if commit_stop_decision(setup.store, setup.owner, decision):
+        acted = RecordedDecision.of(decision)
+    else:  # another pass recorded this walk first: its record wins (ADR-P32 D11, site 4)
+        acted = recorded_decision(setup.view(), decision)  # decision_mismatch on one prefix
+        if acted != RecordedDecision.of(decision):
+            # The winner may be no evaluation at all (recovery's resume record, a stop
+            # request's ending), so the next point is read from the log, not mapped here.
+            return control_point(setup.view(), run, blobs=setup.blobs)
+    verdict, instance = acted.verdict, acted.instance
+    if verdict == "continue" and instance is not None:
+        turn = acted.turn or max(1, turns_used(setup.view(), run, instance.instance))
         return ControlPoint("turn", instance=instance, turn=turn)
-    if verdict.kind == "hold" and instance is not None:
+    if verdict == "hold" and instance is not None:
         return ControlPoint("candidate", StopCandidate(run, "next"))
-    if verdict.kind == "hold":
+    if verdict == "hold":
         return ControlPoint("held")
     return ControlPoint("ended")
 

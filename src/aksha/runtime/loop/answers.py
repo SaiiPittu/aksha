@@ -40,7 +40,6 @@ from aksha.runtime.tasks.choices import (
     refusal_text,
 )
 from aksha.runtime.tasks.types import InstanceRef
-from aksha.runtime.tasks.view import TaskView
 from aksha.runtime.tools.loader_added import SAVE_TOOL
 from aksha.runtime.tools.types import Ok, ToolOutcome
 
@@ -69,7 +68,7 @@ def save_from_answer(
     if recorded is not None:
         return _refusal(recorded.outcome, recorded.code, recorded.value)
     view = setup.view()
-    tv = TaskView(view, setup.tree, ref)
+    tv = setup.control().check_view(view, ref)
     plan = answer_save_plan(tv)
     if plan is None:
         return None
