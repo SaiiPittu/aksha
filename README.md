@@ -121,6 +121,7 @@ Generated transcripts, each from a real offline run:
 - [examples/research-conversation.md](examples/research-conversation.md): a research run, the clarifying question and the answer.
 - [examples/patent-conversation.md](examples/patent-conversation.md): a missing-detail question, the choice of C1, the approval and the send.
 - [examples/routing-conversation.md](examples/routing-conversation.md): a request with no `--agent`, routed or asked about.
+- [examples/agent-controller-conversation.md](examples/agent-controller-conversation.md): the example agent `notes_triage` under the agent controller: a question, a cited counsel note and an approved send.
 
 The same conversation runs in the terminal with `aksha chat --agent research --input my-inputs` (extra `[tui]`), or in the browser with `aksha serve --web web/dist` after building `web/` ([web/README.md](web/README.md)). `--record DIR` keeps a run's model answers, searches and fetches, and `aksha replay DIR` runs it again with no model and no network. Every command and its output is in the [quick start](docs/quickstart.md).
 
@@ -151,6 +152,8 @@ Caption: the agents are data loaded into the loop, so no box in the runtime name
 - **A transactional outbox.** An external effect is keyed by meaning, so a retry or a recovery never sends twice.
 
 The layered pages start at [docs/architecture/README.md](docs/architecture/README.md): context, tiers, runtime, lifecycles, change and recovery, data model and the trust boundary.
+
+**One runtime, two controllers.** What decides an agent's next step is a controller the definition names: `workflow` (the default, a declared Task tree walked by code; Research and Patent) or `agent` (the model chooses each step, and the same kernel checks every one). The example agent `notes_triage` runs under the agent controller ([example conversation](examples/agent-controller-conversation.md)). What each guarantee means under each controller, and what is built, is in [docs/architecture/controllers.md](docs/architecture/controllers.md) ([ADR-P32](docs/design/adr/ADR-P32-one-runtime-two-controllers.md)).
 
 ## Tests and evals
 

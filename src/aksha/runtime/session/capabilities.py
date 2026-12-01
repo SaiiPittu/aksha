@@ -71,11 +71,14 @@ class CapabilityRecord:
 def _agent(a: SessionAgent) -> AgentCapabilities:
     labels: set[tuple[str, str]] = set()
     policies: set[str] = {type(p).__name__ for p in a.agent.stop_policies}
-    for node in a.tree.nodes.values():
+    tree = a.task_tree
+    for node in () if tree is None else tree.nodes.values():
         task = node.task
         if task.interrupt is not None:
             labels.add((task.interrupt.kind, task.interrupt.label))
         policies |= {type(p).__name__ for p in task.stop_policies}
+    if tree is None:  # another controller: its person points are the milestones' asks
+        labels |= {(m.asks.kind, m.asks.label) for m in a.agent.milestones if m.asks}
     effectful = tuple(
         sorted(n for n in a.registry.names() if a.registry.get(n).spec.external is not None)
     )
