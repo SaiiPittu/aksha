@@ -100,20 +100,35 @@ def listed_key_refusal(
     lists anything else is refused ``key_invalid``, so a malformed list stops the save
     instead of fanning out to fewer instances than it lists. None when the save is fine.
     """
-    for node in tree.walk():
-        source = node.task.per
-        if source is None or source.origin == "source" or tree.kind(source.name) != kind:
+    fans = (
+        (node.path, node.task.per, tree.kind(node.task.per.name))
+        for node in tree.walk()
+        if node.task.per is not None
+    )
+    return fanout_key_refusal(fans, kind, content)
+
+
+def fanout_key_refusal(
+    fans: Iterable[tuple[str, KeySource, str]], kind: str, content: Mapping[str, Any]
+) -> tuple[str, str] | None:
+    """:func:`listed_key_refusal` over declared fan-outs: ``(what fans out, source, full kind)``.
+
+    Shared by both controllers (ADR-P32): a Task tree's keyed Tasks, or an agent
+    definition's milestones with ``for_each``.
+    """
+    for label, source, source_kind in fans:
+        if source.origin == "source" or source_kind != kind:
             continue
         listed = _field(content, source.path or "")
         if listed is None:
             continue
         pointer = "/content/" + (source.path or "").replace(".", "/")
         if not isinstance(listed, Sequence) or isinstance(listed, str):
-            return pointer, f"{source.path} lists the keys {node.path} works on: save a list"
+            return pointer, f"{source.path} lists the keys {label} works on: save a list"
         bad = [n for n, k in enumerate(_listed(listed)) if not is_valid_key(k)]
         if bad:
             return f"{pointer}/{bad[0]}", (
-                f"{source.path} lists the keys {node.path} works on; items {bad} are not keys: "
+                f"{source.path} lists the keys {label} works on; items {bad} are not keys: "
                 "each item is a string (or an object whose key or id is one), not empty and "
                 "without '/', '[' or ']'"
             )

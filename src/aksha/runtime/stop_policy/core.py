@@ -39,6 +39,7 @@ Every policy is a frozen dataclass and reads only the ``StopView`` and the candi
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -215,6 +216,52 @@ class InterruptPolicy:
         return None
 
 
+def leaf_verdict(
+    view: StopView, c: StopCandidate, ref: InstanceRef, finish: Callable[[], Verdict]
+) -> Verdict:
+    """The generic turn rules of an actor that takes turns, shared by every controller.
+
+    A ``finish`` while a person's follow-up or steer for ``ref`` is pending is a CONTINUE
+    whose reason is the person's text (ADR-P27 D4), before any check runs; otherwise
+    ``finish`` evaluates the actor's own completion rule. A fault or an overflow fails
+    the actor, a malformed reply takes another turn, a resume replays the open turn, and
+    anything else continues. The workflow's leaf and the agent controller's log level
+    both call it, so a change to these rules reaches both (ADR-P32 D11).
+    """
+    waiting = pending_input(view.log, ref) if c.kind == "finish" else ()
+    if waiting:
+        return Verdict("continue", person_reason(waiting), code=PERSON_INPUT)
+    if c.kind == "finish":
+        return finish()
+    if c.kind == "fault":
+        return Verdict("fail", c.reason or FAULT_REASON, code="fault")
+    if c.kind == "overflow":
+        return Verdict("fail", OVERFLOW_REASON, code=OVERFLOW_REASON)
+    if c.kind == "malformed":
+        return Verdict("continue", MALFORMED_REASON)
+    if c.kind == "resume":
+        return Verdict("continue", resumes_turn=True)
+    return Verdict("continue")
+
+
+def finish_veto_limit(
+    view: StopView, c: StopCandidate, ref: InstanceRef, proposed: Verdict, allowed: int
+) -> Verdict | None:
+    """The stop-veto limit: the ``allowed``-th refused finish of ``ref`` since entry is FAIL.
+
+    A finish held back for a person's pending input (``PERSON_INPUT``) is no veto and is
+    not counted (ADR-P27 D4). Shared by the workflow's Task level and the agent's log level.
+    """
+    if c.kind != "finish" or c.instance != ref or proposed.code == PERSON_INPUT:
+        return None
+    vetoes = vetoes_since_entry(view.log, ref.run, ref.instance) + 1
+    if vetoes < allowed:
+        return None
+    reason = f"{vetoes} finish requests refused: {proposed.reason}".rstrip(": ")
+    counts = (("vetoes", vetoes), ("allowed", allowed))
+    return Verdict("fail", reason, code="stop_veto_limit", counts=counts)
+
+
 @dataclass(frozen=True)
 class TaskPolicy:
     """One Task instance (module doc).
@@ -303,10 +350,8 @@ class TaskPolicy:
 
     def _leaf(self, view: StopView, c: StopCandidate, state: RunState) -> Verdict:
         ref = self.instance
-        waiting = pending_input(view.log, ref) if c.kind == "finish" else ()
-        if waiting:
-            return Verdict("continue", person_reason(waiting), code=PERSON_INPUT)
-        if c.kind == "finish":
+
+        def finish() -> Verdict:
             evaluation = evaluate_in(state, ref)
             fact = (evaluated_fact(ref, evaluation, on="finish"),)
             if evaluation.ok:
@@ -314,15 +359,8 @@ class TaskPolicy:
             if evaluation.code in ("check_raised", "child_blocked"):
                 return Verdict("fail", evaluation.message, facts=fact, code=evaluation.code)
             return Verdict("continue", evaluation.message, facts=fact)
-        if c.kind == "fault":
-            return Verdict("fail", c.reason or FAULT_REASON, code="fault")
-        if c.kind == "overflow":
-            return Verdict("fail", OVERFLOW_REASON, code=OVERFLOW_REASON)
-        if c.kind == "malformed":
-            return Verdict("continue", MALFORMED_REASON)
-        if c.kind == "resume":
-            return Verdict("continue", resumes_turn=True)
-        return Verdict("continue")
+
+        return leaf_verdict(view, c, ref, finish)
 
     def _parent(self, state: RunState) -> Verdict:
         ref = self.instance
@@ -374,13 +412,7 @@ class TaskPolicy:
             reason = f"turn limit {allowed} reached"
             counts = (("turns", turns), ("allowed", allowed))
             return self._at_limit(view, c, proposed, reason, "turn_limit", counts)
-        if c.kind == "finish" and c.instance == ref and proposed.code != PERSON_INPUT:
-            vetoes = vetoes_since_entry(view.log, ref.run, ref.instance) + 1
-            if vetoes >= task.max_finish_vetoes:
-                reason = f"{vetoes} finish requests refused: {proposed.reason}".rstrip(": ")
-                counts = (("vetoes", vetoes), ("allowed", task.max_finish_vetoes))
-                return Verdict("fail", reason, code="stop_veto_limit", counts=counts)
-        return None
+        return finish_veto_limit(view, c, ref, proposed, task.max_finish_vetoes)
 
     def _at_limit(
         self,

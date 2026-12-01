@@ -27,7 +27,6 @@ from typing import Any
 
 from aksha.runtime.artifacts.types import SaveRequest
 from aksha.runtime.context.notices import answer_reads
-from aksha.runtime.context.reads import declared_versions
 from aksha.runtime.execution.ports import DurableStepExecutor
 from aksha.runtime.execution.types import Deadline, StepId, StepOutput
 from aksha.runtime.loop.calls import _dispatched, tool_policy
@@ -74,7 +73,7 @@ def save_from_answer(
         return None
     content = answer_content(tv, plan)
     reads = (
-        *(v.ref.as_input() for v in declared_versions(view, setup.tree, ref, blobs=setup.blobs)),
+        *(v.ref.as_input() for v in setup.control().declared_reads(view, ref, blobs=setup.blobs)),
         *answer_reads(view, ref, also=(plan.answer,) if plan.answer else ()),
     )
     request = SaveRequest(plan.kind, plan.key, content, answer=plan.answer)

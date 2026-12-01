@@ -57,7 +57,6 @@ from aksha.runtime.artifacts.types import (
 from aksha.runtime.budgets.limits import attempt_number
 from aksha.runtime.budgets.meter import meter
 from aksha.runtime.budgets.types import Backoff
-from aksha.runtime.context.reads import declared_versions
 from aksha.runtime.context.reentry import INSTRUCTION_FLAG
 from aksha.runtime.context.turns import SPANS_FIELD, as_of
 from aksha.runtime.definitions.names import resolve_kind
@@ -102,9 +101,8 @@ from aksha.runtime.projections.view import LogView
 from aksha.runtime.sandbox.exec import BoxedExec, ExecUnit
 from aksha.runtime.storage.rows import ArtifactRow
 from aksha.runtime.tasks.choices import ANSWER_ONLY, ASK_FIRST
-from aksha.runtime.tasks.keys import KEY_INVALID, keys_of, listed_key_refusal
+from aksha.runtime.tasks.keys import KEY_INVALID, keys_of
 from aksha.runtime.tasks.types import InstanceRef
-from aksha.runtime.tasks.view import TaskView
 from aksha.runtime.timers.clock import recorded_date
 from aksha.runtime.timers.facts import scheduled
 from aksha.runtime.timers.freshness import recheck_timers
@@ -396,7 +394,7 @@ def _dispatched(
             return _shown(ToolOutcome(Err(STORE_UNAVAILABLE, msg)), cap)
         controller = setup.control()
         task = controller.task(ref)
-        writes = frozenset(setup.tree.kind(w) for w in task.writes)
+        writes = frozenset(controller.full_kind(w) for w in task.writes)
         runtime_only = controller.answer_kinds()
         for asked in outcome.saves:
             name = store.kind_name(asked.kind, setup.agent.name)
@@ -417,7 +415,7 @@ def _dispatched(
             except SaveRefused as refused:
                 err = Err(refused.code, refused.message, paths=refused.paths)
                 return _shown(ToolOutcome(err), cap)
-            unreadable = listed_key_refusal(setup.tree, name, saved.version.content)
+            unreadable = controller.listed_key_refusal(name, saved.version.content)
             if unreadable is not None:
                 return _shown(ToolOutcome(Err(KEY_INVALID, unreadable[1],
                                               paths=(unreadable[0],))), cap)  # fmt: skip
@@ -478,11 +476,12 @@ def _own_key(
         return replace(request, key=ref.key), None
     if request.key == ref.key:
         return request, None
-    source = setup.tree.key_source(ref.task_path)
+    controller = setup.control()
+    source = controller.key_source(ref)
     if source is None:
         return request, None
     listed = keys_of(
-        view, source, kind=None if source.origin == "source" else setup.tree.kind(source.name)
+        view, source, kind=None if source.origin == "source" else controller.full_kind(source.name)
     )
     if request.key not in (listed or ()):
         return request, None
@@ -511,8 +510,8 @@ def _asked(
             return _shown(ToolOutcome(Err(NOTHING_TO_CHOOSE, message)), cap)
         # What the options were built from: an answer to them is saved only while these are
         # still the current versions (tasks.choices.is_stale).
-        drawn = tuple(str(v.ref) for v in declared_versions(now, setup.tree, ref,
-                                                            blobs=setup.blobs))  # fmt: skip
+        found = setup.control().declared_reads(now, ref, blobs=setup.blobs)
+        drawn = tuple(str(v.ref) for v in found)
     try:
         request = ask_request(declared, args, run=ref.run, instance=ref.instance,
                               options=options, drawn_from=drawn)  # fmt: skip
@@ -537,8 +536,8 @@ def _approval(
 ) -> PositionOutcome:
     """Run an approved action, or ask a person to approve this exact one (ADR-P17 D5, D6)."""
     cap = setup.policy().result_cap_chars
-    tree = setup.tree
-    tool = ApprovalTool(spec, view_of=lambda log: TaskView(log, tree, ref))
+    controller = setup.control()
+    tool = ApprovalTool(spec, view_of=lambda log: controller.approval_view(log, ref))
     definition = setup.definition_hash or str(started.get("definition_hash") or "")
     definition = definition or UNRECORDED_DEFINITION
     body = build_body(view, tool, call.arguments, definition_hash=definition)

@@ -17,18 +17,25 @@ the same events, byte for byte, as it did then.
 | ``ending`` | Blocked instances and ``unknowns_at_end`` from ``run_state`` |
 | ``turns_used`` | Turns charged to the instance within its run |
 | ``frame`` | The head (read block, notices, request, brief), resumed session, entry's turns |
+| ``full_kind`` | ``tree.kind`` |
+| ``key_source`` | ``tree.key_source`` of the actor's Task path |
+| ``listed_key_refusal`` | ``tasks.keys.listed_key_refusal`` over the tree |
+| ``declared_reads`` | ``context.reads.declared_versions`` over the tree |
+| ``approval_view`` | ``TaskView`` over the tree, as the approval request built it |
+| ``offer_bound`` | Sixteen, plus four per instance of the run |
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
 from aksha.runtime.artifacts.ports import BlobStore
-from aksha.runtime.artifacts.types import ArtifactKind, WriterId
+from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion, WriterId
 from aksha.runtime.budgets import limits
 from aksha.runtime.context.assembly import Frame, workflow_frame
+from aksha.runtime.context.reads import declared_versions
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import ENTERED_FROM, Ending, Levels
 from aksha.runtime.finalization.reserve import finalizer_paths
@@ -38,9 +45,10 @@ from aksha.runtime.stop_policy.core import RunPolicy
 from aksha.runtime.stop_policy.stack import task_group
 from aksha.runtime.stop_policy.types import StopView
 from aksha.runtime.tasks.choices import answer_kinds
+from aksha.runtime.tasks.keys import listed_key_refusal
 from aksha.runtime.tasks.status import all_instances, run_state
 from aksha.runtime.tasks.tree import CompiledTree
-from aksha.runtime.tasks.types import InstanceRef, Task
+from aksha.runtime.tasks.types import InstanceRef, KeySource, Task
 from aksha.runtime.tasks.view import TaskView
 
 
@@ -110,3 +118,30 @@ class WorkflowController:
         return workflow_frame(
             log, self.tree, actor, turn, inputs=inputs, policy=policy, kinds=kinds, blobs=blobs
         )
+
+    def full_kind(self, name: str) -> str:
+        """The kind's full name in the tree's agent namespace."""
+        return self.tree.kind(name)
+
+    def key_source(self, actor: InstanceRef) -> KeySource | None:
+        """The key source of the keyed Task at or above ``actor``'s Task."""
+        return self.tree.key_source(actor.task_path)
+
+    def listed_key_refusal(self, kind: str, content: Mapping[str, Any]) -> tuple[str, str] | None:
+        """The listed-keys refusal over the tree's keyed Tasks."""
+        return listed_key_refusal(self.tree, kind, content)
+
+    def declared_reads(
+        self, log: LogView, actor: InstanceRef, *, blobs: BlobStore | None = None
+    ) -> tuple[ArtifactVersion, ...]:
+        """The current versions ``actor``'s Task's declared reads name."""
+        return declared_versions(log, self.tree, actor, blobs=blobs)
+
+    def approval_view(self, log: LogView, actor: InstanceRef) -> TaskView:
+        """A ``TaskView`` of ``actor`` over the tree."""
+        return TaskView(log, self.tree, actor)
+
+    def offer_bound(self, view: StopView, run: str) -> int:
+        """Sixteen offers, plus four per instance the run has."""
+        state = run_state(view.log, view.tree, run)
+        return 16 + 4 * sum(1 for _ in all_instances(state))

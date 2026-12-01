@@ -8,8 +8,9 @@ executor, so a restarted process returns the recorded steps and runs only the re
 Built: the values (``types.py``), turn-end classification with its fixed priority and the
 turn end rebuilt from the log (``classify.py``), call positions through the policy gate
 and the executor in listed order, with the skip rule (``calls.py``), ``run_turn``
-(``turn.py``) and the driver that alternates evaluation and turns, with the recovery
-driver (``drive.py``).
+(``turn.py``), the driver that alternates evaluation and turns, with the recovery
+driver (``drive.py``), and the re-derivation of every recorded stop decision from its log
+prefix (``rederive.py``, ADR-P32 D13).
 
 Amendments from the build (where the code differs from the ADR's first text):
 
