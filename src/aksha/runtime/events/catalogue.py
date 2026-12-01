@@ -1103,6 +1103,11 @@ INTERRUPT_RAISED = EventTypeSpec(
             "changed_reads": {"type": "array", "items": _READ_STATUS},
             "via": {"type": "array", "items": {"type": "string"}},
             "hunks": {"type": "array", "items": _HUNK},
+            # Amendment B3: every hunk of the change, whether the card left some out, and
+            # how many ref bumps it summarised as a count (absent on earlier reviews).
+            "hunks_total": {"type": "integer", "minimum": 0},
+            "truncated": {"type": "boolean"},
+            "ref_bumps": {"type": "integer", "minimum": 0},
             "writer": {"type": "object"},
             "reason": _SNAKE,
             # ADR-P23 D3: a route question's message, each listed agent's purpose line, and

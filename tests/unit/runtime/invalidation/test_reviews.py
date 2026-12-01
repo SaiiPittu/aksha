@@ -24,6 +24,7 @@ from aksha.runtime.invalidation.effects import (
     effect_refusal,
 )
 from aksha.runtime.invalidation.plan import rebuild_plan, writer_has_rebuild
+from aksha.runtime.invalidation.redline import MAX_HUNKS
 from aksha.runtime.invalidation.reviews import open_reviews
 from aksha.runtime.outbox.types import OutboxEntry
 from tests.support.invalidation import OWNER, Bench, FakeSource, record, ref
@@ -209,6 +210,26 @@ def test_reviewed_equal_revision_still_reviewed(stale: Bench) -> None:
     raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
     assert raised.payload["hunks"] == ()
     assert raised.payload["changed_reads"][0]["state"] == "moved"
+
+
+def test_a_review_card_carries_its_true_total_and_whether_it_was_cut(stale: Bench) -> None:
+    """The card shows at most 40 hunks; its payload says how many there are in all."""
+    rebuild_form(stale, ["a", "b"])
+    many = {"forms": 2, **{f"field{i:02d}": i for i in range(50)}}
+    stale.save("R-0002", "p.packet/C1", many, reads=[a("p.form/C1@v2")],
+               writer=PACKER, review="I-0001")  # fmt: skip
+    raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
+    assert len(raised.payload["hunks"]) == MAX_HUNKS
+    assert (raised.payload["hunks_total"], raised.payload["truncated"]) == (51, True)
+    assert raised.payload["ref_bumps"] == 0
+
+
+def test_a_review_card_that_fits_is_not_truncated(stale: Bench) -> None:
+    rebuild_form(stale, ["a", "b"])
+    propose(stale)
+    raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
+    assert len(raised.payload["hunks"]) == 1
+    assert (raised.payload["hunks_total"], raised.payload["truncated"]) == (1, False)
 
 
 def test_effects_refused_on_dirty_targets_and_the_outbox_authority(stale: Bench) -> None:

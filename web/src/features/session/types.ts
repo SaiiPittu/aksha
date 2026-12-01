@@ -130,7 +130,8 @@ export interface Interrupt {
     delivered?: string
   }
   budget?: { used: string; limit: string; options: ("grant" | "finalize" | "stop")[]; dimension?: string; allowed?: number }
-  review?: { artifact: string; from: string; to: string; changes: number; view?: ViewRef; cardHash?: string; old?: string; revision?: string }
+  /** `changes` is how many the card lists; `total` every change (ADR-P05 B3), `refBumps` the ref version bumps it counts instead of listing. */
+  review?: { artifact: string; from: string; to: string; changes: number; total: number; truncated: boolean; refBumps: number; view?: ViewRef; cardHash?: string; old?: string; revision?: string }
 }
 
 export interface Run {

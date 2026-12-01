@@ -10,7 +10,9 @@ The canonical form, in order:
 1. The kind's ``canonicalize`` function, if it declares one (pure, for normalisation the
    rules below cannot express).
 2. Each pointer in ``canon_exclude`` removed.
-3. Each array named in ``list_keys`` sorted by its items' key field.
+3. Each array named in ``list_keys`` sorted by its items' key (:func:`list_key_fields`).
+   A declared pointer is a pattern: ``*`` (or any index) stands for every index of a list,
+   so ``/sections/*/cells`` names the cells of every section.
 4. Every string that is a whole artifact ref (``kind/key@vN``) reduced to its slot
    (``kind/key``), every excerpt (an object holding ``source`` and ``quote``) reduced
    to the source's kind and id and the quote, and every span cite (``{span, quote}``,
@@ -88,18 +90,51 @@ def _remove(work: Any, pointer: str) -> None:
         parent.pop(int(last))
 
 
-def _item_key(key: str) -> Any:
+def list_key_fields(spec: str) -> tuple[str, ...]:
+    """The fields a ``list_keys`` value names: one (``id``), or several (``element,family``)."""
+    return tuple(f.strip() for f in spec.split(",") if f.strip())
+
+
+def list_pattern(pointer: str) -> str:
+    """A ``list_keys`` pointer with every index replaced by ``*``, as the walks name paths."""
+    return "/".join("*" if p.isdigit() else p for p in pointer.split("/"))
+
+
+def list_item_key(item: Any, fields: tuple[str, ...]) -> tuple[Any, ...]:
+    """An item's key under ``fields`` (absent fields read as None)."""
+    return tuple(item.get(f) if isinstance(item, Mapping) else None for f in fields)
+
+
+def _sort_lists(work: Any, list_keys: Mapping[str, str]) -> None:
+    if list_keys:
+        keyed = {list_pattern(p): list_key_fields(k) for p, k in list_keys.items()}
+        _sort_at(work, "", keyed)
+
+
+def _sort_at(value: Any, shape: str, keyed: Mapping[str, tuple[str, ...]]) -> None:
+    """Sort every keyed list under ``value``, innermost first (``shape``: its pattern)."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _sort_at(v, f"{shape}/{_escape(k)}", keyed)
+    elif isinstance(value, list):
+        for v in value:
+            _sort_at(v, f"{shape}/*", keyed)
+        fields = keyed.get(shape)
+        if fields:
+            value.sort(key=_sort_key(fields))
+
+
+def _sort_key(fields: tuple[str, ...]) -> Any:
     def by(item: Any) -> bytes:
-        return canonical_bytes(item.get(key) if isinstance(item, dict) else item)
+        if len(fields) == 1:  # one field sorts as before compound keys: by its value alone
+            return canonical_bytes(item.get(fields[0]) if isinstance(item, dict) else item)
+        return canonical_bytes(list(list_item_key(item, fields)))
 
     return by
 
 
-def _sort_lists(work: Any, list_keys: Mapping[str, str]) -> None:
-    for pointer, key in sorted(list_keys.items()):
-        found, value = resolve(work, pointer)
-        if found and isinstance(value, list):
-            value.sort(key=_item_key(key))
+def _escape(part: str) -> str:
+    return part.replace("~", "~0").replace("/", "~1")
 
 
 def _is_excerpt(value: Mapping[str, Any]) -> bool:

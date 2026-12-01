@@ -201,6 +201,8 @@ describe("re-upload and rebuild", () => {
     expect(s.state.runs.find((r) => r.id === "R-0002")).toMatchObject({ forRuns: ["R-0001"], status: "ok" })
     const review = s.state.interrupts["I-0003"]
     expect(review.review).toMatchObject({ artifact: "patent.packet/C1", from: "v1", to: "v2", changes: 1, cardHash: "sha256:abc" })
+    // A review raised before the card carried its total: the hunks are all of it.
+    expect(review.review).toMatchObject({ total: 1, truncated: false, refBumps: 0 })
     expect(s.state.artifacts.find((v) => v.ref === "patent.packet/C1@v2")?.citations).toEqual([
       { pointer: "/dates/0", target: "EX-0018", quote: "2025-11-21", form: "span" },
     ])

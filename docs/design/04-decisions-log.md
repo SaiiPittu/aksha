@@ -12,6 +12,7 @@
 | 29 to 35 | The three tiers, rebuild and resume, context as a rendering, recovery order, the remaining leans, and how the repository is reviewed |
 | 36 to 39 | Resume, the sandbox, invalidation opt-in and invalidation keyed on citations |
 | 40 to 41 | The accounts store beside the event store, and who a command is by |
+| 43 to 44 | The person chooses; the review card's cap |
 
 ## 25 Nov 2026: stop ownership and the agent model
 
@@ -99,3 +100,7 @@ Number 28 is a personal note with no bearing on the design and is omitted.
 ## 28 Nov 2026: the person chooses
 
 43. **The person chooses which candidates go to counsel; the agent prepares, it never decides** (the maintainer's product rule, after a live run in which the patent agent selected C1 and C4 by itself and the fan-out over its selection ran nothing). A Task that puts a choice to a person declares its options in code and the artifact its answer saves (`DeclaredInterrupt(..., options=, multiple=, saves=AnswerSave(...))`); the runtime saves that artifact from the answer, no tool may, and the generic check `chosen_by_person` compares it with the answer. A choice may take several codes or none. When there is nothing to choose, nothing is asked and an empty choice is recorded. A key-source list holding an item no key can be read from is refused at save (`key_invalid`), never fanned out to zero. Recorded in [ADR-P17](adr/ADR-P17-interrupts-and-approvals.md) D2a, [ADR-P04](adr/ADR-P04-artifact-store-and-lineage.md) CB1 and [ADR-P05](adr/ADR-P05-invalidation.md) CB1.
+
+## 1 Dec 2026: the review card's cap (draft for the maintainer)
+
+44. **Draft, not yet decided: a diff review shows its changes of meaning first, matches list items by key and states its true total.** Proposed by the build on 1 Dec 2026 for the maintainer to confirm or reverse, after the maintainer asked for the 40-hunk cap to be fixed on its own; the code follows it meanwhile. A review card still lists at most 40 field-level changes. A change that only moves a ref to a newer version of the same slot ranks after every other change, and when the changes do not all fit, those ref bumps are left out and shown as one count. A kind may key the items of its lists on one field or several (`list_keys`, a pointer pattern such as `/sections/*/cells` to `element,family`), so an item that moved position is not a change; the patent agent keys its grids, rows, publications, families, elements and disclosures. The card's payload carries the true total and whether it was cut, and the web card says "Showing N of M changes" with a link to the full diff. The extension API version does not move: no name is added and `list_keys` keeps its signature. Recorded in [ADR-P05](adr/ADR-P05-invalidation.md) amendment B3.

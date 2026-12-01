@@ -7,7 +7,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
 import { StatusChip } from "@/app/shell/Status"
 import type { Interrupt, InterruptAction, Status } from "@/features/session/types"
-import { isApiError } from "@/api"
+import { endpoints, isApiError } from "@/api"
 import { AgentMark, Glyph, LeavesBadge, opensView, type OpenView } from "./bits"
 import { useNameOf, type NameOf } from "./deciders"
 
@@ -204,6 +204,23 @@ function ReviewCard({ i, onOpenView, onAct }: { i: Interrupt; onOpenView: OpenVi
   const r = i.review!
   const act = useAct(i, onAct)
   const off = act.disabled || act.submitting
+  const [full, setFull] = useState<"idle" | "loading" | "failed">("idle")
+  // The card lists at most 40 changes; the full diff is read from GET /artifacts/{ref}/diff.
+  const openFull = async () => {
+    if (!r.revision) return
+    setFull("loading")
+    try {
+      const d = await endpoints.reads.artifactDiff(r.revision, r.from)
+      const text = (c: unknown) => (typeof c === "string" ? c : JSON.stringify(c, null, 2) ?? "")
+      onOpenView({
+        id: `review-full:${i.id}`, kind: "diff", title: `${r.artifact} ${r.from} → ${r.to}, all ${r.total} changes`, source: "artifact", ref: r.revision,
+        diff: { mode: "text", label: r.artifact, before: text(d.before), after: text(d.after) },
+      })
+      setFull("idle")
+    } catch {
+      setFull("failed")
+    }
+  }
   return (
     <Shell tone="wait" head={<>
       <StatusChip status="wait">Waiting on you</StatusChip>
@@ -220,8 +237,19 @@ function ReviewCard({ i, onOpenView, onAct }: { i: Interrupt; onOpenView: OpenVi
         <GitCompareArrows className="size-4 text-muted-foreground" />
         <span className="font-mono">{r.artifact}</span>
         <span className="font-mono text-muted-foreground">{r.from} → {r.to}</span>
-        <span className="ml-auto text-muted-foreground"><span className="font-medium text-foreground">{r.changes}</span> changed cells</span>
+        {r.truncated
+          ? <span className="ml-auto text-muted-foreground">Showing {r.changes} of {r.total} changes</span>
+          : <span className="ml-auto text-muted-foreground"><span className="font-medium text-foreground">{r.changes}</span> changed cells</span>}
       </div>
+      {r.truncated && (
+        <p className="text-xs text-muted-foreground">
+          {r.refBumps > 0 && <>{r.refBumps} {r.refBumps === 1 ? "reference moves" : "references move"} to a newer version and {r.refBumps === 1 ? "is" : "are"} not listed. </>}
+          <button type="button" className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-60" disabled={full === "loading" || !r.revision} onClick={openFull}>
+            Open full diff
+          </button>
+          {full === "failed" && <span className="text-status-bad"> The full diff could not be read.</span>}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">Accepting makes {r.to} current. Rejecting keeps {r.from} and stops the rebuild here.</p>
     </Shell>
   )

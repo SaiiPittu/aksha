@@ -175,13 +175,24 @@ SELECTION = {
 the person's answer to the select Task's choice (``AnswerSave``); a tool's save of it is
 refused."""
 
+CELL_KEY = "element,family"
+"""A prior-art cell is one element against one family: its key in every grid (list_keys)."""
+
 KINDS = (
     ArtifactKind("portfolio", PORTFOLIO),
-    ArtifactKind("extraction", EXTRACTION, keyed=True),
     ArtifactKind(
-        "prior_art", _schema("candidate", "query", "publications", "families"), keyed=True
+        "extraction",
+        EXTRACTION,
+        keyed=True,
+        list_keys={"/elements": "id", "/disclosures": "disclosure_id"},
     ),
-    ArtifactKind("comparison", COMPARISON, keyed=True),
+    ArtifactKind(
+        "prior_art",
+        _schema("candidate", "query", "publications", "families"),
+        keyed=True,
+        list_keys={"/publications": "id", "/families": "family"},
+    ),
+    ArtifactKind("comparison", COMPARISON, keyed=True, list_keys={"/cells": CELL_KEY}),
     ArtifactKind(
         "recommendation",
         _schema("candidate", "next_action", "why", rules.BUSINESS_PART),
@@ -197,10 +208,13 @@ KINDS = (
         ),
         compute=rules.computed_recommendation,  # business_importance.note is the code's
     ),
-    ArtifactKind("table", _schema("rows")),
+    ArtifactKind("table", _schema("rows"), list_keys={"/rows": "candidate"}),
     ArtifactKind("selection", SELECTION, reviewable=True),
     form_kind(FORMS),  # the harness's filled-form kind: counts recomputed on every save
-    ArtifactKind("packet", PACKET, keyed=True, reviewable=True),
+    # A review of a rebuilt packet matches its grid's cells by key, not position (ADR-P05 B3).
+    ArtifactKind(
+        "packet", PACKET, keyed=True, reviewable=True, list_keys={"/sections/*/cells": CELL_KEY}
+    ),
     ArtifactKind("handoff", _schema("candidate", "packet", "status"), keyed=True),
     *portfolio_kinds(),
 )

@@ -240,7 +240,8 @@ def changes(before: Any, after: Any) -> list[dict[str, Any]]:
     """The JSON-pointer changes from ``before`` to ``after``: each an add, remove or replace.
 
     The runtime's field-level redline does the walk (objects key by key, lists by
-    position); an absent side is ``None``.
+    position), uncapped here, with changes of meaning before version bumps of refs; an
+    absent side is ``None``.
     """
     if not isinstance(before, Mapping):
         before = {}
@@ -661,6 +662,10 @@ def reads_router(
                         "run": r.run,
                         "instance": r.instance,
                         "changes": payload.get("hunks", []),
+                        # ADR-P05 B3: the true count; a review raised before it has none.
+                        "changes_total": payload.get("hunks_total", len(payload.get("hunks", []))),
+                        "truncated": payload.get("truncated", False),
+                        "ref_bumps": payload.get("ref_bumps", 0),
                         "changed_reads": payload.get("changed_reads", []),
                     }
                 )
