@@ -1089,6 +1089,8 @@ INTERRUPT_RAISED = EventTypeSpec(
             "multiple": {"type": "boolean"},
             "drawn_from": {"type": "array", "items": {"type": "string"}},
             "label": {"type": "string"},
+            # ADR-P32 T10: the named person point an agent actor asked at, when it has several.
+            "point": {"type": "string", "minLength": 1},
             "approval": {"type": "string", "minLength": 1},
             "signature": {"type": "string", "pattern": "^v[0-9]+:[0-9a-f]{64}$"},
             "tool": {"type": "string", "minLength": 1},

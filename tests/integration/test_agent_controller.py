@@ -452,12 +452,3 @@ def test_the_controller_refuses_what_this_cut_cannot_run(
     with pytest.raises(agent_module.ControllerRefused) as caught:
         AgentController(changed)
     assert caught.value.code == code
-
-
-def test_two_person_points_are_refused_until_named_interrupts(make: Any) -> None:
-    b = make(start=False)
-    asking = replace(b.agent.milestones[0], asks=b.agent.milestones[2].asks)
-    changed = replace(b.agent, milestones=(asking, *b.agent.milestones[1:]))
-    with pytest.raises(agent_module.ControllerRefused) as caught:
-        AgentController(changed)
-    assert caught.value.code == "points_unbuilt"

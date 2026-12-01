@@ -40,6 +40,7 @@ from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import ENTERED_FROM, Ending, Levels
 from aksha.runtime.finalization.reserve import finalizer_paths
 from aksha.runtime.finalization.unknowns import unknowns_at_end
+from aksha.runtime.interrupts.types import DeclaredInterrupt
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy.core import RunPolicy
 from aksha.runtime.stop_policy.stack import task_group
@@ -140,6 +141,10 @@ class WorkflowController:
     def approval_view(self, log: LogView, actor: InstanceRef) -> TaskView:
         """A ``TaskView`` of ``actor`` over the tree."""
         return TaskView(log, self.tree, actor)
+
+    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+        """The Task's one interrupt; a Task has no named points, so ``point`` must be absent."""
+        return self.task(actor).interrupt if point is None else None
 
     def offer_bound(self, view: StopView, run: str) -> int:
         """Sixteen offers, plus four per instance the run has."""

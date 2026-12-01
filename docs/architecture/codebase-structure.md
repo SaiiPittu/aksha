@@ -492,6 +492,13 @@ src/aksha/
 │   │   ├── tools.py                         read_artifact: its own saves as recorded reads, so a save may cite them
 │   │   ├── fakes.py                         ResearchAgentModel: research's offline rules, phase by phase in one conversation
 │   │   └── prompts/                         the instructions
+│   ├── patent_agent/                        the patent agent in agent style (ADR-P32 stage 14): milestones over patent's modules
+│   │   ├── __init__.py                      what it is and never does
+│   │   ├── agent.py                         AGENT: patent's kinds, tools and checks as milestones, two named person points; CONTEXT
+│   │   ├── checks.py                        audit_sample_covered: the portfolio goal and the audit sample's deep work; pure
+│   │   ├── tools.py                         patent's tools under its name, commit_round, read_artifact and read_board
+│   │   ├── fakes.py                         PatentAgentModel: patent's offline rules, phase by phase in one conversation
+│   │   └── prompts/                         the instructions
 │   └── patent/                              the patent-disclosure agent (example)
 │       ├── __init__.py                      what it does and never does
 │       ├── agent.py                         AGENT: kinds, the Task tree, build_agent()

@@ -31,7 +31,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aksha.runtime.artifacts.types import (
     SELF,
@@ -47,6 +47,9 @@ from aksha.runtime.events.catalogue import INPUT_REF_SCHEMA
 from aksha.runtime.grounding.types import MIN_QUOTE_CHARS, UNKNOWN_REASONS
 from aksha.runtime.grounding.verify import UNKNOWN_EXAMPLE
 from aksha.runtime.tools.types import Ok, ToolContext, ToolDecl, ToolOutcome, ToolSpec, ToolView
+
+if TYPE_CHECKING:
+    from aksha.runtime.definitions.types import Agent
 
 LOADER_ADDED_TOOLS: frozenset[str] = frozenset({"finish", "ask", "save_artifact"})
 """The tools the loader adds to every registry; no agent or extension may declare these names."""
@@ -185,6 +188,37 @@ LOADER_ADDED_DECLS: Mapping[str, ToolDecl] = MappingProxyType(
     }
 )
 """The three loader-added tools, by name, as the registry adds them."""
+
+
+def ask_points(agent: Agent) -> tuple[str, ...]:
+    """The named person points of an agent-controller definition (ADR-P32 T10).
+
+    The milestones that ask, by name, when there are more than one; empty otherwise, so
+    every definition with one point or none keeps the one ``ask`` schema and its hash.
+    """
+    named = tuple(m.name for m in agent.milestones if m.asks is not None)
+    return named if len(named) > 1 else ()
+
+
+def loader_added_decls(agent: Agent) -> Mapping[str, ToolDecl]:
+    """The three loader-added tools for ``agent``: ``ask`` names its point when it has several.
+
+    With named points (:func:`ask_points`) the ``ask`` schema gains a required ``point``,
+    one of the asking milestones' names, so the registry refuses any other before the
+    runtime raises anything; with one point or none it is the shared ``ask``.
+    """
+    points = ask_points(agent)
+    if not points:
+        return LOADER_ADDED_DECLS
+    schema = thaw(_ASK.schema)
+    schema["properties"]["point"] = {"enum": list(points)}
+    schema["required"] = ["point"]
+    described = (
+        f"{_ASK.description} Name the person point you ask at, one of the milestones that "
+        f"ask: {', '.join(points)}."
+    )
+    ask = dataclasses.replace(_ASK, description=described, schema=schema)
+    return MappingProxyType({**LOADER_ADDED_DECLS, "ask": ToolDecl(ask, body=None)})
 
 
 SAVE_TOOL = "save_artifact"

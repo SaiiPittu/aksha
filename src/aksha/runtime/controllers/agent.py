@@ -38,18 +38,28 @@ Limits of this cut, each a later stage of ADR-P32:
 3. No invalidation for agent logs (stage 10): an agent definition that opts into
    invalidation (``Agent.invalidation`` other than ``off``) is refused here, and the
    freshness of a milestone's output is not checked by the gate.
-4. One person point: ``Task.interrupt`` holds one declaration, so a definition with two
-   milestones that ask is refused (``points_unbuilt``) until named interrupts (T10).
-   The runtime saves a person's choice from the answer, through the same path as under the
-   workflow controller; the milestone's check is the definition's own.
+4. Named person points (T10): every milestone that ``asks`` is a person point named after
+   it. With one, ``main``'s ``Task.interrupt`` is that point and ``ask`` is unchanged. With
+   more than one, ``ask`` takes a ``point`` argument naming the milestone, required and
+   checked against the declared names (the registry's schema, then
+   :meth:`AgentController.declared_choice`), ``interrupt.raised`` records it, and
+   ``main``'s ``Task.interrupt`` is the point whose choice the runtime saves (or the first
+   point), so the answer save and the choice check read it as before. At most one point
+   may save a choice (``points_unbuilt`` otherwise). The runtime saves a person's choice
+   from the answer, through the same path as under the workflow controller; an empty
+   choice is recorded only once ``main`` asked at the point and was told there was nothing
+   to choose (:meth:`MilestoneView.empty_choice_due`), never at a turn that did not ask.
+   ``chosen_by_person`` compares the saved version's writer to the milestone that owns
+   the kind (:meth:`MilestoneView.owner`).
 5. The session binds an agent-controller definition (``aksha.app.session_agent``): the
    approval request, edits, handoffs and the outbox worker's delivery re-check build
    their view through :meth:`AgentController.approval_view`. A person's ``Finalize`` of
    an agent run's budget interrupt is refused ``controller_unbuilt`` (it reads the Task
    tree). Agent-wide stop-policy opt-ins (``Agent.stop_policies``) are refused
-   (``stop_policies_unbuilt``), and neither a ``for_each`` key source's ``unless`` nor a
-   milestone's ``on_item_blocked="partial"`` is applied (every key is checked, and a key
-   whose check fails fails the gate).
+   (``stop_policies_unbuilt``). A ``for_each`` key source's ``unless`` is applied as the
+   workflow scheduler applies it (a key whose ``unless`` check passes on its view is left
+   out); a milestone's ``on_item_blocked="partial"`` is not (every remaining key is
+   checked, and a key whose check fails fails the gate).
 
 ``NO_TREE`` stands in for the workflow Task tree in an agent's setup and stop view: every
 attribute read raises ``TreeTouched``, so a kernel path that still reads the tree fails
@@ -75,6 +85,7 @@ from aksha.runtime.definitions.names import resolve_kind
 from aksha.runtime.definitions.types import Agent, Milestone
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.finalization.types import UnknownEntry
+from aksha.runtime.interrupts.types import DeclaredInterrupt
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy import hold as holds
 from aksha.runtime.stop_policy.core import (
@@ -89,6 +100,7 @@ from aksha.runtime.stop_policy.core import (
 from aksha.runtime.stop_policy.ports import StopPolicy
 from aksha.runtime.stop_policy.types import Prep, StopCandidate, StopView, Verdict
 from aksha.runtime.tasks.checks import check_name, run_check
+from aksha.runtime.tasks.choices import NOTHING_TO_CHOOSE
 from aksha.runtime.tasks.completion import evaluated_fact
 from aksha.runtime.tasks.keys import fanout_key_refusal, keys_of
 from aksha.runtime.tasks.status import STOP_DECIDED
@@ -151,8 +163,34 @@ class MilestoneView(TaskView):
     ``latest`` and ``all_latest`` read the owner's current slots, as under the workflow
     controller, so a check and an approval agree on which version is current. A
     ``for_each`` milestone's check gets one view per key (``key``). ``child_status`` and
-    ``spent`` ask about a Task tree an agent log does not have, and raise.
+    ``spent`` ask about a Task tree an agent log does not have, and raise. ``owners``
+    maps each full kind to the milestone that writes it, so :meth:`owner` names the slot
+    owner a saved version's writer carries.
     """
+
+    owners: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+
+    def owner(self, kind: str) -> str:
+        """The milestone that writes ``kind`` (a version's ``writer.task_path``)."""
+        return self.owners.get(self.tree.kind(kind), self.instance.task_path)
+
+    def empty_choice_due(self) -> bool:
+        """Whether ``main`` asked and was told there was nothing to choose, in this run.
+
+        An agent actor is not entered at its person point the way a workflow Task is
+        entered at its own: ``main`` takes every turn, from the first, so options that are
+        empty at a turn may only mean the work they are built from is not done yet. An
+        empty choice is recorded once ``main`` called ``ask`` and the runtime answered
+        ``nothing_to_choose``, never at a turn that did not ask.
+        """
+        return any(
+            e.type == "step.completed"
+            and e.run == self.instance.run
+            and e.instance == self.instance.instance
+            and e.payload.get("tool") == "ask"
+            and e.payload.get("code") == NOTHING_TO_CHOOSE
+            for e in self.log.events
+        )
 
     def child_status(self, task_id: str) -> Mapping[str | None, Any]:
         """Not on an agent log: there are no child Tasks."""
@@ -237,6 +275,7 @@ class AgentController:
     _main: Task = field(init=False, repr=False, compare=False)
     _scope: CompiledTree = field(init=False, repr=False, compare=False)
     _owners: Mapping[str, str] = field(init=False, repr=False, compare=False)
+    _points: Mapping[str, DeclaredInterrupt] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Refuse what this cut cannot run, then synthesise ``main``'s Task and scope tree."""
@@ -254,10 +293,13 @@ class AgentController:
             message = "invalidation for agent logs is stage 10"
             raise ControllerRefused("invalidation_unbuilt", message)
         points = [m for m in a.milestones if m.asks is not None]
-        if len(points) > 1:
-            names = ", ".join(m.name for m in points)
-            message = f"{names} each ask; one actor holds one person point (T10)"
+        saving = [m for m in points if m.asks is not None and m.asks.saves is not None]
+        if len(saving) > 1:
+            names = ", ".join(m.name for m in saving)
+            message = f"{names} each save a choice; one actor saves at most one (T10)"
             raise ControllerRefused("points_unbuilt", message)
+        primary = (saving or points)[0] if (saving or points) else None
+        named = {m.name: m.asks for m in points if m.asks is not None} if len(points) > 1 else {}
         owners: dict[str, str] = {}
         writes: list[str] = []
         for m in a.milestones:
@@ -271,9 +313,10 @@ class AgentController:
             tools=tools,
             writes=tuple(writes),
             done=self._gate_check,
-            interrupt=points[0].asks if points else None,
+            interrupt=None if primary is None else primary.asks,
         )
         object.__setattr__(self, "_main", main)
+        object.__setattr__(self, "_points", MappingProxyType(named))
         object.__setattr__(self, "_scope", compile_tree(a.name, (main,)))
         object.__setattr__(self, "_owners", MappingProxyType(owners))
 
@@ -312,8 +355,24 @@ class AgentController:
         return WriterId(self.agent.name, owner, actor.key)
 
     def check_view(self, log: LogView, actor: InstanceRef) -> MilestoneView:
-        """A ``MilestoneView`` of ``actor``."""
-        return MilestoneView(log, self._scope, actor)
+        """A ``MilestoneView`` of ``actor``, its kinds owned by their milestones."""
+        return MilestoneView(log, self._scope, actor, owners=self._owners)
+
+    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+        """The person point ``ask`` raises at: by name when ``main`` has several (module doc).
+
+        With one point (or none), ``point`` must be absent and the answer is ``main``'s
+        ``Task.interrupt``. With several, ``point`` names the milestone; None when it is
+        absent or names no milestone that asks.
+        """
+        task = self.task(actor)
+        if not self._points:
+            return task.interrupt if point is None else None
+        return None if point is None else self._points.get(point)
+
+    def points(self) -> tuple[str, ...]:
+        """The named person points ``ask`` chooses between; empty with one point or none."""
+        return tuple(self._points)
 
     def answer_kinds(self) -> frozenset[str]:
         """The full kinds the milestones' person points save."""
@@ -398,7 +457,10 @@ class AgentController:
                 where = f", one per key of {m.for_each.name}"
             optional = "" if m.required else " (optional)"
             kinds = ", ".join(m.writes)
-            lines.append(f"- {m.name}{optional}: saves {kinds}{where}. {_first_line(m.check)}")
+            line = f"- {m.name}{optional}: saves {kinds}{where}. {_first_line(m.check)}"
+            if m.name in self._points:  # named points only: one point needs no name
+                line += f" Ask the person here with ask(point={m.name!r})."
+            lines.append(line)
         return "\n".join(lines)
 
     def _milestone_items(self, log: LogView, run: str, m: Milestone) -> Iterator[GateItem]:
@@ -414,7 +476,12 @@ class AgentController:
             return
         for key in keys:
             ref = InstanceRef(run, MAIN, key)
-            yield self._run(f"{m.name}[{key}]", m.check, self.check_view(log, ref))
+            view = self.check_view(log, ref)
+            if source.unless is not None:  # as the scheduler filters keys (status.instance_keys)
+                left_out, _ = run_check(source.unless, view)
+                if left_out.ok:  # a raise is a FAIL, so the key stays
+                    continue
+            yield self._run(f"{m.name}[{key}]", m.check, view)
 
     def _run(
         self, item: str, check: Check, view: MilestoneView, *, milestone: bool = True

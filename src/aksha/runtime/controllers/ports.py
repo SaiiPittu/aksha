@@ -9,8 +9,9 @@ controller made necessary, each answered by the workflow controller with the cal
 made by name before: a kind's full name (``full_kind``), an actor's key source (``key_source``),
 the listed-keys refusal (``listed_key_refusal``), the versions an actor's declared reads
 name (``declared_reads``), the view an approval body is built from at the request
-(``approval_view``) and the evaluation's offer bound (``offer_bound``). ``declared_choice``
-and ``on_wake`` arrive with named person points (T10) and wakes (stage 8).
+(``approval_view``) and the evaluation's offer bound (``offer_bound``). Named person
+points (T10) add ``declared_choice``, the point an ``ask`` raises at; ``on_wake`` arrives
+with wakes (stage 8).
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from aksha.runtime.context.assembly import Frame
     from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
     from aksha.runtime.controllers.types import Ending, Levels
+    from aksha.runtime.interrupts.types import DeclaredInterrupt
     from aksha.runtime.projections.view import LogView
     from aksha.runtime.stop_policy.types import StopView
     from aksha.runtime.tasks.tree import CompiledTree
@@ -123,4 +125,11 @@ class Controller(Protocol):
 
     def offer_bound(self, view: StopView, run: str) -> int:
         """More offers than one stop evaluation of ``run`` can need: a bound on a bug."""
+        ...
+
+    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+        """The person point ``actor``'s ``ask`` raises at, by ``point`` name when it has several.
+
+        None when ``point`` names no point of ``actor`` (or is missing where one is needed).
+        """
         ...

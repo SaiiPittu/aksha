@@ -100,7 +100,7 @@ from aksha.runtime.policy.types import Allow, GateInput, StopPolicyNarrowing
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.sandbox.exec import BoxedExec, ExecUnit
 from aksha.runtime.storage.rows import ArtifactRow
-from aksha.runtime.tasks.choices import ANSWER_ONLY, ASK_FIRST
+from aksha.runtime.tasks.choices import ANSWER_ONLY, ASK_FIRST, NOTHING_TO_CHOOSE
 from aksha.runtime.tasks.keys import KEY_INVALID, keys_of
 from aksha.runtime.tasks.types import InstanceRef
 from aksha.runtime.timers.clock import recorded_date
@@ -130,8 +130,8 @@ SAVING_EFFECTS = frozenset({"store", "exec"})
 NEVER_RETRIED = frozenset({"egress_refused"})
 """Codes no retry policy retries: a refused destination is refused again (ADR-P26 D4)."""
 
-NOTHING_TO_CHOOSE = "nothing_to_choose"
-"""The code of an ``ask`` on a declared choice whose options are empty: nothing is asked."""
+POINT_UNKNOWN = "point_unknown"
+"""The code of an ``ask`` naming a person point its actor does not declare (ADR-P32 T10)."""
 
 UNRECORDED_DEFINITION = "unrecorded"
 """The definition hash an approval body names when neither the loop nor the run has one."""
@@ -496,9 +496,13 @@ def _asked(
     setup: LoopSetup, ref: InstanceRef, step: StepId, args: Mapping[str, Any], cap: int
 ) -> StepOutput:
     """The ``ask`` call: ``interrupt.raised`` on this instance, committed with the step."""
-    declared = setup.task(ref).interrupt
+    point = args.get("point")
+    declared = setup.control().declared_choice(ref, None if point is None else str(point))
     if declared is None:  # the gate offers ask only with a declared interrupt
-        return _shown(ToolOutcome(Err("not_in_task", "this Task declares no interrupt")), cap)
+        if setup.task(ref).interrupt is None:
+            return _shown(ToolOutcome(Err("not_in_task", "this Task declares no interrupt")), cap)
+        message = f"no person point named {point!r}: ask at one the milestones declare"
+        return _shown(ToolOutcome(Err(POINT_UNKNOWN, message)), cap)
     now = setup.view()
     ident = f"I-{highest(now.events, 'I') + 1:04d}"
     options = None
@@ -514,7 +518,8 @@ def _asked(
         drawn = tuple(str(v.ref) for v in found)
     try:
         request = ask_request(declared, args, run=ref.run, instance=ref.instance,
-                              options=options, drawn_from=drawn)  # fmt: skip
+                              options=options, drawn_from=drawn,
+                              point=None if point is None else str(point))  # fmt: skip
     except (KeyError, ValueError) as bad:  # e.g. a choice with no options: the model's to fix
         message = f"this ask cannot be raised: {bad}"
         return _shown(ToolOutcome(Err("schema", message, paths=("/",))), cap)

@@ -55,6 +55,7 @@ def ask_request(
     instance: str,
     options: Sequence[tuple[str, str]] | None = None,
     drawn_from: Sequence[str] = (),
+    point: str | None = None,
 ) -> InterruptRequest:
     """The interrupt an ``ask`` call raises on the instance whose Task declared ``declared``.
 
@@ -66,6 +67,8 @@ def ask_request(
     labels (``option_labels``), whether any subset may be chosen (``multiple``) and
     ``drawn_from``, the refs of the Task's declared reads the options were built from, so
     an answer given after one of them changed is not saved (``tasks.choices.is_stale``).
+    ``point`` names the person point asked at, when the actor declares several (ADR-P32
+    T10); it is recorded on the raise.
     """
     listed = args.get("questions")
     if listed:
@@ -83,6 +86,8 @@ def ask_request(
                  "drawn_from": [str(d) for d in drawn_from]}  # fmt: skip
     else:
         codes = tuple(str(o) for o in args.get("options", ()))
+    if point is not None:
+        extra = {**extra, "point": point}
     return InterruptRequest(
         declared.kind, run=run, instance=instance, questions=questions, options=codes,
         label=declared.label, extra=extra,

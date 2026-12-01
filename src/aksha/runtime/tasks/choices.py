@@ -54,6 +54,10 @@ from aksha.runtime.tasks.tree import CompiledTree
 from aksha.runtime.tasks.types import CheckResult
 from aksha.runtime.tasks.view import TaskView
 
+NOTHING_TO_CHOOSE = "nothing_to_choose"
+"""The code of an ``ask`` at a choice whose declared options are empty: the runtime
+records the empty choice instead (``loop/calls.py``)."""
+
 ANSWER_ONLY = "answer_only"
 """The code of a tool's save of a kind a declared choice saves: only the answer saves it."""
 
@@ -305,7 +309,7 @@ def answer_save_plan(view: TaskView) -> AnswerSavePlan | None:
             kept = tuple(c for c in codes if c in before)
             return AnswerSavePlan(kind, key, kept, "copy_choice", old.answer or NOTHING_ASKED)
         return None
-    if not codes:
+    if not codes and view.empty_choice_due():
         return AnswerSavePlan(kind, key, (), "task", NOTHING_ASKED)
     return None
 
@@ -318,7 +322,7 @@ def answer_content(view: TaskView, plan: AnswerSavePlan) -> Mapping[str, Any]:
     return {**saves.build(view, plan.chosen), saves.field: list(plan.chosen)}
 
 
-def _pending_copy(view: TaskView, kind: str) -> ArtifactVersion | None:
+def _pending_copy(view: TaskView, kind: str, saves_kind: str) -> ArtifactVersion | None:
     """This instance's copied choice whose diff review is open (a rejected one is not)."""
     pending = unaccepted_revisions(view.log)
     reviewed = {str(r.revision) for r in open_reviews(view.log).values()}
@@ -328,7 +332,7 @@ def _pending_copy(view: TaskView, kind: str) -> ArtifactVersion | None:
             and str(v.ref) in reviewed
             and v.origin == "copy_choice"
             and v.run == view.instance.run
-            and v.writer.task_path == view.instance.task_path
+            and v.writer.task_path == view.owner(saves_kind)
         ):
             return v
     return None
@@ -347,10 +351,10 @@ def chosen_by_person(view: TaskView) -> CheckResult:
         return CheckResult(False, "this Task declares no choice whose answer it saves")
     _, saves = found
     kind = view.tree.kind(saves.kind)
-    if _pending_copy(view, kind) is not None:
+    if _pending_copy(view, kind, saves.kind) is not None:
         return CheckResult(True)  # the person reviews the copied choice; readers wait for it
     v = view.own(saves.kind)
-    if v is None or v.writer.task_path != view.instance.task_path:
+    if v is None or v.writer.task_path != view.owner(saves.kind):
         return CheckResult(False, STALE if stale_choice(view) is not None else ASK_FIRST)
     state = view.freshness(str(v.ref))
     if state in STALE_STATES:  # what the person chose from moved: the runtime copies it

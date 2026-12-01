@@ -163,6 +163,22 @@ class TaskView:
         found = iv.versions.get(ref)
         return None if found is None else found.freshness
 
+    def owner(self, kind: str) -> str:
+        """The Task path a version of ``kind`` this instance saves carries as its writer.
+
+        Under the workflow controller the instance owns every slot it saves, so this is its
+        own Task path; the agent controller's view names the milestone that owns the kind.
+        """
+        return self.instance.task_path
+
+    def empty_choice_due(self) -> bool:
+        """Whether an empty declared choice may be recorded now.
+
+        A Task instance is entered at its own choice, after what it needs, so always; the
+        agent controller's view waits for its actor to ask (``controllers.agent``).
+        """
+        return True
+
     def called(self, tool: str) -> int:
         """How many calls of ``tool`` this instance completed with outcome ``ok``."""
         return sum(
