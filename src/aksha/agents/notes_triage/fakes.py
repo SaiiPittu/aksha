@@ -29,7 +29,8 @@ from typing import Any
 
 from aksha.runtime.api import GenerationRequest, GenerationResult, RuleGenerationModel, ToolCall
 
-NAME = "notes_triage"
+from .agent import NAME
+
 RECIPIENT = "counsel-primary"
 _ANSWER = re.compile(r"Q: (.*?)\nA: (.*?)\n\(cite this answer as statement (EX-\d+)\)", re.S)
 _CANDIDATE = re.compile(r"^candidate:\s*['\"]?([A-Za-z0-9-]+)", re.M)

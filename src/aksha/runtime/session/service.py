@@ -407,6 +407,12 @@ class Session:
                             tree=agent.task_tree, by=command.by,
                             command_id=command.command_id)  # fmt: skip
         if isinstance(command, n.Steer):
+            if command.instance is not None:
+                ran = self._agent_of_run(load_view(self.store, command.owner), command.run_id)
+                if ran is not None and ran.task_tree is None:
+                    why = f"{ran.name}: steering one instance of its controller is not built yet"
+                    return self._refuse(command, "steer", command.owner, _args(command),
+                                        CONTROLLER_UNBUILT, why)  # fmt: skip
             trees = {name: a.task_tree for name, a in self.agents.items()
                      if a.task_tree is not None}  # fmt: skip
             return steer(self.store, command.owner, command.run_id, command.text,

@@ -64,23 +64,23 @@ The words are exact. **Built**: in main, tested, and run by a shipped agent. **B
 | The seam: the `Controller` protocol and the kernel asking it at every stop site | Built | Stages 1 and 2, [#129](https://github.com/SaiiPittu/aksha/pull/129); `runtime/controllers/ports.py` |
 | The workflow controller | Built: Research and Patent run under it, unchanged | [#129](https://github.com/SaiiPittu/aksha/pull/129); `runtime/controllers/workflow.py` |
 | The definition field and milestones | Built: `Agent.controller`, `Milestone`, the loader's refusals and the contract table. A milestone's `after` is not enforced | Stage 3, [#130](https://github.com/SaiiPittu/aksha/pull/130); `runtime/definitions/` |
-| The agent controller, one wake | Built: kernel since [#131](https://github.com/SaiiPittu/aksha/pull/131); bound in the session (CLI, HTTP, web app) since the example agent | Stage 7 first cut; `runtime/controllers/agent.py`, `aksha.app.session_agent` |
+| The agent controller, one wake | Built: kernel since [#131](https://github.com/SaiiPittu/aksha/pull/131); bound in the session since the example agent. The CLI path is tested end to end; HTTP and the web app use the same session but have no agent-controller test | Stage 7 first cut; `runtime/controllers/agent.py`, `aksha.app.session_agent` |
 | The example agent `notes_triage` | Built | [`src/aksha/agents/notes_triage/`](../../src/aksha/agents/notes_triage/), [example conversation](../../examples/agent-controller-conversation.md) |
 | Child logs for subagents | Designed | Stage 9; T2, T3 |
 | Invalidation in agent mode | Designed | Stage 10; T4, T5, T11 |
 | Research and Patent in agent style | Planned | Stages 13 and 14, in sibling folders; T8, T12 |
 | `run_workflow` composition | Planned | Stages 17 and 18; T7, T9 |
 
-What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; one person point per actor; no order rules; a person's `Finalize` of an agent run's budget interrupt is refused `controller_unbuilt`.
+What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; one person point per actor; no order rules; a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
 
 ## The example agent
 
 [`notes_triage`](../../src/aksha/agents/notes_triage/agent.py) ships with the package and runs offline with its own deterministic fake model. It declares four milestones instead of a Task tree:
 
 1. `triage`: one entry per candidate in the person's invention notes, each title cited to the note it comes from.
-2. `priority`: the person names the candidate that matters most (an `input` question, the agent's one person point); the model saves it cited to that answer as a statement, so it cannot invent the priority.
+2. `priority`: the person names the candidate that matters most (an `input` question, the agent's one person point); the model saves it cited to that answer as a statement. The save verifies the person was asked and answered; the milestone's check reads the cited answer and fails unless it names exactly the saved code.
 3. `counsel_note`: the note for counsel on that candidate, every point cited; the budget keeps a reserve for it.
-4. `handoff`: the receipt of `send_counsel_note`, an effect on the `counsel_mail` system that needs a person's approval of the exact note version and recipient.
+4. `handoff`: the model's record of the send, which the check holds to the log: it fails unless the outbox delivered the current counsel note through `send_counsel_note`, an effect on the `counsel_mail` system that needs a person's approval of the exact note version and recipient.
 
 ```sh
 aksha example stillroom inputs
@@ -90,4 +90,4 @@ aksha answer I-0001 C3
 aksha approve A-0001 --signature v1:...
 ```
 
-The real output of those commands is [examples/agent-controller-conversation.md](../../examples/agent-controller-conversation.md). The run appears in the web app's thread like any other: the thread reads the same session events, and its steps group under the actor `main`. The tests are [`tests/integration/test_notes_triage_agent.py`](../../tests/integration/test_notes_triage_agent.py) (the conversation through the CLI, an edit and the delivery re-check through the controller's view, the refused `Finalize`) and [`tests/integration/test_agent_controller.py`](../../tests/integration/test_agent_controller.py) (the kernel's guarantees on the agent toy).
+The real output of those commands is [examples/agent-controller-conversation.md](../../examples/agent-controller-conversation.md). The run appears in the web app's thread like any other: the thread reads the same session events, and its steps group under the actor `main`. The tests are [`tests/integration/test_notes_triage_agent.py`](../../tests/integration/test_notes_triage_agent.py) (the conversation through the CLI, an edit and the delivery re-check through the controller's view, the refused `Finalize` and instance steer, and the stop gate failing a priority the answer does not name or a handoff with no delivery) and [`tests/integration/test_agent_controller.py`](../../tests/integration/test_agent_controller.py) (the kernel's guarantees on the agent toy).

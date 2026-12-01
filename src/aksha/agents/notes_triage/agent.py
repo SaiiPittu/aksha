@@ -2,7 +2,7 @@
 
 The example agent for the agent controller. Synthetic. The model chooses each step; the
 runtime keeps every guarantee: the policy gate on every call, cites verified on every save,
-the person's answer as the only ground for the priority, the milestones checked in code
+the priority held to the code the person's cited answer names, the milestones checked in code
 when the model calls ``finish``, and the send to counsel run once, through the outbox,
 only after a person approved that exact send.
 
@@ -10,11 +10,13 @@ Milestones, as the stop gate checks them:
 
 1. ``triage``: one entry per candidate, its title cited to the note (``checks.triage_listed``).
 2. ``priority``: the person names the candidate that matters most (the one person point,
-   an ``input`` question); the model saves it cited to that answer as a statement
+   an ``input`` question); the model saves it cited to that answer as a statement, and
+   the check fails unless that answer names exactly the saved code
    (``checks.priority_from_person``).
 3. ``counsel_note``: the note for counsel on that candidate, every point cited to the note
    it comes from (``checks.note_on_priority``); the budget keeps a reserve for it.
-4. ``handoff``: the send's receipt, naming the current counsel note (``checks.handoff_sent``).
+4. ``handoff``: the model's record of the send, naming the current counsel note; the
+   check fails unless the outbox delivered that version (``checks.handoff_sent``).
 """
 
 from __future__ import annotations

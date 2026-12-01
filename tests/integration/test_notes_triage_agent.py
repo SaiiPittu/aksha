@@ -12,23 +12,30 @@ after a person approves that exact send.
    send asks again with facts read through the agent's approval view, and the outbox
    worker's delivery re-check rebuilds the same body (a raw log view has no ``latest``,
    so either site fails if it skips the controller).
-3. A command the agent controller's runs do not support yet is refused
-   ``controller_unbuilt`` with a receipt, never run over the sentinel Task tree.
+3. A command the agent controller's runs do not support yet (finalize, a steer aimed at
+   one instance) is refused ``controller_unbuilt`` with a receipt, never run over the
+   sentinel Task tree; a steer to the run is queued.
 4. The capability record lists the agent's one person point.
+5. The stop gate reads the facts behind two saves, not only the saves: the ``priority``
+   must be the one code the cited answer names, to the ``priority candidate`` question,
+   and the ``handoff`` must name a counsel note the outbox delivered.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from aksha import data
+from aksha.agents.notes_triage.agent import AGENT
 from aksha.app import (
     DEFAULT_AGENTS,
     DEFAULT_EXTENSIONS,
@@ -38,8 +45,10 @@ from aksha.app import (
 )
 from aksha.interfaces import wire
 from aksha.interfaces.cli.main import main
+from aksha.runtime.controllers.agent import AgentController, GateResult
+from aksha.runtime.events.envelope import Event
 from aksha.runtime.interrupts.reducers import approvals
-from aksha.runtime.projections.view import load_view
+from aksha.runtime.projections.view import LogView, load_view
 from aksha.runtime.session import named as n
 from tests.support.session import env
 
@@ -165,6 +174,82 @@ def test_finalize_is_refused_for_an_agent_controller_run(
     finally:
         session.store.close()
     assert not receipt.accepted and receipt.refused == "controller_unbuilt", receipt
+
+
+def test_a_steer_at_one_instance_is_refused_and_a_steer_to_the_run_is_queued(
+    at_approval: tuple[Path, str, str, str], tmp_path: Path
+) -> None:
+    tmp = _copy(at_approval[0], tmp_path)
+    session = open_session(_config(tmp))
+    try:
+        aimed = session.dispatch(n.Steer(owner=OWNER, run_id="R-0001", text="x", instance="main"))
+        plain = session.dispatch(n.Steer(owner=OWNER, run_id="R-0001", text="keep it short"))
+    finally:
+        session.store.close()
+    assert not aimed.accepted and aimed.refused == "controller_unbuilt", aimed
+    assert plain.accepted, plain
+
+
+@pytest.fixture(scope="module")
+def complete_log(
+    at_approval: tuple[Path, str, str, str], tmp_path_factory: pytest.TempPathFactory
+) -> LogView:
+    """The owner's log once the approved send was delivered and the run ended complete."""
+    src, approval, signature, _ = at_approval
+    tmp = _copy(src, tmp_path_factory.mktemp("complete"))
+    code, out = aksha(tmp, "approve", approval, "--signature", signature, **mailbox(tmp))
+    assert code == wire.EXIT_OK and "R-0001 notes_triage ended complete" in out, out
+    session = open_session(_config(tmp))
+    try:
+        return load_view(session.store, OWNER)
+    finally:
+        session.store.close()
+
+
+def _gate(log: LogView, edit: Callable[[Event], Event | None]) -> GateResult:
+    """The stop gate over ``log`` with each event passed through ``edit`` (None drops it)."""
+    kept = tuple(e for e in (edit(e) for e in log.events) if e is not None)
+    return AgentController(AGENT).stop_gate(dataclasses.replace(log, events=kept), "R-0001")
+
+
+def _failing(gate: GateResult) -> set[str]:
+    return {i.item for i in gate.items if not i.ok}
+
+
+def _answered(**changes: str) -> Callable[[Event], Event | None]:
+    """Change the minted statement span of the person's answer (``text``, ``record_id``)."""
+
+    def edit(e: Event) -> Event | None:
+        spans = [dict(s) for s in e.payload.get("spans") or ()]
+        if e.type != "excerpts.minted" or not any(s["source"] == "statement" for s in spans):
+            return e
+        spans = [{**s, **changes} if s["source"] == "statement" else s for s in spans]
+        return dataclasses.replace(e, payload={**e.payload, "spans": spans})
+
+    return edit
+
+
+def test_the_stop_gate_passes_on_the_real_run(complete_log: LogView) -> None:
+    assert _gate(complete_log, lambda e: e).ok
+
+
+def test_a_priority_the_cited_answer_does_not_name_fails_the_gate(complete_log: LogView) -> None:
+    """The saved priority is C3; the answer it cites, rewritten, names C1."""
+    gate = _gate(complete_log, _answered(text="C1, the low-power sensor"))
+    assert _failing(gate) == {"priority"}, gate.message()
+    both = _gate(complete_log, _answered(text="C3 or C1"))
+    assert _failing(both) == {"priority"}, both.message()
+
+
+def test_a_priority_cited_to_another_question_fails_the_gate(complete_log: LogView) -> None:
+    gate = _gate(complete_log, _answered(record_id="I-9999"))
+    assert _failing(gate) == {"priority"}, gate.message()
+
+
+def test_a_handoff_with_no_delivery_fails_the_gate(complete_log: LogView) -> None:
+    """The model saved a handoff saying ``sent``; the outbox never completed the send."""
+    gate = _gate(complete_log, lambda e: None if e.type == "outbox.completed" else e)
+    assert _failing(gate) == {"handoff"}, gate.message()
 
 
 def test_the_capability_record_lists_the_agents_person_point(
