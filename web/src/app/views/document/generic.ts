@@ -330,7 +330,7 @@ function absenceCallout(a: Obj, ctx: Ctx): Block {
 
 function absenceBlock(a: Obj, ctx: Ctx): Block {
   const scope = isObj(a.scope) ? Object.values(a.scope).filter(isStr).join(", ") : isStr(a.scope) ? a.scope : undefined
-  return { type: "absence", statement: isStr(a.statement) ? a.statement : "Nothing was found.", scope, patent: ["comparison", "prior_art", "packet"].includes(ctx.suffix) }
+  return { type: "absence", statement: isStr(a.statement) ? a.statement : "Nothing was found.", scope, not_new: ["comparison", "prior_art", "packet"].includes(ctx.suffix) }
 }
 
 // ---- shape testers -------------------------------------------------------------------------

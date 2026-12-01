@@ -115,7 +115,7 @@ describe("blocks", () => {
     expect(screen.getByText("· Not found")).toBeInTheDocument()
   })
   it("absence: the statement, scope and the patent caveat", () => {
-    show([{ type: "absence", statement: "No family shows F3.", scope: "SYN-PRI-2021-0412", patent: true }])
+    show([{ type: "absence", statement: "No family shows F3.", scope: "SYN-PRI-2021-0412", not_new: true }])
     expect(screen.getByText(/not a finding that the element is new/)).toBeInTheDocument()
   })
   it("timeline: dated events in order", () => {

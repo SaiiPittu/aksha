@@ -29,52 +29,92 @@ VIEW_SCHEMA: Final[Mapping[str, Any]] = {
     "properties": {
         "title": {"type": "string", "minLength": 1},
         "description": {"type": "string"},
+        "labels": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
         "blocks": {"type": "array", "items": {"type": "object"}},
     },
 }
-"""The fixed shape of a spec file. The templates inside ``blocks`` are checked by
-:func:`spec_refusals`, since JSON Schema cannot say "one operator key per binding"."""
+"""The fixed shape of a spec file. ``labels`` gives the spec's own words for its agent's
+enum values (``{"in_use": "In use"}``), so the runtime holds none. The templates
+inside ``blocks`` are checked by :func:`spec_refusals`, since JSON Schema cannot say "one
+operator key per binding"."""
 
-BLOCK_TYPES: Final[frozenset[str]] = frozenset(
-    {
-        "doc_header", "heading", "paragraph", "pull_quote", "properties", "stat_strip",
-        "progress", "callout", "list", "field_list", "table", "cards", "quote_list", "claim",
-        "entry_line", "unknown", "absence", "timeline", "state_grid", "diff_summary",
-        "section", "raw_hint",
-    }
-)  # fmt: skip
-"""The closed block vocabulary, as ``web/src/app/views/document/types.ts`` declares it."""
+FIELDS: Final[Mapping[str, Mapping[str, bool]]] = {
+    # Blocks: each field, and whether the shell needs it (True) or takes it optionally.
+    "doc_header": {"title": True, "subtitle": False, "kind": True, "ref": False, "version": False,
+                   "versions": False, "freshness": False, "writer": False, "saved_at": False,
+                   "run": False},
+    "heading": {"text": True, "level": True, "count": False},
+    "paragraph": {"text": True, "tone": False},
+    "pull_quote": {"text": True, "cite": False, "pill": False},
+    "properties": {"rows": True},
+    "stat_strip": {"items": True},
+    "progress": {"segments": True},
+    "callout": {"tone": True, "title": True, "body": False, "icon": False},
+    "list": {"items": True, "ordered": False, "checklist": False},
+    "field_list": {"fields": True},
+    "table": {"columns": True, "rows": True, "caption": False, "narrow": True},
+    "cards": {"items": True, "layout": True},
+    "quote_list": {"quotes": True, "show": True},
+    "claim": {"text": True, "label": True, "evidence": True, "id": False, "details": False},
+    "entry_line": {"value": True, "label": False, "date": False, "page": False, "cite": False,
+                   "from_artifact": False, "note": False},
+    "unknown": {"question": True, "reason": False, "cite": False, "checked": False,
+                "extra": False},
+    "absence": {"statement": True, "scope": False, "not_new": False},
+    "timeline": {"events": True},
+    "state_grid": {"rows": True, "cols": True, "cells": True, "legend": False, "row_flag": False},
+    "diff_summary": {"reasons": True, "ref_bumps": True, "groups": True, "truncated": False},
+    "section": {"title": True, "collapsed": False, "count": False, "children": True},
+    "raw_hint": {"pointer": True},
+    # Inline runs.
+    "text": {"text": True, "strong": False, "muted": False, "mono": False, "newline": False},
+    "pill": {"text": True, "tone": False, "icon": False},
+    "cite": {"n": False, "form": True, "quote": False, "target": False, "recordId": False,
+             "artifact": False, "path": False, "file": False, "highlight": False, "label": False,
+             "passage": False, "page": False, "date": False},
+    "ref": {"ref": True, "label": False},
+    "file": {"path": True},
+    "date": {"iso": True, "relative": False},
+}  # fmt: skip
+"""Every block and inline type the shell renders, with its fields, exactly as
+``web/src/app/views/document/types.ts`` declares them (a test parses that file and compares)."""
 
 INLINE_TYPES: Final[frozenset[str]] = frozenset({"text", "pill", "cite", "ref", "file", "date"})
 """The inline runs a cell, a property value or a list item holds."""
+
+BLOCK_TYPES: Final[frozenset[str]] = frozenset(FIELDS) - INLINE_TYPES
+"""The closed block vocabulary."""
 
 OTHER_FIELDS: Final = "other_fields"
 """The one block the server adds that no spec writes: the top-level keys the spec left
 unbound, as JSON pointers, rendered by the shell's generic expander (ADR-P33 V5)."""
 
 REQUIRED: Final[Mapping[str, tuple[str, ...]]] = {
-    "text": ("text",),
-    "pill": ("text",),
-    "ref": ("ref",),
-    "file": ("path",),
-    "date": ("iso",),
-    "cite": ("form",),
-    "heading": ("text",),
-    "paragraph": ("text",),
-    "pull_quote": ("text",),
-    "properties": ("rows",),
-    "stat_strip": ("items",),
-    "callout": ("title",),
-    "list": ("items",),
-    "table": ("columns", "rows"),
-    "cards": ("items",),
-    "entry_line": ("value",),
-    "unknown": ("question",),
-    "absence": ("statement",),
-    "section": ("title", "children"),
+    t: tuple(k for k, needed in f.items() if needed) for t, f in FIELDS.items()
 }
-"""The fields a typed object cannot render without: one whose binding came back absent, or
-an empty list, is left out, never sent half-filled."""
+"""The fields a typed object cannot render without: one whose binding came back absent is
+left out, never sent half-filled."""
+
+NONEMPTY: Final[Mapping[str, tuple[str, ...]]] = {
+    "pill": ("text",), "ref": ("ref",), "heading": ("text",),
+    "paragraph": ("text",), "pull_quote": ("text",), "properties": ("rows",),
+    "stat_strip": ("items",), "callout": ("title",), "list": ("items",),
+    "table": ("columns", "rows"), "cards": ("items",), "entry_line": ("value",),
+    "unknown": ("question",), "absence": ("statement",), "section": ("title", "children"),
+}  # fmt: skip
+STRINGS: Final[Mapping[str, tuple[str, ...]]] = {
+    "text": ("text",), "pill": ("text", "icon"), "ref": ("ref", "label"), "file": ("path",),
+    "date": ("iso",), "heading": ("text",), "pull_quote": ("text",), "callout": ("title", "icon"),
+    "table": ("caption",),
+    "entry_line": ("value", "label", "date", "page", "from_artifact", "note"),
+    "unknown": ("question", "reason"), "absence": ("statement", "scope"), "section": ("title",),
+    "raw_hint": ("pointer",), "claim": ("text", "label", "id"), "doc_header": ("title", "kind"),
+}  # fmt: skip
+"""The fields the shell reads as text: a number bound there is written as text, and any
+other value leaves the field out (and the object, when the field is required)."""
+
+"""The required fields that say nothing when empty: an empty one drops the object too. A
+``text`` run is not among them, since an empty one with ``newline`` is a line break."""
 
 _VALUE_MODS = frozenset({"$fmt", "by", "order", "default"})
 OPERATORS: Final[Mapping[str, frozenset[str]]] = {
@@ -88,15 +128,23 @@ OPERATORS: Final[Mapping[str, frozenset[str]]] = {
     "$object": frozenset({"key", "value"}),
     "$concat": frozenset(),
     "$merge": frozenset(),
-    "$inline": frozenset({"stack"}),
-    "$entries": frozenset(),
+    "$inline": frozenset({"stack", "text", "note", "highlight"}),
+    "$entries": frozenset({"text", "note", "highlight"}),
+    "$join": frozenset({"sep"}),
     "$cite": frozenset(),
 }
 """Every binding operator and the modifier keys it takes. ``$path``, ``$first``, ``$each``,
 ``$read``, ``$if``, ``$fmt`` and ``$group`` are the spec language of the design; ``$key``,
-``$object``, ``$concat`` and ``$merge`` build lists and objects from them; ``$inline``,
-``$entries`` and ``$cite`` turn a sourced value, an unknown or a cite into inline runs or
-entry blocks, resolving an artifact cite against the version it names."""
+``$object``, ``$concat``, ``$merge`` and ``$join`` build lists, objects and strings from
+them; ``$inline``, ``$entries`` and ``$cite`` turn a sourced value, an unknown or a cite
+into inline runs or entry blocks, resolving an artifact cite against the version it names.
+``text``, ``note`` and ``highlight`` beside ``$inline`` or ``$entries`` are templates read
+in each entry, so a spec composes its agent's own shapes (a listed price) as data."""
+
+BLOCK_OPERATORS: Final[frozenset[str]] = frozenset(
+    {"$each", "$group", "$if", "$concat", "$entries"}
+)
+"""The operators that may stand where a block goes; each must yield blocks."""
 
 CONDITIONS: Final[frozenset[str]] = frozenset(
     {"exists", "nonempty", "truthy", "eq", "in", "not", "any", "all"}
@@ -131,8 +179,55 @@ def spec_refusals(spec: object) -> tuple[str, ...]:
         return tuple(errors)
     out: list[str] = []
     for i, block in enumerate(spec["blocks"]):
-        _template(block, f"blocks/{i}", out)
+        _block(block, f"blocks/{i}", out)
     return tuple(out)
+
+
+def _block(node: object, where: str, out: list[str]) -> None:
+    """Where a block goes: a typed block, or an operator that yields blocks.
+
+    A bare value binding (``$path``), an inline run or an object with no literal ``type``
+    there would reach the shell as something it cannot render, so each is refused.
+    """
+    if isinstance(node, list):
+        for i, t in enumerate(node):
+            _block(t, f"{where}/{i}", out)
+        return
+    if not isinstance(node, Mapping):
+        out.append(f"{where}: a block is an object with a type, or a binding that yields blocks")
+        return
+    op = operator_of(node)
+    if op is None and any(k in OPERATORS for k in node):
+        _template(node, where, out)  # reports "one operator per binding"
+        return
+    if op is not None:
+        if op not in BLOCK_OPERATORS:
+            message = (
+                f"{where}: {op} yields a value, not a block; use one of {sorted(BLOCK_OPERATORS)}"
+            )
+            out.append(message)
+            return
+        rest = {
+            k: v for k, v in node.items() if k not in ("do", "then", "else") or op == "$entries"
+        }
+        if op == "$concat":
+            arg = node["$concat"]
+            if not isinstance(arg, list):
+                out.append(f"{where}/$concat: takes a list")
+            else:
+                _block(arg, f"{where}/$concat", out)
+            return
+        _template(rest, where, out)
+        for k in ("do", "then", "else"):
+            if k in node and op != "$entries":
+                _block(node[k], f"{where}/{k}", out)
+        return
+    kind = node.get("type")
+    if not isinstance(kind, str) or kind not in BLOCK_TYPES:
+        shown = "no literal type" if not isinstance(kind, str) else f"type {kind!r}"
+        out.append(f"{where}: a block has a literal type from {sorted(BLOCK_TYPES)}, not {shown}")
+        return
+    _template(node, where, out)
 
 
 def _source(value: object, where: str, out: list[str]) -> None:
@@ -184,6 +279,8 @@ def _read(value: object, where: str, out: list[str]) -> None:
     for k in value:
         if k not in READ_KEYS:
             out.append(f"{where}: $read takes {', '.join(sorted(READ_KEYS))}, not {k!r}")
+    if "ref" in value and value["ref"] is not True:
+        out.append(f"{where}/ref: takes true")
     for k in ("path", "get"):
         if k in value and not _pointer_ok(value[k]):
             out.append(f"{where}/{k}: {value[k]!r} is not a JSON pointer")
@@ -234,12 +331,31 @@ def _binding(node: Mapping[str, Any], op: str, where: str, out: list[str]) -> No
             out.append(f"{where}/prefix_map: maps an id prefix to a title")
         if not _pointer_ok(node.get("by")):
             out.append(f"{where}/by: a JSON pointer in each item")
+        if "other" in node and not isinstance(node["other"], str):
+            out.append(f"{where}/other: the title of the rest, a string")
+    elif "by" in node:
+        fmt = node.get("$fmt")
+        names: list[Any] = fmt if isinstance(fmt, list) else [fmt]
+        if "sort_by" not in names:
+            out.append(f"{where}/by: only with $fmt sort_by")
+        elif not _pointer_ok(node["by"]):
+            out.append(f"{where}/by: {node['by']!r} is not a JSON pointer")
+    if op == "$join":
+        if not isinstance(arg, list):
+            out.append(f"{where}/$join: takes a list")
+        else:
+            for i, t in enumerate(arg):
+                _template(t, f"{where}/$join/{i}", out)
+        if "sep" in node and not isinstance(node["sep"], str):
+            out.append(f"{where}/sep: a string")
+    if "stack" in node and not isinstance(node["stack"], bool):
+        out.append(f"{where}/stack: true or false")
     for k in ("sort_by",):
         if k in node and not _pointer_ok(node[k]):
             out.append(f"{where}/{k}: {node[k]!r} is not a JSON pointer")
     if "order" in node and node["order"] not in ("asc", "desc"):
         out.append(f"{where}/order: asc or desc")
-    for k in ("do", "then", "else", "key", "value", "default"):
+    for k in ("do", "then", "else", "key", "value", "default", "text", "note", "highlight"):
         if k in node:
             _template(node[k], f"{where}/{k}", out)
 
@@ -262,8 +378,19 @@ def _template(node: object, where: str, out: list[str]) -> None:
     if ops:
         _binding(node, ops[0], where, out)
         return
-    kind = node.get("type")
-    if isinstance(kind, str) and kind not in BLOCK_TYPES and kind not in INLINE_TYPES:
-        out.append(f"{where}: unknown block or inline type {kind!r}")
+    if "type" in node:
+        kind = node["type"]
+        if not isinstance(kind, str):
+            out.append(f"{where}/type: a literal type, never a binding: content never picks one")
+            return
+        if kind not in FIELDS:
+            out.append(f"{where}: unknown block or inline type {kind!r}")
+            return
+        for k in node:
+            if k != "type" and k not in FIELDS[kind]:
+                out.append(f"{where}: {kind} has no field {k!r}; it takes {sorted(FIELDS[kind])}")
+        for k in REQUIRED[kind]:
+            if k not in node:
+                out.append(f"{where}: {kind} needs {k!r}")
     for k, v in node.items():
         _template(v, f"{where}/{k}", out)

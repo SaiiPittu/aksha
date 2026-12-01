@@ -18,9 +18,16 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from aksha.runtime.views import formatters
-from aksha.runtime.views.entries import Env, cite_run, entry_blocks, inline
+from aksha.runtime.views.entries import Env, Shape, cite_run, entry_blocks, inline
 from aksha.runtime.views.pointers import MISSING, child, escape, get, tokens
-from aksha.runtime.views.spec import OTHER_FIELDS, REQUIRED, operator_of
+from aksha.runtime.views.spec import (
+    BLOCK_TYPES,
+    NONEMPTY,
+    OTHER_FIELDS,
+    REQUIRED,
+    STRINGS,
+    operator_of,
+)
 
 ReadLookup = Callable[[str, str | None], tuple[str, Any] | None]
 """``(kind, key)`` -> ``(ref, content)`` of a version this one recorded in its reads, or None.
@@ -28,6 +35,18 @@ The kind is matched on its local name (``scope`` matches ``notes.scope`` and
 ``notes_agent.scope``)."""
 
 _SPLICE = frozenset({"$each", "$group", "$concat", "$if", "$entries", "$inline"})
+
+
+class _Located(list[Any]):
+    """A list built here whose items sit elsewhere in the content (a group's items).
+
+    It carries each item's pointer with it, so ``$each`` over it numbers each cite as the
+    content does; the pointers live and die with the list, never in a side table.
+    """
+
+    def __init__(self, items: list[Any], pointers: list[str | None]) -> None:
+        super().__init__(items)
+        self.pointers = pointers
 
 
 @dataclass(frozen=True)
@@ -54,8 +73,7 @@ class _Ctx:
     env: Env
     today: str | None
     touched: set[str] = field(default_factory=set)
-    pointers: dict[int, list[str | None]] = field(default_factory=dict)
-    """Where each item of a list built here (a group's items) sits in the content."""
+    labels: Mapping[str, str] = field(default_factory=dict)
 
 
 def no_reads(kind: str, key: str | None) -> tuple[str, Any] | None:
@@ -83,10 +101,14 @@ def expand(
     ``target``, ``quote``, ``form``), so a chip carries its number. ``today`` is the ISO date
     ``days_ago`` counts to.
     """
-    ctx = _Ctx(content, reads, Env(resolve, citations or {}), today)
+    given = spec.get("labels")
+    labels: Mapping[str, str] = given if isinstance(given, Mapping) else {}
+    ctx = _Ctx(content, reads, Env(resolve, citations or {}, labels), today, labels=labels)
     root = _Frame(content, "")
     blocks = _list(spec.get("blocks", []), root, ctx)
-    out = [b for b in blocks if isinstance(b, dict)]
+    # Only blocks of the vocabulary leave here; the load check refuses a spec that writes
+    # anything else at the top level, and this keeps a read safe whatever the content.
+    out = [b for b in blocks if isinstance(b, dict) and b.get("type") in BLOCK_TYPES]
     if isinstance(content, dict):
         unbound = [f"/{escape(k)}" for k in content if k not in ctx.touched]
         if unbound:
@@ -131,7 +153,12 @@ def _formatted(node: Mapping[str, Any], value: Any, ctx: _Ctx) -> Any:
         return value
     for name in names if isinstance(names, list) else [names]:
         value = formatters.apply(
-            name, value, by=node.get("by", ""), order=node.get("order", "asc"), today=ctx.today
+            name,
+            value,
+            by=node.get("by", ""),
+            order=node.get("order", "asc"),
+            today=ctx.today,
+            labels=ctx.labels,
         )
     return value
 
@@ -189,11 +216,10 @@ def _holds(cond: Mapping[str, Any], frame: _Frame, ctx: _Ctx) -> bool:
 
 def _items(value: Any, where: str | None, ctx: _Ctx) -> list[tuple[Any, str | None, str | int]]:
     """``(item, pointer, key)`` for each item of a list or each entry of an object."""
+    if isinstance(value, _Located):
+        return [(x, value.pointers[i], i) for i, x in enumerate(value)]
     if isinstance(value, list):
-        known = ctx.pointers.get(id(value))
-        return [
-            (x, known[i] if known is not None else child(where, i), i) for i, x in enumerate(value)
-        ]
+        return [(x, child(where, i), i) for i, x in enumerate(value)]
     if isinstance(value, dict):
         return [(x, child(where, k), k) for k, x in value.items()]
     return []
@@ -243,8 +269,7 @@ def _group(node: Mapping[str, Any], frame: _Frame, ctx: _Ctx) -> Any:
         ordered.append((node["other"], rest))
     out: list[Any] = []
     for title, members in ordered:
-        listed = [x for x, _ in members]
-        ctx.pointers[id(listed)] = [p for _, p in members]
+        listed = _Located([x for x, _ in members], [p for _, p in members])
         f = _Frame({"title": title, "count": len(listed), "items": listed}, None, title, frame)
         result = _eval(node.get("do", {"$path": ""}), f, ctx)
         if result is not MISSING:
@@ -297,12 +322,31 @@ def _list(items: list[Any], frame: _Frame, ctx: _Ctx) -> list[Any]:
     return out
 
 
+def _shape(t: Mapping[str, Any], frame: _Frame, ctx: _Ctx) -> Shape:
+    """The spec's ``text``, ``note`` and ``highlight`` templates, each read in an entry's frame."""
+
+    def hook(name: str) -> Callable[[dict[str, Any], str | None], str | None] | None:
+        template = t.get(name)
+        if template is None:
+            return None
+
+        def run(entry: dict[str, Any], pointer: str | None) -> str | None:
+            got = _eval(template, _Frame(entry, pointer, None, frame), ctx)
+            return got if isinstance(got, str) else None
+
+        return run
+
+    return Shape(text=hook("text"), note=hook("note"), highlight=hook("highlight"))
+
+
 def _typed_complete(obj: dict[str, Any]) -> bool:
     """A typed object has every field it needs, and none of them is an empty list."""
     kind = obj.get("type")
     if not isinstance(kind, str):
         return True
-    return all(k in obj and obj[k] != [] for k in REQUIRED.get(kind, ()))
+    if not all(k in obj for k in REQUIRED.get(kind, ())):
+        return False
+    return all(obj[k] not in ([], "") for k in NONEMPTY.get(kind, ()))
 
 
 def _eval(t: Any, frame: _Frame, ctx: _Ctx) -> Any:
@@ -317,6 +361,12 @@ def _eval(t: Any, frame: _Frame, ctx: _Ctx) -> Any:
             r = _eval(v, frame, ctx)
             if r is not MISSING:
                 out[k] = r
+        kind = out.get("type")
+        for k in STRINGS.get(kind, ()) if isinstance(kind, str) else ():
+            if k in out and not isinstance(out[k], str):
+                v = out.pop(k)
+                if isinstance(v, int | float) and not isinstance(v, bool):
+                    out[k] = str(v)
         return out if _typed_complete(out) else MISSING
     return _binding(t, op, frame, ctx)
 
@@ -335,6 +385,10 @@ def _binding(t: Mapping[str, Any], op: str, frame: _Frame, ctx: _Ctx) -> Any:
     if op == "$if":
         branch = "then" if _holds(t["$if"], frame, ctx) else "else"
         return _eval(t[branch], frame, ctx) if branch in t else MISSING
+    if op == "$join":
+        parts = [_eval(p, frame, ctx) for p in t["$join"]]
+        texts = [str(p) for p in parts if isinstance(p, str | int | float) and str(p)]
+        return str(t.get("sep", "")).join(texts) if texts else MISSING
     if op == "$concat":
         out: list[Any] = []
         for part in t["$concat"]:
@@ -364,9 +418,10 @@ def _binding(t: Mapping[str, Any], op: str, frame: _Frame, ctx: _Ctx) -> Any:
     value, where = _source(t[op], frame, ctx)
     if value is MISSING:
         return MISSING
+    shape = _shape(t, frame, ctx)
     if op == "$inline":
-        return inline(value, where, ctx.env, stack=bool(t.get("stack")))
+        return inline(value, where, ctx.env, stack=t.get("stack") is True, shape=shape)
     if op == "$entries":
-        return entry_blocks(value, where, ctx.env)
+        return entry_blocks(value, where, ctx.env, shape=shape)
     # $cite
     return cite_run(value, where, ctx.env) if isinstance(value, dict) else MISSING

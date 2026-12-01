@@ -10,7 +10,7 @@ workflow's kinds. The reads router is given the view index of the loaded definit
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -76,12 +76,15 @@ def _save(
     content: Any,
     reads: list[dict[str, str]],
     agent: str,
+    *,
+    version: int = 1,
+    owner: str = OWNER,
 ) -> None:
     payload = {
         "ref": ref,
         "kind": kind,
         "key": key,
-        "version": 1,
+        "version": version,
         "content_hash": content_hash(content),
         "reads": reads,
         "origin": "task",
@@ -91,12 +94,30 @@ def _save(
         ref=ref,
         kind=kind,
         key=key,
-        version=1,
+        version=version,
         content=content,
         content_hash=content_hash(content),
         canonical_hash="c1",
     )
-    store.append(OWNER, "U2", [NewEvent("artifact.saved", payload, run="R-0001")], artifacts=[row])
+    store.append(owner, "U2", [NewEvent("artifact.saved", payload, run="R-0001")], artifacts=[row])
+
+
+def _drift_paths(m: Any) -> Any:
+    out = json.loads(json.dumps(m))
+    for row in out["rows"]:
+        for p in row.get("prices", []):
+            if isinstance(p.get("cite"), dict):
+                p["cite"]["path"] = 7
+    return out
+
+
+DRIFTED: list[Callable[[Any], Any]] = [
+    _drift_paths,
+    lambda m: {**m, "rows": {"not": "a list"}},
+    lambda m: {**m, "rows": [None, 3, "x", [], {"cells": "flat", "company": 5, "prices": {}}]},
+    lambda m: {**m, "columns": 4, "pages_found": {"a": 1}, "note": ["n"]},
+]
+"""Drifted matrix contents a model could save under a kind with no cite policy."""
 
 
 @pytest.fixture(scope="module")
@@ -141,6 +162,20 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
             agent_reads,
             "research_agent",
         )
+        # Drifted versions: the read must answer, never 500.
+        for n, drifted in enumerate(DRIFTED, start=2):
+            _save(store, f"research.matrix@v{n}", "research.matrix", None, drifted(matrix_content),
+                  [], "research", version=n)  # fmt: skip
+        # Another owner's profile, cited by this owner's matrix: never read across owners.
+        secret = {"prices": [{"value": "XYZ 1 per secret", "cite": {"span": "EX-9", "quote": "q"}}]}
+        _save(store, "research.profile/secret@v1", "research.profile", "secret", secret, [],
+              "research", owner="someone-else")  # fmt: skip
+        pointer = {"cite": {"artifact": "research.profile/secret@v1", "path": "/prices/0"}}
+        crossing = {
+            "rows": [{"key": "secret", "company": {"value": "Secret"}, "prices": [pointer]}]
+        }
+        _save(store, f"research.matrix@v{len(DRIFTED) + 2}", "research.matrix", None, crossing, [],
+              "research", version=len(DRIFTED) + 2)  # fmt: skip
     finally:
         store.close()
     loaded = load_agents(
@@ -261,3 +296,24 @@ def test_serve_builds_the_index_from_the_session(tmp_path: Path) -> None:
     assert index("research.matrix") is not None
     assert index("research_agent.matrix") == index("research.matrix")
     assert index("patent.table") is None
+
+
+@pytest.mark.parametrize("n", range(2, 2 + len(DRIFTED)))
+def test_a_drifted_matrix_reads_with_a_document_never_a_500(client: TestClient, n: int) -> None:
+    body = _get(client, f"research.matrix@v{n}")
+    assert body["document_title"] == "Competitor matrix"
+    assert all(
+        b["type"] in ("paragraph", "stat_strip", "table", "other_fields") for b in body["document"]
+    )
+
+
+def test_a_cite_never_resolves_against_another_owners_artifact(client: TestClient) -> None:
+    body = _get(client, f"research.matrix@v{len(DRIFTED) + 2}")
+    runs = _walk(body["document"])
+    link = "research.profile/secret@v1"
+    assert {"type": "ref", "ref": link, "label": f"see {link}"} in runs
+    assert "XYZ 1 per secret" not in json.dumps(body["document"])
+    other = client.get(
+        "/api/v1/artifacts/research.profile/secret@v1", headers={"X-Aksha-User": "someone-else"}
+    )
+    assert other.status_code == 200  # it exists, for its owner

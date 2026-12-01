@@ -82,7 +82,9 @@ def test_a_view_that_is_not_a_valid_spec_is_refused_view_invalid(
 ) -> None:
     _with_view(plugins, spec=spec)
     codes = _codes(plugins)
-    assert codes and all(c == ("view_invalid", "artifacts") for c in codes)
+    assert ("view_invalid", "artifacts") in codes
+    # The folder check refuses the same file: views/ holds valid view specs only.
+    assert set(codes) <= {("view_invalid", "artifacts"), ("views_folder_invalid", "views")}
 
 
 def test_an_extension_kind_names_its_view_in_its_own_folder(plugins: Plugins) -> None:
@@ -112,7 +114,7 @@ def test_editing_a_view_never_moves_the_definition_hash(plugins: Plugins) -> Non
     path = _with_view(plugins)
     (before,) = load_agents([plugins.toy], [plugins.extensions])
     path.write_text(json.dumps({**SPEC, "title": "Another title"}))
-    (plugins.toy / "views" / "unused.json").write_text("{}")
+    (plugins.toy / "views" / "unused.json").write_text(json.dumps(SPEC))
     (after,) = load_agents([plugins.toy], [plugins.extensions])
     assert after.definition_hash == before.definition_hash
     assert after.views["toy.summary"]["title"] == "Another title"
@@ -140,7 +142,7 @@ def test_the_shipped_research_hash_does_not_see_its_views_folder(tmp_path: Path)
     copy = tmp_path / "research"
     shutil.copytree(SHIPPED / "research", copy, ignore=shutil.ignore_patterns("__pycache__"))
     (copy / "views" / "matrix.json").write_text(json.dumps({"title": "Edited", "blocks": []}))
-    (copy / "views" / "extra.json").write_text("{}")
+    (copy / "views" / "extra.json").write_text(json.dumps(SPEC))
     (edited,) = load_agents([copy], [EXTENSIONS])
     assert edited.definition_hash == shipped.definition_hash
     assert edited.views["research.matrix"]["title"] == "Edited"
@@ -166,3 +168,68 @@ def test_the_index_takes_a_kinds_own_spec_then_its_local_name() -> None:
     assert index("research.findings") is None
     both = ViewIndex({"b.matrix": other, "a.matrix": own})
     assert both("c.matrix") is own  # sorted kind order, never load order
+
+
+# --- views/ holds view specs only (review of #139) -----------------------------------------
+
+
+def test_a_brief_under_views_is_refused(plugins: Plugins) -> None:
+    """A brief there would change what a run reads with the hash unchanged."""
+    _with_view(plugins)
+    (plugins.toy / "views" / "summarise.md").write_text("Summarise.\n")
+    plugins.edit("agents/toy/agent.py", '"prompts/summarise.md"', '"views/summarise.md"')
+    codes = _codes(plugins)
+    assert ("views_folder_invalid", "views") in codes  # the .md file itself
+    assert ("views_folder_invalid", "brief") in codes  # the reference to it
+
+
+def test_a_helper_module_under_views_is_refused(plugins: Plugins) -> None:
+    """Code there would change how a run executes with the hash unchanged."""
+    _with_view(plugins)
+    (plugins.toy / "views" / "helper.py").write_text("LIMIT = 3\n")
+    head = "from __future__ import annotations\n"
+    plugins.edit(
+        "agents/toy/agent.py", head, head + "\nfrom .views.helper import LIMIT  # noqa: F401\n"
+    )
+    codes = [c for c, _ in _codes(plugins)]
+    assert "views_folder_invalid" in codes
+
+
+@pytest.mark.parametrize("name", ["notes.md", "x.txt", "sub/deep.py", ".hidden"])
+def test_any_file_in_views_but_a_view_spec_is_refused(plugins: Plugins, name: str) -> None:
+    _with_view(plugins)
+    path = plugins.toy / "views" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x\n")
+    assert ("views_folder_invalid", "views") in _codes(plugins)
+
+
+def test_a_json_in_views_that_is_not_a_view_spec_is_refused(plugins: Plugins) -> None:
+    _with_view(plugins)
+    (plugins.toy / "views" / "data.json").write_text(json.dumps({"limit": 3}))
+    assert ("views_folder_invalid", "views") in _codes(plugins)
+
+
+def test_instructions_under_views_are_refused(plugins: Plugins) -> None:
+    _with_view(plugins)
+    shutil.copy(
+        plugins.toy / "prompts" / "instructions.md", plugins.toy / "views" / "instructions.md"
+    )
+    plugins.edit("agents/toy/agent.py", '"prompts/instructions.md"', '"views/instructions.md"')
+    assert ("views_folder_invalid", "instructions") in _codes(plugins)
+
+
+def test_a_non_spec_file_in_views_is_still_hashed() -> None:
+    """Belt and braces: only the .json specs are left out of the hash."""
+    from aksha.runtime.definitions.hashing import file_hashes as hashes
+
+    folder = SHIPPED / "research"
+    assert not any(p.startswith("views/") for p, _ in hashes(folder))
+
+
+def test_a_stray_file_in_views_would_move_the_hash(tmp_path: Path) -> None:
+    folder = tmp_path / "a"
+    (folder / "views").mkdir(parents=True)
+    (folder / "views" / "x.json").write_text("{}")
+    (folder / "views" / "x.md").write_text("brief")
+    assert [p for p, _ in file_hashes(folder)] == ["views/x.md"]

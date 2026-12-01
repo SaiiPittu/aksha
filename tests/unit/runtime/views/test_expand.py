@@ -260,14 +260,14 @@ def resolve(ref: str) -> Any:
     return PROFILE if ref == REF else None
 
 
-def cell(value: Any, **kw: Any) -> list[dict[str, Any]]:
+def cell(value: Any, shape: dict[str, Any] | None = None, **kw: Any) -> list[dict[str, Any]]:
     (table,) = blocks(
         [
             {
                 "type": "table",
                 "columns": [{"id": "c", "label": "C"}],
                 "narrow": "scroll",
-                "rows": [{"cells": {"c": {"$inline": "/v", "stack": True}}}],
+                "rows": [{"cells": {"c": {"$inline": "/v", "stack": True, **(shape or {})}}}],
             }
         ],
         {"v": value},
@@ -311,7 +311,7 @@ def test_an_unresolvable_artifact_cite_is_a_link_never_a_blank() -> None:
 
 def test_entries_resolve_to_entry_lines_with_from_artifact() -> None:
     got = blocks(
-        [{"$entries": "/v"}],
+        [{"$entries": "/v", "note": {"$path": "/basis"}}],
         {
             "v": [
                 {"cite": {"artifact": REF, "path": "/prices/0"}},
@@ -346,7 +346,19 @@ def test_entries_resolve_to_entry_lines_with_from_artifact() -> None:
     assert d["type"] == "paragraph" and d["text"][0]["type"] == "ref"
 
 
-def test_a_listed_price_reads_as_listed() -> None:
+PER = {"$if": {"exists": "/per"}, "then": {"$join": [" per ", {"$path": "/per"}]}}
+PRICE = {
+    "text": {
+        "$if": {"all": [{"exists": "/currency"}, {"exists": "/number"}]},
+        "then": {"$join": [{"$path": "/currency"}, " ", {"$path": "/number"}, PER]},
+    },
+    "note": {"$join": [{"$path": "/item"}, {"$path": "/terms"}, {"$path": "/basis"}], "sep": " · "},
+    "highlight": {"$path": "/number"},
+}  # fmt: skip
+"""A listed price composed by the spec, as data: the runtime knows no price shape."""
+
+
+def test_a_listed_price_reads_as_the_spec_composes_it() -> None:
     runs = cell(
         [
             {
@@ -359,11 +371,17 @@ def test_a_listed_price_reads_as_listed() -> None:
                 "label": "fact",
                 "cite": {"span": "EX-1", "quote": "EUR 249 per unit"},
             }
-        ]
+        ],
+        PRICE,
     )
     assert runs[0] == {"type": "text", "text": "EUR 249 per unit"}
     assert runs[1] == {"type": "text", "text": "· TS-32 · one-off", "muted": True}
     assert runs[2]["highlight"] == "249"
+
+
+def test_without_a_shape_a_price_is_its_value_alone() -> None:
+    runs = cell([{"currency": "EUR", "number": "249", "item": "TS-32", "value": "249"}])
+    assert runs == [{"type": "text", "text": "249"}]
 
 
 def test_stacked_entries_are_separated_by_a_line_break() -> None:
@@ -404,3 +422,59 @@ def test_a_key_read_only_inside_an_item_binds_its_top_level_key() -> None:
         {"rows": [{"n": "a"}], "x": 1},
     )
     assert doc.blocks[-1] == {"type": "other_fields", "pointers": ["/x"]}
+
+
+# --- the expander is total and deterministic (review of #139) ------------------------------
+
+
+def test_a_group_then_an_each_over_a_built_list_reads_no_stale_pointers() -> None:
+    """Pointers were kept by id() of a group's list; a later list could reuse that id."""
+    content = {"findings": [{"id": "need-1", "v": "a"}]}
+    template = [
+        {"$group": "/findings", "by": "/id", "prefix_map": {"need": "Needs"},
+         "do": {"type": "heading", "level": 2, "text": {"$path": "/title"}}},
+        {"type": "list", "items": {"$each": {"$concat": [[f"x{i}" for i in range(50)]]},
+                                   "do": [{"type": "text", "text": {"$path": ""}}]}},
+    ]  # fmt: skip
+    for _ in range(20):  # the id of a freed list is reused within a few allocations
+        heading, lst = blocks(template, content)
+        assert heading["text"] == "Needs"
+        assert len(lst["items"]) == 50
+
+
+def test_a_cite_path_of_any_type_resolves_to_the_root_or_a_link_never_an_error() -> None:
+    for odd in (-1, True, [1], {"a": 1}, None, 3.5):
+        runs = cell([{"cite": {"artifact": REF, "path": odd}}], resolve=resolve)
+        assert runs, odd
+
+
+def test_a_cite_cycle_ends_in_a_link() -> None:
+    loop_a = {"x": {"cite": {"artifact": "n.p/b@v1", "path": "/x"}}}
+    loop_b = {"x": {"cite": {"artifact": "n.p/a@v1", "path": "/x"}}}
+    store = {"n.p/a@v1": loop_a, "n.p/b@v1": loop_b}
+    runs = cell([{"cite": {"artifact": "n.p/a@v1", "path": "/x"}}], resolve=store.get)
+    assert any(r["type"] == "ref" and r["label"].startswith("see ") for r in runs)
+    got = blocks([{"$entries": "/v"}], {"v": [{"cite": {"artifact": "n.p/a@v1", "path": "/x"}}]},
+                 resolve=store.get)  # fmt: skip
+    assert got and got[0]["type"] in ("paragraph", "entry_line", "unknown")
+
+
+def test_a_self_citing_entry_ends_in_a_link() -> None:
+    me = {"x": {"cite": {"artifact": "n.p/a@v1", "path": "/x"}}}
+    runs = cell([{"cite": {"artifact": "n.p/a@v1", "path": "/x"}}], resolve={"n.p/a@v1": me}.get)
+    assert any(r["type"] == "ref" for r in runs)
+
+
+def test_a_resolver_that_raises_shows_the_link() -> None:
+    def broken(ref: str) -> Any:
+        raise ValueError(ref)
+
+    runs = cell([{"cite": {"artifact": REF, "path": "/prices/0"}}], resolve=broken)
+    assert runs == [{"type": "ref", "ref": REF, "label": f"see {REF}"}]
+
+
+def test_only_blocks_of_the_vocabulary_leave_the_expander_even_from_an_unchecked_spec() -> None:
+    """The load check refuses these specs; the expander still never sends them on."""
+    spec = {"blocks": [{"$path": "/x"}, {"foo": 1}, {"type": "text", "text": "inline"}, para("ok")]}
+    doc = expand(spec, {"x": {"type": "iframe", "src": "x"}})
+    assert [b["type"] for b in doc.blocks] == ["paragraph"]

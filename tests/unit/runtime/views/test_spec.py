@@ -18,29 +18,66 @@ def test_the_shipped_matrix_spec_is_valid() -> None:
     assert spec_refusals(json.loads(MATRIX.read_text("utf-8"))) == ()
 
 
+def p(value: Any) -> dict[str, Any]:
+    """A spec with ``value`` where a paragraph's text goes."""
+    return {"blocks": [{"type": "paragraph", "text": [{"type": "text", "text": value}]}]}
+
+
 @pytest.mark.parametrize(
     "spec,needle",
     [
         ([], "a view spec is a JSON object"),
         ({"title": "x"}, "'blocks' is a required property"),
         ({"blocks": [], "script": "alert(1)"}, "Additional properties"),
-        ({"blocks": [{"$eval": "1+1"}]}, "unknown operator '$eval'"),
-        ({"blocks": [{"$path": "/a", "$each": "/b"}]}, "one operator per binding"),
-        ({"blocks": [{"type": "iframe"}]}, "unknown block or inline type 'iframe'"),
-        ({"blocks": [{"type": "paragraph", "text": {"$path": "rows"}}]}, "is not a JSON pointer"),
-        ({"blocks": [{"$path": "/a", "$fmt": "eval"}]}, "unknown formatter 'eval'"),
-        ({"blocks": [{"$path": "/a", "$fmt": ["count", "upper"]}]}, "unknown formatter 'upper'"),
-        ({"blocks": [{"$path": "/a", "do": {}}]}, "$path takes"),
-        ({"blocks": [{"$if": {"matches": "/a"}, "then": {}}]}, "a condition is one of"),
+        ({"blocks": [], "labels": {"x": 3}}, "is not of type 'string'"),
+        (p({"$eval": "1+1"}), "unknown operator '$eval'"),
+        (p({"$path": "/a", "$each": "/b"}), "one operator per binding"),
+        ({"blocks": [{"type": "iframe"}]}, "not type 'iframe'"),
+        (p([{"type": "iframe"}]), "unknown block or inline type 'iframe'"),
+        (p({"$path": "rows"}), "is not a JSON pointer"),
+        (p({"$path": "/a", "$fmt": "eval"}), "unknown formatter 'eval'"),
+        (p({"$path": "/a", "$fmt": ["count", "upper"]}), "unknown formatter 'upper'"),
+        (p({"$path": "/a", "do": {}}), "$path takes"),
+        (p({"$path": "/a", "by": "/x"}), "only with $fmt sort_by"),
+        (p({"$path": "/a", "$fmt": "sort_by", "by": "count"}), "is not a JSON pointer"),
+        (
+            {"blocks": [{"$if": {"matches": "/a"}, "then": {"type": "raw_hint", "pointer": ""}}]},
+            "a condition is one of",
+        ),
         ({"blocks": [{"$if": {"eq": "/a"}}]}, "takes [source, value]"),
-        ({"blocks": [{"$read": {"path": "/x"}}]}, "$read names a kind"),
-        ({"blocks": [{"$read": {"kind": "scope", "url": "http://x"}}]}, "not 'url'"),
-        ({"blocks": [{"$group": "/f", "by": "/id"}]}, "prefix_map"),
+        (p({"$read": {"path": "/x"}}), "$read names a kind"),
+        (p({"$read": {"kind": "scope", "url": "http://x"}}), "not 'url'"),
+        (p({"$read": {"kind": "scope", "ref": "yes"}}), "ref: takes true"),
+        (
+            {"blocks": [{"$group": "/f", "by": "/id", "do": {"type": "raw_hint", "pointer": ""}}]},
+            "prefix_map",
+        ),
+        (
+            {"blocks": [{"$group": "/f", "by": "/id", "prefix_map": {}, "other": 3}]},
+            "other: the title",
+        ),
         ({"blocks": [{"$each": "/f", "sort_by": "count"}]}, "not a JSON pointer"),
         ({"blocks": [{"$each": "/f", "order": "random"}]}, "asc or desc"),
-        ({"blocks": [{"$key": "x"}]}, "takes true"),
-        ({"blocks": [{"$first": []}]}, "takes a list of sources"),
+        (p({"$key": "x"}), "takes true"),
+        (p({"$first": []}), "takes a list of sources"),
         ({"blocks": [{"$concat": "/a"}]}, "takes a list"),
+        (p({"$join": ["a"], "sep": 1}), "sep: a string"),
+        (p({"$inline": "/a", "stack": "yes"}), "stack: true or false"),
+        # What the shell cannot render where a block goes (review of #139).
+        ({"blocks": [{"foo": 1}]}, "no literal type"),
+        ({"blocks": [{"type": "text", "text": "an inline run"}]}, "not type 'text'"),
+        ({"blocks": [{"type": {"$path": "/t"}}]}, "no literal type"),
+        (p([{"type": {"$path": "/t"}, "text": "x"}]), "a literal type, never a binding"),
+        ({"blocks": [{"$path": "/x"}]}, "yields a value, not a block"),
+        ({"blocks": [{"$each": "/rows", "do": {"$path": ""}}]}, "yields a value, not a block"),
+        (
+            {"blocks": [{"$if": {"exists": "/a"}, "then": {"type": "pill", "text": "x"}}]},
+            "not type 'pill'",
+        ),
+        ({"blocks": [{"$concat": [[{"x": 1}]]}]}, "no literal type"),
+        ({"blocks": [{"type": "paragraph", "text": [], "colour": "red"}]}, "has no field 'colour'"),
+        ({"blocks": [{"type": "table", "columns": [], "rows": []}]}, "table needs 'narrow'"),
+        (p([{"type": "pill"}]), "pill needs 'text'"),
     ],
 )
 def test_a_spec_outside_the_grammar_is_refused(spec: Any, needle: str) -> None:
@@ -51,7 +88,14 @@ def test_a_spec_outside_the_grammar_is_refused(spec: Any, needle: str) -> None:
 
 def test_a_refusal_names_where_it_is() -> None:
     spec = {
-        "blocks": [{"type": "table", "rows": {"$each": "#/rows", "do": {"$fmt": "x", "$path": ""}}}]
+        "blocks": [
+            {
+                "type": "table",
+                "columns": [],
+                "narrow": "scroll",
+                "rows": {"$each": "#/rows", "do": {"$fmt": "x", "$path": ""}},
+            }
+        ]
     }
     (problem,) = spec_refusals(spec)
     assert problem.startswith("blocks/0/rows/do/$fmt:")

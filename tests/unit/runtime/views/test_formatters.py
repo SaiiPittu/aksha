@@ -65,7 +65,13 @@ def test_short_hash() -> None:
 
 def test_enum_label() -> None:
     assert f.enum_label("not_located") == "Not located"
-    assert f.enum_label("needs_counsel_confirmation") == "Needs counsel"
+    # An agent's values are humanized unless the spec gives its own words.
+    assert f.enum_label("needs_counsel_confirmation") == "Needs counsel confirmation"
+    assert (
+        f.enum_label("needs_counsel_confirmation", {"needs_counsel_confirmation": "Needs counsel"})
+        == "Needs counsel"
+    )
+    assert f.apply("enum_label", "vendor_claim", labels={"vendor_claim": "Claimed"}) == "Claimed"
     assert f.enum_label("some_new_state") == "Some new state"
 
 

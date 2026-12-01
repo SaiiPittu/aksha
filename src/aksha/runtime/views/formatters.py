@@ -34,7 +34,6 @@ FORMATTERS: tuple[str, ...] = (
 ENUM_LABELS: Mapping[str, str] = {
     "complete": "Complete",
     "missing": "Missing",
-    "needs_counsel_confirmation": "Needs counsel",
     "not_checked": "Not checked",
     "not_found": "Not found",
     "not_located": "Not located",
@@ -45,11 +44,11 @@ ENUM_LABELS: Mapping[str, str] = {
     "inference": "Inference",
     "current": "Current",
     "invalidated": "Out of date",
-    "instruction_like": "Hidden instruction-like text",
 }
-"""Plain words for the runtime's own enum values (the unknown reasons, a claim's label, the
-form statuses, freshness). Any other value is humanized; the web shell's ``labels.ts``
-holds a larger table, with a tone and glyph for each."""
+"""Plain words for the runtime's own enum values only: grounding's unknown reasons and claim
+labels (ADR-P13), a field's complete or missing, freshness. An agent's values get their
+words from its spec's ``labels`` map (data), else are humanized; the web shell's
+``labels.ts`` holds a larger table, with a tone and glyph for each."""
 
 _SLUG = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)*$")
 _ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
@@ -113,8 +112,10 @@ def short_hash(value: Any) -> Any:
     return value
 
 
-def enum_label(value: Any) -> Any:
-    """An enum value as plain words (:data:`ENUM_LABELS`), else humanized."""
+def enum_label(value: Any, labels: Mapping[str, str] | None = None) -> Any:
+    """An enum value as plain words: the spec's ``labels``, the runtime's, else humanized."""
+    if isinstance(value, str) and labels and isinstance(labels.get(value), str):
+        return labels[value]
     if isinstance(value, str) and value in ENUM_LABELS:
         return ENUM_LABELS[value]
     return humanize(value)
@@ -197,13 +198,24 @@ SIMPLE: Mapping[str, Callable[[Any], Any]] = {
 
 
 def apply(
-    name: str, value: Any, *, by: str = "", order: str = "asc", today: str | None = None
+    name: str,
+    value: Any,
+    *,
+    by: str = "",
+    order: str = "asc",
+    today: str | None = None,
+    labels: Mapping[str, str] | None = None,
 ) -> Any:
-    """Apply the formatter ``name``; the spec was checked at load, so the name is known."""
+    """Apply the formatter ``name``; the spec was checked at load, so the name is known.
+
+    Total: a value of the wrong type comes back as it was, never an error.
+    """
     if value is MISSING:
         return value
     if name == "sort_by":
         return sort_by(value, by, descending=order == "desc")
     if name == "days_ago":
         return days_ago(value, today)
+    if name == "enum_label":
+        return enum_label(value, labels)
     return SIMPLE[name](value)

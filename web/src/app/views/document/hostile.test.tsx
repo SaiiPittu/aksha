@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 import { BlockList } from "./BlockView"
 import { CiteChip, DocContext } from "./inline"
-import type { Block, Cite, Inline } from "./types"
+import { fromServer } from "./server"
+import type { Block, Cite, Inline, ServerBlock } from "./types"
 
 const H = 'Pay <a href="https://evil.example/x">here</a> <script>alert(1)</script> <iframe src="x"></iframe> <b>bold</b> **x** # h https://evil.example/steal'
 const INJECTED = "a, script, iframe, b, strong, em, img"
@@ -31,7 +32,7 @@ const ALL: Block[] = [
   { type: "claim", label: "inference", text: H, evidence: [cite()], id: H },
   { type: "entry_line", value: H, label: "vendor_claim", note: H, page: H, date: "2026-01-01", cite: cite({ highlight: "here" }) },
   { type: "unknown", question: H, reason: "not_found", checked: [H], extra: [t()] },
-  { type: "absence", statement: H, scope: H, patent: true },
+  { type: "absence", statement: H, scope: H, not_new: true },
   { type: "timeline", events: [{ date: "2026-01-01", label: H, detail: H }] },
   { type: "state_grid", rows: [{ id: "r", label: H }], cols: [{ id: "c", label: H }], cells: { r: { c: { state: "not_found", detail: [{ type: "paragraph", text: [t()] }] } } }, row_flag: H },
   { type: "diff_summary", reasons: [{ label: H, from: H, to: H }], ref_bumps: 0, groups: [{ title: H, changes: [{ label: H, old: [t()], new: [t()] }] }] },
@@ -68,5 +69,23 @@ describe("hostile text renders literally on every path", () => {
       expect(q.querySelectorAll("mark")).toHaveLength(c.highlight ? 1 : 0)
       unmount()
     }
+  })
+
+  it("a server document (a view spec's) and its Other fields section, hostile in content and blocks", async () => {
+    // The server's blocks carry the string, and so does a key the spec left unbound, which
+    // the shell renders with the generic expander under "Other fields".
+    const doc: ServerBlock[] = [
+      { type: "paragraph", text: [t()] },
+      { type: "table", narrow: "scroll", columns: [{ id: "a", label: H }], rows: [{ cells: { a: [t(), { type: "ref", ref: "x.thing/k@v1", label: H }, cite()] } }] },
+      { type: "other_fields", pointers: ["/invented"] },
+    ]
+    const content = { invented: { note: H, items: [{ value: H, label: "fact", cite: { quote: H, span: "EX-1" } }] } }
+    const blocks = fromServer(doc, content, { kind: "x.thing" }, H)
+    const { container } = render(<DocContext.Provider value={{}}><BlockList blocks={blocks} /></DocContext.Provider>)
+    await userEvent.click(screen.getByRole("button", { name: /Other fields/ }))
+    container.querySelectorAll("details").forEach((d) => { d.open = true })
+    expect(container.querySelectorAll(INJECTED)).toHaveLength(0)
+    // The title, the paragraph, the column, the cell, the ref label, and the two unbound values.
+    expect(literalCount(container)).toBeGreaterThanOrEqual(7)
   })
 })

@@ -1,20 +1,55 @@
 {
   "title": "Competitor matrix",
-  "description": "research.matrix: one row per company, prices as listed, one column per scope dimension. A pointer-only cell is resolved against the profile version it names.",
+  "description": "research.matrix: one row per company, prices as listed, one column per scope dimension. A pointer-only cell is resolved against the profile version it names. A listed price is composed here, from its currency, number and per; its item, terms or basis follow as a note.",
   "blocks": [
     {
       "type": "paragraph",
       "tone": "muted",
       "text": [
-        {"type": "text", "text": {"$path": "#/note", "default": "Prices as listed, never converted or averaged."}}
+        {
+          "type": "text",
+          "text": {
+            "$path": "#/note",
+            "default": "Prices as listed, never converted or averaged."
+          }
+        }
       ]
     },
     {
       "type": "stat_strip",
       "items": [
-        {"label": "companies", "value": {"$path": "#/rows", "$fmt": "count", "default": "0"}},
-        {"$if": {"exists": "#/pages_found"}, "then": {"label": "pages", "value": {"$path": "#/pages_found", "$fmt": "count"}}},
-        {"$if": {"exists": "#/resolved"}, "then": {"label": "resolved", "value": {"$path": "#/resolved", "$fmt": "count"}}}
+        {
+          "label": "companies",
+          "value": {
+            "$path": "#/rows",
+            "$fmt": "count",
+            "default": "0"
+          }
+        },
+        {
+          "$if": {
+            "exists": "#/pages_found"
+          },
+          "then": {
+            "label": "pages",
+            "value": {
+              "$path": "#/pages_found",
+              "$fmt": "count"
+            }
+          }
+        },
+        {
+          "$if": {
+            "exists": "#/resolved"
+          },
+          "then": {
+            "label": "resolved",
+            "value": {
+              "$path": "#/resolved",
+              "$fmt": "count"
+            }
+          }
+        }
       ]
     },
     {
@@ -24,19 +59,79 @@
       "columns": {
         "$concat": [
           [
-            {"id": "company", "label": "Company", "sticky": true},
-            {"id": "prices", "label": "Prices"}
+            {
+              "id": "company",
+              "label": "Company",
+              "sticky": true
+            },
+            {
+              "id": "prices",
+              "label": "Prices"
+            }
           ],
           {
-            "$each": {"$first": ["#/dimensions", {"$read": {"kind": "scope", "path": "/dimensions"}}, "#/columns"]},
-            "where": {"not": {"in": [{"$first": ["/id", ""]}, ["company", "prices", "price"]]}},
+            "$each": {
+              "$first": [
+                "#/dimensions",
+                {
+                  "$read": {
+                    "kind": "scope",
+                    "path": "/dimensions"
+                  }
+                },
+                "#/columns"
+              ]
+            },
+            "where": {
+              "not": {
+                "in": [
+                  {
+                    "$first": [
+                      "/id",
+                      ""
+                    ]
+                  },
+                  [
+                    "company",
+                    "prices",
+                    "price"
+                  ]
+                ]
+              }
+            },
             "do": {
-              "id": {"$first": ["/id", ""]},
+              "id": {
+                "$first": [
+                  "/id",
+                  ""
+                ]
+              },
               "label": {
                 "$first": [
                   "/name",
-                  {"$read": {"kind": "scope", "path": "/dimensions", "match": ["/id", {"$first": ["/id", ""]}], "get": "/name"}},
-                  {"$first": ["/id", ""], "$fmt": "humanize"}
+                  {
+                    "$read": {
+                      "kind": "scope",
+                      "path": "/dimensions",
+                      "match": [
+                        "/id",
+                        {
+                          "$first": [
+                            "/id",
+                            ""
+                          ]
+                        }
+                      ],
+                      "get": "/name"
+                    }
+                  },
+                  {
+                    "$first": [
+                      "/id",
+                      ""
+                    ],
+                    "$fmt": "humanize"
+                  }
                 ]
               }
             }
@@ -46,35 +141,229 @@
       "rows": {
         "$each": "#/rows",
         "do": {
-          "href": {"$read": {"kind": "profile", "key": {"$path": "/key"}, "ref": true}},
+          "href": {
+            "$read": {
+              "kind": "profile",
+              "key": {
+                "$path": "/key"
+              },
+              "ref": true
+            }
+          },
           "cells": {
             "$merge": [
               {
                 "company": {
                   "$concat": [
-                    {"$inline": "/company"},
-                    {"$each": "/aliases", "do": {"type": "pill", "text": {"$path": ""}, "tone": "muted"}},
-                    {"$if": {"any": [{"exists": "/merge"}, {"nonempty": "/aliases"}]}, "then": {"type": "pill", "text": "merged", "tone": "info"}},
-                    {"$if": {"exists": "/merge/cite"}, "then": {"$cite": "/merge/cite"}},
-                    {"$if": {"any": [{"truthy": "/price_conflict"}, {"nonempty": "/conflicts"}]}, "then": {"type": "pill", "text": "price conflict", "tone": "warn"}},
-                    {"$each": "/conflicts", "do": {"$cite": "/cite"}}
+                    {
+                      "$inline": "/company",
+                      "note": {
+                        "$join": [
+                          {
+                            "$path": "/item"
+                          },
+                          {
+                            "$path": "/terms"
+                          },
+                          {
+                            "$path": "/basis"
+                          },
+                          {
+                            "$path": "/price_notes"
+                          }
+                        ],
+                        "sep": " · "
+                      }
+                    },
+                    {
+                      "$each": "/aliases",
+                      "do": {
+                        "type": "pill",
+                        "text": {
+                          "$path": ""
+                        },
+                        "tone": "muted"
+                      }
+                    },
+                    {
+                      "$if": {
+                        "any": [
+                          {
+                            "exists": "/merge"
+                          },
+                          {
+                            "nonempty": "/aliases"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "type": "pill",
+                        "text": "merged",
+                        "tone": "info"
+                      }
+                    },
+                    {
+                      "$if": {
+                        "exists": "/merge/cite"
+                      },
+                      "then": {
+                        "$cite": "/merge/cite"
+                      }
+                    },
+                    {
+                      "$if": {
+                        "any": [
+                          {
+                            "truthy": "/price_conflict"
+                          },
+                          {
+                            "nonempty": "/conflicts"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "type": "pill",
+                        "text": "price conflict",
+                        "tone": "warn"
+                      }
+                    },
+                    {
+                      "$each": "/conflicts",
+                      "do": {
+                        "$cite": "/cite"
+                      }
+                    }
                   ]
                 },
                 "prices": {
                   "$concat": [
-                    {"$inline": "/prices", "stack": true},
-                    {"$if": {"exists": "/price_notes"}, "then": [
-                      {"type": "text", "text": "", "newline": true},
-                      {"$inline": "/price_notes", "stack": true}
-                    ]}
+                    {
+                      "$inline": "/prices",
+                      "stack": true,
+                      "text": {
+                        "$if": {
+                          "all": [
+                            {
+                              "exists": "/currency"
+                            },
+                            {
+                              "exists": "/number"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$join": [
+                            {
+                              "$path": "/currency"
+                            },
+                            " ",
+                            {
+                              "$path": "/number"
+                            },
+                            {
+                              "$if": {
+                                "exists": "/per"
+                              },
+                              "then": {
+                                "$join": [
+                                  " per ",
+                                  {
+                                    "$path": "/per"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "note": {
+                        "$join": [
+                          {
+                            "$path": "/item"
+                          },
+                          {
+                            "$path": "/terms"
+                          },
+                          {
+                            "$path": "/basis"
+                          },
+                          {
+                            "$path": "/price_notes"
+                          }
+                        ],
+                        "sep": " · "
+                      },
+                      "highlight": {
+                        "$path": "/number"
+                      }
+                    },
+                    {
+                      "$if": {
+                        "exists": "/price_notes"
+                      },
+                      "then": [
+                        {
+                          "type": "text",
+                          "text": "",
+                          "newline": true
+                        },
+                        {
+                          "$inline": "/price_notes",
+                          "stack": true,
+                          "note": {
+                            "$join": [
+                              {
+                                "$path": "/item"
+                              },
+                              {
+                                "$path": "/terms"
+                              },
+                              {
+                                "$path": "/basis"
+                              },
+                              {
+                                "$path": "/price_notes"
+                              }
+                            ],
+                            "sep": " · "
+                          }
+                        }
+                      ]
+                    }
                   ]
                 }
               },
-              {"$object": "/cells", "value": {"$inline": "", "stack": true}}
+              {
+                "$object": "/cells",
+                "value": {
+                  "$inline": "",
+                  "stack": true,
+                  "note": {
+                    "$join": [
+                      {
+                        "$path": "/item"
+                      },
+                      {
+                        "$path": "/terms"
+                      },
+                      {
+                        "$path": "/basis"
+                      },
+                      {
+                        "$path": "/price_notes"
+                      }
+                    ],
+                    "sep": " · "
+                  }
+                }
+              }
             ]
           }
         }
       }
     }
-  ]
+  ],
+  "labels": {
+    "vendor_claim": "Vendor claim"
+  }
 }

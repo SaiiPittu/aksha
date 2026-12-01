@@ -105,7 +105,7 @@ src/aksha/
 │   │   ├── loader.py                        discover, load_extensions, load_agents
 │   │   ├── hashing.py                       definition_hash, run_started_fields, resume_refusal
 │   │   ├── imports.py                       imports from outside the folder: pinned or import_unpinned
-│   │   ├── views.py                         view_specs: each kind's view under views/, view_missing or view_invalid (P33)
+│   │   ├── views.py                         view_specs, views_folder_refusals: views/ holds valid view specs only (P33)
 │   │   └── surface.py                       api_surface, required_bump, for the snapshot test
 │   ├── tools/                               P10 tool registry and schemas
 │   │   ├── __init__.py                      every tool is declared data

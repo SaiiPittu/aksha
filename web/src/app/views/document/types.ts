@@ -80,7 +80,7 @@ export interface UnknownBlock {
   /** Any other fields the unknown carries. */
   extra?: Inline[]
 }
-export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; patent?: boolean }
+export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; /** Adds that not found is not new (a novelty search). */ not_new?: boolean }
 export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string }[] }
 export interface StateGridBlock {
   type: "state_grid"

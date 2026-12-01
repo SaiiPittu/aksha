@@ -51,7 +51,7 @@ from aksha.runtime.definitions.validate import (
     validate_agent,
 )
 from aksha.runtime.definitions.versions import API_VERSION
-from aksha.runtime.definitions.views import view_specs
+from aksha.runtime.definitions.views import view_specs, views_folder_refusals
 from aksha.runtime.events.catalogue import Catalogue, EventTypeSpec
 from aksha.runtime.models.types import ModelAlias
 from aksha.runtime.tools.checks import spec_refusals
@@ -200,6 +200,9 @@ def load_agents(
         problems = validate_agent(agent, module=module, extensions=exts)
         problems += _file_refusals(agent, folder, module)
         problems += _views(agent, folder, shared_of[module], module)[1]
+        problems += views_folder_refusals(folder, module, agent)
+        for s in shared_of[module]:
+            problems += views_folder_refusals(s.folder, module)
         problems += merge_refusals(agent, module, exts)
         refusals += problems
         if not problems:
@@ -331,6 +334,7 @@ def _load_extension(
     event_type_refusals(name, value.event_types, catalogue, out)
     views, refused = view_specs(value.artifacts, name, [folder], out.module)
     out.items += refused
+    out.items += views_folder_refusals(folder, out.module)
     return LoadedExtension(
         ext=value,
         folder=folder,

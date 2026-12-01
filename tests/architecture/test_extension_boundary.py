@@ -109,6 +109,24 @@ def test_runtime_has_no_agent_terms() -> None:
     assert [str(v) for v in agent_terms_in(SRC, _terms())] == []
 
 
+@pytest.mark.parametrize(
+    ("planted", "term"),
+    [
+        ('LABELS = {"needs_counsel_confirmation": "Needs counsel"}', "counsel"),
+        ('FLAG = "instruction_like"', "instruction_like"),
+        ('TONES = {"vendor_claim": "warn"}', "vendor"),
+    ],
+)
+def test_term_check_catches_an_agent_value_inside_a_snake_case_name(
+    tmp_path: Path, planted: str, term: str
+) -> None:
+    """An agent's enum value in a runtime table is caught, not only a whole word (#139)."""
+    shutil.copytree(SRC / "aksha", tmp_path / "aksha", ignore=shutil.ignore_patterns("__pycache__"))
+    (tmp_path / "aksha" / "runtime" / "planted.py").write_text(f'"""Planted."""\n\n{planted}\n')
+    found = agent_terms_in(tmp_path, _terms())
+    assert {(v.module, v.target.lower()) for v in found} == {("aksha.runtime.planted", term)}
+
+
 def test_term_check_catches_a_planted_term(tmp_path: Path) -> None:
     shutil.copytree(SRC / "aksha", tmp_path / "aksha", ignore=shutil.ignore_patterns("__pycache__"))
     target = tmp_path / "aksha" / "runtime" / "planted.py"
