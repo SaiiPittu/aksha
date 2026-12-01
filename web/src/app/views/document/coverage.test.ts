@@ -20,10 +20,13 @@
 
 import { describe, expect, it } from "vitest"
 import { ArtifactDetail } from "@/api/schemas"
-import { fixtures } from "@/test/fixtures/artifacts"
+import { fixture, fixtures } from "@/test/fixtures/artifacts"
 import { artifactMeta } from "../load"
 import { expandGeneric, REF_RE } from "./generic"
-import type { ArtifactMeta, Block } from "./types"
+import { fromServer } from "./server"
+import type { ArtifactMeta, Block, ServerBlock } from "./types"
+import liveMatrix from "@/test/fixtures/views/research.matrix.live-research.json"
+import fakeMatrix from "@/test/fixtures/views/research.matrix.fake-research.json"
 
 type Value = string | number | boolean
 type Leaf = { pointer: string; value: Value }
@@ -103,13 +106,13 @@ export function sentinel(v: Value, i: number): { value: Value; expect: string } 
   return { value: `${v} ${t}`, expect: t }
 }
 
-export function coverage(content: unknown, meta: ArtifactMeta) {
-  const base = docText(expandGeneric(content, meta))
-  const all = leaves(content)
+export function coverage(content: unknown, meta: ArtifactMeta, expand: (c: unknown) => Block[] = (c) => expandGeneric(c, meta), under?: string[]) {
+  const base = docText(expand(content))
+  const all = leaves(content).filter((l) => !under || under.some((p) => l.pointer === p || l.pointer.startsWith(`${p}/`)))
   const result = { total: all.length, rendered: 0, hinted: 0, missing: [] as string[] }
   all.forEach((l, i) => {
     const s = sentinel(l.value, i)
-    const blocks = expandGeneric(setAt(content, l.pointer, s.value), meta)
+    const blocks = expand(setAt(content, l.pointer, s.value))
     const text = docText(blocks)
     const shown = "flip" in s ? text !== base : text.includes(s.expect.toLowerCase())
     if (shown) result.rendered++
@@ -154,5 +157,46 @@ describe("the generic expander never drops a field, each leaf checked at its own
     console.info(`leaf coverage: ${totals.total} leaves, ${totals.rendered} rendered, ${totals.hinted} hinted`)
     expect(totals.total).toBe(4980)
     expect(totals.rendered + totals.hinted).toBe(totals.total)
+  })
+})
+
+// A kind with a view spec is expanded on the server; the spec's own blocks are fixed by its
+// goldens (pytest). Every top-level key the spec leaves unbound reaches the shell only as a
+// pointer in `other_fields`, and the shell renders it with the generic expander: those values
+// are held to the same guarantee, each leaf changed alone with the server's blocks unchanged.
+describe("a value reachable only through other_fields is never dropped", () => {
+  const unbound = (doc: ServerBlock[]) => doc.flatMap((b) => (b.type === "other_fields" ? b.pointers : []))
+  const viaServer = (doc: ServerBlock[], meta: ArtifactMeta) => (c: unknown) => fromServer(doc, c, meta)
+
+  for (const f of fixtures) {
+    it(`every leaf of ${f.name} is rendered or hinted when a spec binds none of it`, () => {
+      const d = ArtifactDetail.parse(f.detail)
+      const content = d.content as Record<string, unknown>
+      const doc: ServerBlock[] = [{ type: "other_fields", pointers: Object.keys(content).map((k) => `/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`) }]
+      const meta = artifactMeta(d)
+      const c = coverage(content, meta, viaServer(doc, meta), unbound(doc))
+      expect(c.total).toBe(leaves(content).length)
+      expect(c.missing).toEqual([])
+    })
+  }
+
+  for (const [group, golden] of [["fake-research", fakeMatrix], ["live-research", liveMatrix]] as const) {
+    it(`a key a model invents beside the ${group} matrix spec still shows`, () => {
+      const d = ArtifactDetail.parse(fixture(`${group}/research.matrix@v1`).detail)
+      const content = { ...(d.content as object), invented: { verdict: "kept", counts: [3, 4], flag: true, nested: { at: "2026-01-02" } } }
+      const doc: ServerBlock[] = [...(golden as ServerBlock[]), { type: "other_fields", pointers: ["/invented"] }]
+      const meta = artifactMeta(d)
+      const c = coverage(content, meta, viaServer(doc, meta), unbound(doc))
+      expect(c.total).toBe(5)
+      expect(c.missing).toEqual([])
+    })
+  }
+
+  it("the guard bites: a document that drops other_fields loses those values", () => {
+    const d = ArtifactDetail.parse(fixture("live-research/research.matrix@v1").detail)
+    const content = { ...(d.content as object), invented: { verdict: "kept" } }
+    const meta = artifactMeta(d)
+    const c = coverage(content, meta, viaServer(liveMatrix as ServerBlock[], meta), ["/invented"])
+    expect(c.missing).toEqual(['/invented/verdict = "kept"'])
   })
 })

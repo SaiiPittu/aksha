@@ -1,0 +1,89 @@
+# ADR-P33: Artifact views (lean: a kind may name a view spec, plain JSON in its agent's `views/` folder; the server expands it into a small closed block vocabulary the shell renders; the spec binds what matters first, and every key it leaves unbound still shows through the shell's generic expander)
+
+*Intermediate design as of 1 Dec 2026. Status: Proposed. The Research agent and the Patent agent named below are example agents for Stillroom, a fictional hardware venture. Decision numbers refer to the [decisions log](../04-decisions-log.md); ADR-PNN IDs name the primitives listed in the [catalogue](../03-primitives.md). File paths are under `src/aksha/runtime/` unless they start with `src/aksha/`, `web/` or `tests/`.*
+
+## Status
+
+Proposed, 1 Dec 2026. Three of its calls are the maintainer's (decision 45): expansion runs on the server, a top-level `views/` folder is outside the definition hash, and a spec binds by the kind's local name. V5 (the server expands only what the spec binds, and lists the rest for the shell) is the build's choice, recorded here for the maintainer to confirm or reverse. The block vocabulary and the shell's generic expander were built first (the web client, `web/src/app/views/document/`); the spec support (V1 to V8) is built with one real spec, `research.matrix`; the other Research kinds, the Patent kinds and the three `notes_triage` kinds get theirs later.
+
+## Context
+
+Every artifact the Research and Patent agents save opened in the panel as a raw JSON tree. The shell's generic expander fixed most of that with no server change: it recognises the shapes both agents repeat (sourced values, cites, unknowns, claims, statuses, counsel questions, record lists) and renders them as blocks. Two things it cannot do:
+
+1. Say what matters first for one kind: the verdict, the conflict, the column a person compares across.
+2. Join across outputs. In the live Research run on the GPT-6.2 Sol model, 21 of the matrix's entries (20 of its 36 price and cell entries, and one price note) are pointers into a profile (`{cite: {artifact, path}}`), so the generic view showed "see corvane-group" where a price should be. Only the store holds the profile version the pointer names.
+
+A per-kind React view would fix both, but every new agent would then need shell code, and agents are data (ADR-P20 D3). A spec that is data, expanded where the store is, keeps both.
+
+## Decision
+
+1. **V1, a kind names its view.** `ArtifactKind.view: str | None` is a path under the declaring folder's `views/` (`view="views/matrix.json"`), the same pattern as `Task.brief`. The loader (`definitions/views.py`) reads it next to the prompt-file check and checks it against the fixed `VIEW_SCHEMA` and the template grammar (`views/spec.py`). It refuses `view_invalid` for a path outside `views/` (which would put the view inside the hash), a file that is not JSON, or a spec outside the grammar, naming where; and `view_missing` for a path that is not a file. An agent that builds on another agent's package (ADR-P32 stage 13) finds the view in that folder too, so `research_agent`, which reuses Research's kinds, reuses their views. An extension's kind names a view in the extension's folder. The parsed spec is kept on the loaded definition (`LoadedDefinition.views`, by full kind name) and is never sent to the browser.
+
+2. **V2, the server expands it.** `GET /api/v1/artifacts/{ref}` adds `document: Block[]` and `document_title` when the kind has a spec (decision 45). The expander (`views/expand.py`) is pure: it takes the spec, the content, a lookup over the versions this version recorded in its reads, a resolver for other versions, the read's bound citations and a date for `days_ago`, and returns plain JSON in the shape `web/src/app/views/document/types.ts` declares. The interfaces layer (`interfaces/http/reads.py`) supplies the lookups from the same owner's view and numbers each chip as the read's `citations` list numbers it (1-based), so a chip and the Citations tab agree. The header is not sent: the shell builds it from the read's metadata, as for every document, with the spec's title. The content is sent unchanged beside the document, so Raw JSON is one click away.
+
+3. **V3, the spec language is small on purpose.** A spec is `{title?, description?, blocks}`; a block template is plain JSON whose objects may be bindings, each named by exactly one operator from a fixed list, with that operator's modifiers beside it. No expressions, no code:
+
+   | Operator | What it does |
+   |---|---|
+   | `$path` | the value at a JSON pointer, relative to the current item; `#/...` from the content's root |
+   | `$first` | the first of several sources that exists (absorbs the fake versus Sol drift) |
+   | `$each` | a template per item of a list or entry of an object, with `where`, `sort_by`, `order` |
+   | `$read` | a value in a version this one recorded in its reads, by kind (local name), optional key, `path`, `match`, `get`; `ref: true` gives the read's ref |
+   | `$if` | show or hide on `exists`, `nonempty`, `truthy`, `eq`, `in`, `not`, `any`, `all` |
+   | `$fmt` | one of the fixed formatters: `humanize`, `date`, `days_ago`, `count`, `short_hash`, `enum_label`, `strip_html`, `split_clauses`, `count_from_phrase`, `first_sentence`, `sort_by` (with `by`) |
+   | `$group` | items grouped by an id prefix (`by`, `prefix_map`, `other`), each group as `{title, count, items}` |
+   | `$key`, `$object`, `$concat`, `$merge` | the item's key, and lists and objects built from bindings |
+   | `$inline`, `$entries`, `$cite` | a sourced value, a listed price, an unknown or a cite as inline runs or `entry_line`/`unknown` blocks (V4) |
+
+   A binding that reaches nothing is absent: an object key is dropped, a list item is dropped, and a typed object (a block or an inline run) that lacks a field it cannot render without, or has it as an empty list, is dropped whole, never sent half filled. Every text stays plain text.
+
+4. **V4, artifact cites resolve on the server.** A pointer-only entry (`{cite: {artifact, path}}`, with at most a kind or label beside it) is resolved against the version it names, from the same owner's store. The entry found there is inlined, marked "from <kind>" (`entry_line.from_artifact` in a block), and its chip opens that output at that version and pointer while its hover shows the quote. One that cannot be resolved (the version or the path is not there) is a link "see <ref>", never a blank. Quotes pass through `strip_html`, since fetched pages leave markup in them.
+
+5. **V5, the server expands only what the spec binds** (the build's choice). Every top-level key of the content the spec does not name is listed, by pointer, in one closing `other_fields` block. The shell renders those sub-trees with its generic expander under a collapsed "Other fields" section, each with a Raw JSON hint. So a key a model invents still shows, and the shape testers are written once, in the shell, not again in Python. A key counts as bound when any pointer the spec evaluates starts there; `$first` binds every alternative it names, used or not. The shell's leaf-coverage test holds those values to the same guarantee as the generic view: each leaf changed alone, the server's blocks unchanged, its sentinel must appear.
+
+6. **V6, specs bind by the kind's local name** (decision 45). The index (`views/index.py`) looks up a kind's own full name first, then its local name (the part after the first dot), so `research_agent.matrix` reads with `research.matrix`'s view and `patent_agent.*` will read with `patent.*`'s. When only the local name matches and the loaded agents bind it to different specs, the first in sorted kind order is taken, never the load order. `$read` matches a read's kind by local name too.
+
+7. **V7, `views/` is outside the definition hash** (decision 45), like `tests/`. A view changes how an output reads, never how a run executes, so editing one never stops a run from resuming (`definition_changed`). Only a top-level `views/` is left out; a `views/` folder anywhere else is hashed. Naming a view (`view=` in `agent.py`) is a change to the definition, like any edit of its code.
+
+8. **V8, no spec, no document.** A kind with no spec gets no `document`, and the shell's generic expander reads the content, as before. An old server that sends none works the same way.
+
+## Interface
+
+```python
+# runtime/artifacts/types.py
+@dataclass(frozen=True)
+class ArtifactKind:
+    ...
+    view: str | None = None          # "views/<name>.json", under the declaring folder
+
+# runtime/views
+VIEW_SCHEMA; spec_refusals(spec) -> tuple[str, ...]
+expand(spec, content, *, reads, resolve, citations, today) -> Document(title, blocks)
+ViewIndex(specs)(kind) -> ViewSpec | None
+
+# interfaces/http/reads.py
+reads_router(..., views: Callable[[str], ViewSpec | None] | None = None)
+```
+
+`GET /api/v1/artifacts/{ref}` adds, when the kind has a view: `document` (blocks, ending with `{"type": "other_fields", "pointers": [...]}` when keys are unbound) and `document_title`. The extension API is 3.5 (the trailing field `ArtifactKind.view`).
+
+## Alternatives considered
+
+1. **Expand in the shell (TypeScript).** No server change and no Python expander. Rejected by decision 45: an artifact cite would need the browser to fetch every profile version a matrix names, goldens would need a browser, and `aksha show --pretty` could not print the same document.
+2. **Expand everything on the server, generic fallback included.** One renderer path, but the shell's shape testers (about 800 lines, proven by a leaf-coverage test) would be written again in Python and drift. V5 sends the unbound keys back to the one expander instead.
+3. **Hand-written React views per kind.** Fastest per kind; breaks "agents are data". Kept only for the two hardest blocks (`state_grid`, `diff_summary`), which any spec may use.
+4. **Views inside the definition hash.** Simpler to explain, but a copy fix in a view would block every open run from resuming. Rejected by decision 45.
+5. **Model-written or template Markdown.** Not deterministic, or loses chips, pills and per-field links. Not the primary view.
+
+## Consequences
+
+- An agent author adds a JSON file and one `view=` line; no shell code. A spec that names a formatter, operator or block type that does not exist is refused at load, before any run.
+- A matrix whose entries point into profiles reads with the values in place: on the Sol run, all 21 pointer entries resolve and the document holds no "see <ref>" link.
+- The server reads the reads and the cited versions on each artifact read: one cached version read per distinct ref per request.
+- Naming the first view moved Research's definition hash once (one line of `agent.py`), and the API bump to 3.5 moved every hash by its version string, as at every bump. Later edits to `views/` move nothing.
+
+## Amendments from the build (1 Dec 2026, Proposed)
+
+1. B1, the first spec is `research.matrix` (`src/aksha/agents/research/views/matrix.json`): a muted caption (the content's `note`, else "Prices as listed, never converted or averaged."), a stat strip (companies, pages, resolved), and a table with a sticky Company column (name with its chip, alias pills, a "merged" pill with the merge quote's chip, a "price conflict" pill with a chip to each conflict), Prices (stacked entries with item and terms, or basis, and any price note), then one column per dimension, headed by the content's `dimensions` names, else the scope it read, else the humanized id. Rows link to the profile version the matrix read. Goldens for the fake and the Sol run are in `web/src/test/fixtures/views/` and are read by both the pytest goldens and the shell's tests.
+2. B2, the operators `$key`, `$object`, `$concat`, `$merge`, `$inline`, `$entries` and `$cite` were added to the design's seven to build a table's columns and cells from data; each is from the fixed list the loader checks, so a spec is still data only.
+3. B3, `enum_label` on the server knows only the runtime's own values (unknown reasons, a claim's label, form statuses, freshness) and humanizes any other; the shell's `labels.ts` keeps the larger table with tones and glyphs. A claim label other than `fact` or `inference` is shown with the warn tone.

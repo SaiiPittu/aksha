@@ -188,6 +188,9 @@ class SessionAgent:
     ``tree``, the permanent default. Under any other controller ``tree`` is that
     controller's (the agent controller's ``NO_TREE``), and the session reads no Task tree
     for the agent: :attr:`task_tree` is None."""
+    views: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
+    """The view specs of its kinds by full kind name (ADR-P33): how a person reads an output,
+    never how the run executes; the server expands them on an artifact read."""
 
     @property
     def name(self) -> str:

@@ -1,8 +1,8 @@
 """The agent definition version hash, and the fields it puts on ``run.started`` (D7).
 
 The hash is SHA-256 over the canonical list of (relative path, file hash) for every file
-in the agent folder except ``tests/`` and bytecode, each imported extension's name,
-version and file hashes, each other agent's package it imports (its name and file
+in the agent folder except ``tests/``, ``views/`` (ADR-P33 V7) and bytecode, each imported
+extension's name, version and file hashes, each other agent's package it imports (its name and file
 hashes, ADR-P32 stage 13), the tool registry's canonical hash (ADR-P10 D4) and
 ``API_VERSION``. File hashes are used, never only version
 strings, because a version string can stay the same while the code changes. A run never
@@ -32,6 +32,9 @@ FileHashes = tuple[tuple[str, str], ...]
 """(relative POSIX path, hex SHA-256 of the bytes), sorted by path."""
 
 _SKIPPED_DIRS = frozenset({"tests", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"})
+_TOP_LEVEL_SKIPPED = frozenset({"tests", "views"})
+"""Top-level folders outside the definition: its tests, and its view specs (ADR-P33 V7),
+which change how an output reads, never how a run executes."""
 
 
 @dataclass(frozen=True)
@@ -49,13 +52,15 @@ class SharedAgent:
 
 
 def file_hashes(folder: Path) -> FileHashes:
-    """Hash every file under ``folder``, skipping a top-level ``tests/`` and every cache."""
+    """Hash every file under ``folder``, skipping top-level ``tests/`` and ``views/`` and caches."""
     out: list[tuple[str, str]] = []
     for path in sorted(folder.rglob("*")):
         rel = path.relative_to(folder)
         if not path.is_file() or path.suffix == ".pyc":
             continue
-        if rel.parts[0] == "tests" or any(p in _SKIPPED_DIRS - {"tests"} for p in rel.parts):
+        if rel.parts[0] in _TOP_LEVEL_SKIPPED or any(
+            p in _SKIPPED_DIRS - {"tests"} for p in rel.parts
+        ):
             continue
         out.append((rel.as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()))
     return tuple(out)

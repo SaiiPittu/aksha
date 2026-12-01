@@ -72,6 +72,6 @@ The documents use the industry name for each concept, one name per concept:
 ## Sources
 
 1. The maintainer's decision log, entries 1 to 35, 25 and 26 Nov 2026.
-2. The primitives index and the 30 primitive ADRs, ADR-P01 to ADR-P30, 25 Nov 2026, and the draft extension ADR for document ingestion, [ADR-P31](adr/ADR-P31-document-ingestion-extension.md) (a working number: it ships as an extension, not a primitive), 26 Nov 2026. The proposed design record for running every agent under a workflow or an agent controller on one runtime, [ADR-P32](adr/ADR-P32-one-runtime-two-controllers.md), 1 Dec 2026.
+2. The primitives index and the 30 primitive ADRs, ADR-P01 to ADR-P30, 25 Nov 2026, and the draft extension ADR for document ingestion, [ADR-P31](adr/ADR-P31-document-ingestion-extension.md) (a working number: it ships as an extension, not a primitive), 26 Nov 2026. The proposed design record for running every agent under a workflow or an agent controller on one runtime, [ADR-P32](adr/ADR-P32-one-runtime-two-controllers.md), 1 Dec 2026. The proposed design record for artifact views, per-kind view specs expanded on the server into a block document, [ADR-P33](adr/ADR-P33-artifact-views.md), 1 Dec 2026.
 3. The glossary that maps older working names to these industry names, 25 Nov 2026.
 4. The product problem-and-users and features-and-requirements documents, version 2, 25 Nov 2026, from which the product chain is drawn.

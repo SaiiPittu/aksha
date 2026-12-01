@@ -219,6 +219,7 @@ MATRIX = ArtifactKind(
         *_cells("/rows/*", SPAN_OR_ARTIFACT),
     ),
     compute=computed.matrix,
+    view="views/matrix.json",
 )
 FINDINGS = ArtifactKind(
     "findings",

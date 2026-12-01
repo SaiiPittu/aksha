@@ -1,12 +1,14 @@
 // Fills a ViewRef with its content when the panel opens it: artifacts from
 // GET /artifacts/{ref}, uploaded documents from GET /documents/{doc_key}?version=N.
 // The content's media type picks the renderer: an artifact's structured content is a
-// document (blocks, with the JSON kept for Raw JSON); an uploaded file is JSON (a tree, or a
+// document (blocks, with the JSON kept for Raw JSON): the server's expanded view when the
+// read sends `document`, else the shell's generic expander; an uploaded file is JSON (a tree, or a
 // table for a list of records), Markdown, CSV as a table, plain text.
 
 import { API_BASE, useArtifact, useArtifactDiff, useDocument, type ArtifactDetail } from "@/api"
 import type { ArtifactCitation, Freshness, ViewRef } from "@/features/session/types"
-import type { ArtifactMeta } from "./document/types"
+import { fromServer } from "./document/server"
+import type { ArtifactMeta, ServerBlock } from "./document/types"
 
 const enc = encodeURIComponent
 
@@ -94,18 +96,24 @@ export function artifactMeta(d: ArtifactDetail): ArtifactMeta {
   }
 }
 
-function fromArtifact(base: ViewRef, d: ArtifactDetail): ViewRef {
+/** A view filled from an artifact read. */
+export function fromArtifact(base: ViewRef, d: ArtifactDetail): ViewRef {
   const citations: ArtifactCitation[] = d.citations.map((c) => ({
     pointer: c.pointer ?? undefined, quote: c.quote ?? undefined, target: c.target ?? undefined, form: c.form ?? undefined, recordId: c.record_id ?? undefined,
   }))
-  return contentView({
+  const meta = artifactMeta(d)
+  const view = contentView({
     ...base,
     versions: d.versions.length ? d.versions.map((v) => `v${v}`) : base.versions,
     mediaType: d.media_type ?? base.mediaType,
     freshness: (d.freshness ?? undefined) as Freshness | undefined,
     citations: citations.length ? citations : base.citations,
-    artifact: artifactMeta(d),
+    artifact: meta,
   }, d.content, d.media_type ?? undefined)
+  // The server's document (the kind's view spec) is preferred over the generic expander.
+  if (view.kind === "document" && d.document?.length)
+    return { ...view, document: fromServer(d.document as unknown as ServerBlock[], d.content, meta, d.document_title ?? undefined) }
+  return view
 }
 
 export interface Loaded { view: ViewRef; loading: boolean; error?: { code: string; message: string }; detail?: ArtifactDetail }
