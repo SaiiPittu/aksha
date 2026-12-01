@@ -238,7 +238,7 @@ Each stage is one pull request, and every stage keeps main green: the full suite
 | 11 | Shared guarantee suite under both controllers, the toy green under both | Suite green twice | 2 |
 | 12 | Narrowed lineage, if the maintainer decides for it | Amended-answer and new-hit eval cases | 1.5 |
 | 13 | `agents/research_agent/` beside the unchanged Research (T8, T12) | Research and scripted eval sets pass under the agent definition; the shipped Research hash unchanged | 4.5 |
-| 14 | `agents/patent_agent/` beside the unchanged Patent | Patent and portfolio eval sets pass; the shipped Patent hash unchanged. Built (see its amendment): the Patent set passes and the shipped hash is unchanged; the portfolio set's `board_only` check waits for stage 9 | 7 |
+| 14 | `agents/patent_agent/` beside the unchanged Patent | Patent and portfolio eval sets pass; the shipped Patent hash unchanged. Built but dark, in part (see its amendment): the Patent set passes and the shipped hash is unchanged; the portfolio set's `board_only` check waits for stage 9 | 7 |
 | 15 | Per-log hash chain, schema 3 (T1) | Each log verifies alone; a version 2 store refused `schema_mismatch` | 2.5 |
 | 16 | Switch which definition the router serves, re-record, regenerate fixtures once | `make demo`; every eval set reported; decision re-derivation green; the workflow Research and Patent scripted eval sets still pass in CI under the workflow controller | 2.5 |
 | 17 | Workflow nodes as child logs (T9) | Task suites pass with each node a child log | 4 |

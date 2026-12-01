@@ -28,7 +28,7 @@ Caption: both controllers hand the kernel the same kind of decision, so both pas
 | Question the kernel asks | Workflow controller | Agent controller |
 |---|---|---|
 | Who acts next? | The scheduler's pick in the Task tree | `main`, the model taking the log's turns |
-| What may that actor do? | Its declared `Task` | One synthesised `Task`: every listed tool, every milestone's kinds, the one person point |
+| What may that actor do? | Its declared `Task` | One synthesised `Task`: every listed tool, every milestone's kinds, every milestone's person point (named, through `ask(point=...)`, when there are several; at most one saves a choice) |
 | When is it done? | The Task's completion check | The stop gate: every required milestone's check and the agent's completion checks, run when the model calls `finish` |
 | What does a check or an approval read? | A `TaskView` of the instance | A `MilestoneView` of `main` |
 | How does a run end short? | Blocked Tasks and unknowns from the scheduler | `main` blocked, and every unmet required milestone as an `unverified` unknown |
@@ -70,7 +70,7 @@ The words are exact. **Built**: in main, tested, and run by a shipped agent. **B
 | Invalidation in agent mode | Designed | Stage 10; T4, T5, T11 |
 | Research in agent style, `research_agent` | Built but dark: run by name only; the router keeps serving the workflow `research` until the switch (stage 16) | Stage 13; [`src/aksha/agents/research_agent/`](../../src/aksha/agents/research_agent/), [example conversation](../../examples/research-agent-conversation.md); T8, T12 |
 | An agent building on another agent's package | Built: the loader allows one level and hashes the imported folder into the importing definition | Stage 13; `runtime/definitions/loader.py` (`SharedAgent`) |
-| Named person points | Built: `ask(point=...)` when an actor has several, recorded on `interrupt.raised`; `controller.declared_choice` | Stage 14 (T10); `runtime/controllers/agent.py`, `tests/integration/test_agent_person_points.py` |
+| Named person points | Built but dark: `ask(point=...)` when an actor has several, recorded on `interrupt.raised`; `controller.declared_choice`; only `patent_agent`, itself dark, declares more than one point | Stage 14 (T10); `runtime/controllers/agent.py`, `tests/integration/test_agent_person_points.py` |
 | Patent in agent style, `patent_agent` | Built but dark: run by name only; the router keeps serving the workflow `patent` until the switch (stage 16). The Patent eval set passes under it; the portfolio set passes three of its four checks, and `portfolio.board_only` fails until child logs (stage 9) | Stage 14; [`src/aksha/agents/patent_agent/`](../../src/aksha/agents/patent_agent/), [example conversation](../../examples/patent-agent-conversation.md); T10, T12 |
 | `run_workflow` composition | Planned | Stages 17 and 18; T7, T9 |
 

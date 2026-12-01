@@ -11,7 +11,10 @@ names is removed:
 2. ``chosen_by_person`` passes as a milestone check: the saved choice's writer is the
    milestone that owns the kind (``MilestoneView.owner``), not ``main``.
 3. An empty choice is recorded only once ``main`` asked and was told there was nothing to
-   choose, never at a turn that did not ask (``MilestoneView.empty_choice_due``).
+   choose, never at a turn that did not ask (``MilestoneView.empty_choice_due``); and an
+   empty choice recorded at an ``ask`` made before the options' sources were saved does
+   not pass once the options are not empty: the stop gate refuses ``finish`` until the
+   person answers a fresh ask (``chosen_by_person``, its ``option_codes`` re-check).
 4. A ``for_each`` key source's ``unless`` leaves keys out of the stop gate, as the
    workflow scheduler leaves them out of a fan-out (``AgentController._milestone_items``).
 5. Two points that each save a choice are refused ``points_unbuilt``.
@@ -232,3 +235,46 @@ def test_two_points_that_each_save_a_choice_are_refused(bench: Any) -> None:
     with pytest.raises(ControllerRefused) as caught:
         AgentController(replace(b.agent, milestones=(asking, *b.agent.milestones[1:])))
     assert caught.value.code == "points_unbuilt"
+
+
+TONES_AFTER_LINES = (
+    '    return (("plain", "Plain"), ("warm", "Warm"))',
+    '    if not view.all_latest("line"):\n'
+    "        return ()\n"
+    '    return (("plain", "Plain"), ("warm", "Warm"))',
+)
+"""The toy's options are built from saved lines: empty until a line is saved."""
+GATED_TONE = ("check=checks.tone_chosen,", "check=chosen_by_person,")
+CHOSEN_IMPORT = ("    Budget,\n", "    Budget,\n    chosen_by_person,\n")
+
+
+def test_an_empty_choice_asked_too_early_does_not_pass_once_there_are_options(
+    bench: Any,
+) -> None:
+    """An ``ask`` before the options' sources are saved records an empty choice; once
+    lines are saved the options are not empty, so the stop gate refuses ``finish`` until
+    the person answers a fresh ask, and the runtime saves that answer."""
+    model = Recorder([
+        _reply(_call("ask", question="Which tone?")),
+        _reply(*_lines_and_summary(2)),
+        _reply(_call("ask", 6, question="Which tone?")),
+        _reply(_call("finish", 7, summary="done")),
+    ])  # fmt: skip
+    b = bench(model, TONES_AFTER_LINES, GATED_TONE, CHOSEN_IMPORT)
+    first = b.drive()
+    asked = b.completed(step(1, 1))
+    assert (asked["outcome"], asked["code"]) == ("error", "nothing_to_choose")
+    tones = [e for e in b.events("artifact.saved") if e.payload["kind"] == "toy_agent.tone"]
+    assert [(t.payload["origin"], t.payload.get("answer")) for t in tones] == [("task", "")]
+    finishes = [e.payload for e in b.events("stop.decided") if e.payload["candidate"] == "finish"]
+    assert finishes[0]["verdict"] == "continue", "finish passed; the person never chose"
+    assert "tone" in finishes[0]["reason"]
+    assert first.state == "held"
+    (tone,) = _raised(b)
+    assert list(tone["options"]) == ["plain", "warm"]
+    _answer(b, tone, "warm")
+    result = b.drive()
+    assert (result.state, result.outcome) == ("ended", "complete"), b.ended()
+    tones = [e.payload for e in b.events("artifact.saved") if e.payload["kind"] == "toy_agent.tone"]
+    assert tones[-1]["origin"] == "choice"
+    assert tones[-1]["answer"] == tone["interrupt"]

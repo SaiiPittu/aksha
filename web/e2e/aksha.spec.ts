@@ -21,7 +21,7 @@ test("local mode: the app opens without signing in and says so", async ({ page }
 test("the patent conversation, through the UI only, ends complete and delivers the packet", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("combobox", { name: "Agent" }).click()
-  await page.getByRole("option", { name: /^patent/ }).click()
+  await page.getByRole("option", { name: /^patent(?!_)/ }).click()
   await page.getByTestId("attach-folder-input").setInputFiles(path.join(worlds, "stillroom", "sources"))
   await expect(page.getByText("22 files · 22 stored")).toBeVisible()
   await page.getByRole("button", { name: "Show all 22" }).click()
