@@ -68,10 +68,12 @@ The words are exact. **Built**: in main, tested, and run by a shipped agent. **B
 | The example agent `notes_triage` | Built | [`src/aksha/agents/notes_triage/`](../../src/aksha/agents/notes_triage/), [example conversation](../../examples/agent-controller-conversation.md) |
 | Child logs for subagents | Designed | Stage 9; T2, T3 |
 | Invalidation in agent mode | Designed | Stage 10; T4, T5, T11 |
-| Research and Patent in agent style | Planned | Stages 13 and 14, in sibling folders; T8, T12 |
+| Research in agent style, `research_agent` | Built but dark: run by name only; the router keeps serving the workflow `research` until the switch (stage 16) | Stage 13; [`src/aksha/agents/research_agent/`](../../src/aksha/agents/research_agent/), [example conversation](../../examples/research-agent-conversation.md); T8, T12 |
+| An agent building on another agent's package | Built: the loader allows one level and hashes the imported folder into the importing definition | Stage 13; `runtime/definitions/loader.py` (`SharedAgent`) |
+| Patent in agent style | Planned | Stage 14, in a sibling folder; T12 |
 | `run_workflow` composition | Planned | Stages 17 and 18; T7, T9 |
 
-What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; one person point per actor; no order rules; a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
+What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; one person point per actor; no order rules; a milestone's `on_item_blocked="partial"` is not applied (every key is checked); a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
 
 ## The example agent
 
@@ -91,3 +93,13 @@ aksha approve A-0001 --signature v1:...
 ```
 
 The real output of those commands is [examples/agent-controller-conversation.md](../../examples/agent-controller-conversation.md). The run appears in the web app's thread like any other: the thread reads the same session events, and its steps group under the actor `main`. The tests are [`tests/integration/test_notes_triage_agent.py`](../../tests/integration/test_notes_triage_agent.py) (the conversation through the CLI, an edit and the delivery re-check through the controller's view, the refused `Finalize` and instance steer, and the stop gate failing a priority the answer does not name or a handoff with no delivery) and [`tests/integration/test_agent_controller.py`](../../tests/integration/test_agent_controller.py) (the kernel's guarantees on the agent toy).
+
+## Research in agent style
+
+[`research_agent`](../../src/aksha/agents/research_agent/agent.py) does the workflow Research agent's job under the agent controller. It declares the same kinds, relations, tools, sources and model aliases, and five milestones over the workflow agent's checks: `scope` (its person point, the scope question), `competitors`, `profiles` (one per company key the competitors list), `needs`, and `report`, the finalizer. The shipped `research` folder is not edited (T12): the agent-style folder imports its modules, and the loader hashes that folder into `research_agent`'s definition, so an edit to the workflow agent's code is a new definition of both. Three things are its own:
+
+1. `checks.discover_done` (T8): an empty comparison accounts for every record `main` read except those a reading step classified as a kind that does not sell, because `main` also reads the notes it scopes from and the review exports it counts. A record read without a recorded kind decision still counts (fail closed).
+2. `read_artifact`, a read tool of its own: a workflow Task is shown the artifacts it declares it reads, and `main` declares none, so the report reads the profiles and the competitors before it cites them. The runtime's general artifact tools are stage 6.
+3. Its context policy turns masking and summaries off: one conversation holds the whole job, and what carries an agent log past masking (the pinned block, rolling summaries) is stage 8.
+
+Its outputs for the example request are the workflow agent's, span IDs aside, and the Research eval set passes under it case for case ([`tests/integration/test_research_agent.py`](../../tests/integration/test_research_agent.py)). Not built for it yet: invalidation and rebuild after an input changes (the workflow Research rebuilds; this definition runs with invalidation off), child logs for the per-company work, and `on_item_blocked="partial"` (a company with no profile fails the stop gate instead of leaving an explicit unknown).

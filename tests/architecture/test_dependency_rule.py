@@ -172,6 +172,7 @@ def test_dependency_rule_catches_a_plant(copy: Path, rel: str, source: str, rule
         ("aksha/agents/demo/agent.py", "from aksha.runtime import api\n"),
         ("aksha/agents/demo/agent.py", "from aksha.extensions.memory import ext\n"),
         ("aksha/agents/demo/agent.py", "from . import prompts\n"),
+        ("aksha/agents/demo/agent.py", "from aksha.agents.other import checks\n"),
         ("aksha/extensions/memory/ext.py", "from aksha.runtime.api import *\n"),
         ("aksha/adapters/storage/extra.py", "from aksha.runtime.storage.ports import *\n"),
         ("aksha/adapters/storage/extra.py", "from .sqlite import *\nimport psycopg\n"),
@@ -183,6 +184,7 @@ def test_dependency_rule_catches_a_plant(copy: Path, rel: str, source: str, rule
 )
 def test_dependency_rule_allows_the_permitted_edges(copy: Path, rel: str, source: str) -> None:
     _plant(copy, "aksha/agents/demo/prompts.py", '"""Prompts."""\n')
+    _plant(copy, "aksha/agents/other/checks.py", '"""Checks."""\n')
     _plant(copy, "aksha/extensions/memory/ext.py", '"""Ext."""\n')
     _plant(copy, rel, source)
     assert [str(v) for v in check_dependency_rule(copy)] == []

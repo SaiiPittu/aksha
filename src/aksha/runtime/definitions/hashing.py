@@ -2,7 +2,8 @@
 
 The hash is SHA-256 over the canonical list of (relative path, file hash) for every file
 in the agent folder except ``tests/`` and bytecode, each imported extension's name,
-version and file hashes, the tool registry's canonical hash (ADR-P10 D4) and
+version and file hashes, each other agent's package it imports (its name and file
+hashes, ADR-P32 stage 13), the tool registry's canonical hash (ADR-P10 D4) and
 ``API_VERSION``. File hashes are used, never only version
 strings, because a version string can stay the same while the code changes. A run never
 resumes under a different hash.
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -30,6 +32,20 @@ FileHashes = tuple[tuple[str, str], ...]
 """(relative POSIX path, hex SHA-256 of the bytes), sorted by path."""
 
 _SKIPPED_DIRS = frozenset({"tests", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"})
+
+
+@dataclass(frozen=True)
+class SharedAgent:
+    """Another agent's package an agent imports (``loader._shared_agents``, ADR-P32 stage 13).
+
+    Its files and its import pins enter the importing agent's definition hash, so an edit
+    to the shared modules is a new definition of every agent that imports them.
+    """
+
+    name: str
+    folder: Path
+    file_hashes: FileHashes
+    imports: tuple[tuple[str, str], ...] = ()
 
 
 def file_hashes(folder: Path) -> FileHashes:
@@ -66,6 +82,7 @@ def definition_hash(
     invalidation: str | None = None,
     invalidation_keys: str | None = None,
     controller: str | None = None,
+    shared: Sequence[SharedAgent] = (),
 ) -> str:
     """The agent definition version hash of the agent in ``folder`` (``sha256:<64 hex>``).
 
@@ -80,6 +97,8 @@ def definition_hash(
     ``controller`` (ADR-P32 D16) is hashed only when it is not the permanent default
     ``workflow``, for the same reason: every definition that names no controller, or names
     ``workflow``, keeps its hash, and a log never resumes under another controller.
+    ``shared`` are the other agents' packages the agent imports (ADR-P32 stage 13): their
+    files and pins are hashed only when there are some, so every earlier hash stays equal.
     """
 
     def extension(e: LoadedExtension) -> dict[str, Any]:
@@ -105,6 +124,12 @@ def definition_hash(
         material["invalidation_keys"] = invalidation_keys
     if controller is not None and controller != "workflow":
         material["controller"] = controller
+    if shared:
+        material["agents"] = [
+            {"name": a.name, "files": [list(p) for p in a.file_hashes],
+             "imports": [list(p) for p in a.imports]}
+            for a in sorted(shared, key=lambda a: a.name)
+        ]  # fmt: skip
     pins = import_pins(folder)
     if pins:
         material["imports"] = [list(p) for p in pins]

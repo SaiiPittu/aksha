@@ -47,8 +47,9 @@ Limits of this cut, each a later stage of ADR-P32:
    their view through :meth:`AgentController.approval_view`. A person's ``Finalize`` of
    an agent run's budget interrupt is refused ``controller_unbuilt`` (it reads the Task
    tree). Agent-wide stop-policy opt-ins (``Agent.stop_policies``) are refused
-   (``stop_policies_unbuilt``), and a ``for_each`` key source's ``unless`` is not applied
-   (every key is checked).
+   (``stop_policies_unbuilt``), and neither a ``for_each`` key source's ``unless`` nor a
+   milestone's ``on_item_blocked="partial"`` is applied (every key is checked, and a key
+   whose check fails fails the gate).
 
 ``NO_TREE`` stands in for the workflow Task tree in an agent's setup and stop view: every
 attribute read raises ``TreeTouched``, so a kernel path that still reads the tree fails
