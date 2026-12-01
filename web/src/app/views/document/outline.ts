@@ -32,15 +32,15 @@ export function blocksToText(blocks: Block[], indent = ""): string {
       case "callout": line(`! ${b.tone.toUpperCase()}: ${b.title}`); if (b.body) out.push(blocksToText(b.body, indent + "  ")); break
       case "list": b.items.forEach((it, i) => line(`${b.checklist ? "[ ] " : ""}${b.ordered ? `${i + 1}.` : "*"} ${inlineText(it)}`)); break
       case "field_list": for (const f of b.fields) {
-        line(`- ${f.label}${f.status ? ` (${enumLabel(f.status).text})` : ""}${f.required ? " required" : ""}: ${inlineText(f.value)}${f.note ? ` — ${inlineText(f.note)}` : ""}`)
+        line(`- ${f.label}${f.status ? ` (${enumLabel(f.status).text})` : ""}${f.required === true ? " required" : f.required === false ? " optional" : ""}: ${inlineText(f.value)}${f.note ? ` — ${inlineText(f.note)}` : ""}`)
         if (f.blocks) out.push(blocksToText(f.blocks, indent + "    "))
       } break
       case "table": line(`| ${b.columns.map((c) => c.label).join(" | ")} |`); for (const r of b.rows) line(`| ${b.columns.map((c) => inlineText(r.cells[c.id] ?? [])).join(" | ")} |${r.href ? ` → ${r.href}` : ""}`); break
       case "cards": for (const c of b.items) { line(`▢ ${inlineText(c.title)}${c.href ? ` → ${c.href}` : ""}`); out.push(blocksToText(c.body, indent + "  ")) } break
       case "quote_list": b.quotes.forEach((q, i) => line(`${i < b.show ? "“" : "(more) “"}${q.text}”`)); break
-      case "claim": line(`(${enumLabel(b.label).text}) ${b.text} ${b.evidence.map((e) => inlineText([e])).join("")}`); break
+      case "claim": line(`(${enumLabel(b.label).text}) ${b.text} ${b.evidence.map((e) => inlineText([e])).join("")}${b.id ? ` #${b.id}` : ""}`); if (b.details) out.push(blocksToText(b.details, indent + "    ")); break
       case "entry_line": line(`• ${b.value}${b.label && b.label !== "fact" ? ` (${enumLabel(b.label).text})` : ""}${b.date ? ` ${b.date}` : ""}${b.cite ? ` ${inlineText([b.cite])}` : ""}`); break
-      case "unknown": line(`? ${b.question}${b.reason ? ` · ${enumLabel(b.reason).text}` : ""}`); break
+      case "unknown": line(`? ${b.question}${b.reason ? ` · ${enumLabel(b.reason).text}` : ""}${b.checked ? ` (checked ${b.checked.join(", ")})` : ""}${b.extra ? ` ${inlineText(b.extra)}` : ""}`); break
       case "absence": line(`○ ${b.statement}${b.scope ? ` (searched: ${b.scope})` : ""}`); break
       case "timeline": for (const e of b.events) line(`@ ${e.date} ${e.label}`); break
       case "state_grid": line(`[grid] ${b.cols.map((c) => `${c.starred ? "*" : ""}${c.label}`).join(" | ")}`); for (const r of b.rows) line(`[grid] ${r.label}: ${b.cols.map((c) => b.cells[r.id]?.[c.id]?.state ?? "-").join(" | ")}`); break

@@ -71,6 +71,16 @@ describe("an artifact opens as a document", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Competitor matrix" })).toBeInTheDocument()
   })
 
+  it("a Raw JSON hint opens Raw JSON at its pointer, opened and marked", async () => {
+    const v = artifact({ a: 1, deep: { list: [{ x: "first" }, { x: "the one" }] } }, { document: [{ type: "raw_hint", pointer: "/deep/list/1/x" }] })
+    wrap(<ViewRenderer view={v} />)
+    await userEvent.click(screen.getByRole("button", { name: "Open in Raw JSON at /deep/list/1/x" }))
+    expect(screen.getByRole("button", { name: "Raw JSON" })).toHaveAttribute("aria-pressed", "true")
+    const focused = document.querySelector("[data-focus]")
+    expect(focused).toHaveTextContent('x: "the one"')
+    expect(focused?.className).toContain("bg-status-wait-soft")
+  })
+
   it("works when storage is blocked", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked") })
     wrap(<ViewRenderer view={artifact({ a: "b" })} />)

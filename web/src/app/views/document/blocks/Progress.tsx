@@ -12,7 +12,7 @@ const text: Record<Tone, string> = {
 /** A completion bar; each segment also has a glyph and a word, never colour alone. */
 export function Progress({ b }: { b: ProgressBlock }) {
   const total = b.segments.reduce((n, s) => n + s.count, 0)
-  const summary = b.segments.map((s) => `${s.count} ${s.label.toLowerCase()}`).join(" · ")
+  const summary = b.segments.map((s) => `${s.count} ${s.label}`).join(" · ")
   return (
     <div className="my-3" role="group" aria-label={`Progress: ${summary}`}>
       <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -25,7 +25,7 @@ export function Progress({ b }: { b: ProgressBlock }) {
           <span key={i} className="inline-flex items-center gap-1">
             <span aria-hidden className={cn("text-[10px]", text[s.tone])}>{toneGlyph(s.tone)}</span>
             <span className="font-medium tabular-nums">{s.count}</span>
-            <span className="text-muted-foreground">{s.label.toLowerCase()}</span>
+            <span className="text-muted-foreground">{s.label}</span>
           </span>
         ))}
       </p>

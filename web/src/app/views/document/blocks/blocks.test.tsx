@@ -42,7 +42,7 @@ describe("blocks", () => {
     expect(within(list).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["5companies", "6pages"])
   })
   it("progress: counts in words, not colour alone", () => {
-    show([{ type: "progress", segments: [{ label: "Complete", count: 10, tone: "success" }, { label: "Missing", count: 0, tone: "danger" }, { label: "For counsel", count: 4, tone: "warn" }] }])
+    show([{ type: "progress", segments: [{ label: "complete", count: 10, tone: "success" }, { label: "missing", count: 0, tone: "danger" }, { label: "for counsel", count: 4, tone: "warn" }] }])
     expect(screen.getByRole("group", { name: "Progress: 10 complete · 0 missing · 4 for counsel" })).toBeInTheDocument()
   })
   it("callout: a named note with its body", () => {
@@ -150,6 +150,6 @@ describe("blocks", () => {
   })
   it("an unknown block type renders nothing", () => {
     const { container } = show([{ type: "nope" } as unknown as Block])
-    expect(container).toBeEmptyDOMElement()
+    expect(container.querySelector("[data-testid=block]")).toBeEmptyDOMElement()
   })
 })

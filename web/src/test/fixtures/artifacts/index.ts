@@ -1,4 +1,5 @@
-// Real artifact read responses for every kind the shipped agents save: the live runs in
+// Synthetic fixtures: read responses for every kind the shipped agents save, over the
+// bundled fictional worlds (SYN- identifiers, .example hosts). The live runs in
 // examples/live (wrapped as read responses), and fake-model runs read through the API.
 // Groups: live-research, live-patent, live-patent-first-run, fake-research, fake-patent,
 // fake-notes-triage.

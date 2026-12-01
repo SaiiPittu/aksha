@@ -21,6 +21,11 @@ export interface Cite {
   file?: string
   /** The cited value, marked inside the quote on hover. */
   highlight?: string
+  /** What the content says about the source: its label (fact, vendor claim), the passage, page and date. */
+  label?: string
+  passage?: string
+  page?: string
+  date?: string
 }
 
 export type Inline =
@@ -58,13 +63,23 @@ export interface TableBlock {
 }
 export interface CardsBlock { type: "cards"; items: { title: Inline[]; meta?: Inline[]; body: Block[]; href?: string }[]; layout: "gallery" | "list" }
 export interface QuoteListBlock { type: "quote_list"; quotes: { text: string; meta?: string[]; cite?: Cite }[]; show: number }
-export interface ClaimBlock { type: "claim"; text: string; label: "fact" | "inference" | string; evidence: Cite[] }
+export interface ClaimBlock {
+  type: "claim"; text: string; label: "fact" | "inference" | string; evidence: Cite[]
+  /** The finding's id, when it has one; anything else it carries (a test's threshold, priority). */
+  id?: string; details?: Block[]
+}
 export interface EntryLineBlock {
   type: "entry_line"; value: string; label?: string; date?: string; page?: string; cite?: Cite; from_artifact?: string
   /** A short muted line under the value (a price's item and terms). */
   note?: string
 }
-export interface UnknownBlock { type: "unknown"; question: string; reason?: string; cite?: Cite }
+export interface UnknownBlock {
+  type: "unknown"; question: string; reason?: string; cite?: Cite
+  /** The records looked in before saying "not found", shown by host and path. */
+  checked?: string[]
+  /** Any other fields the unknown carries. */
+  extra?: Inline[]
+}
 export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; patent?: boolean }
 export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string }[] }
 export interface StateGridBlock {

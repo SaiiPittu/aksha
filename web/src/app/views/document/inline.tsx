@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react"
 import { FileText, Link2, Quote } from "lucide-react"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { cn } from "@/lib/utils"
+import { enumLabel } from "./labels"
 import type { Cite, Inline, Tone } from "./types"
 
 /** What a click inside a document can open. The panel provides it; tests stub it. */
@@ -87,6 +88,14 @@ export function CiteChip({ cite }: { cite: Cite }) {
       <HoverCardTrigger asChild>{chip}</HoverCardTrigger>
       <HoverCardContent side="top" className="w-80 max-w-[90vw] text-[12.5px]">
         <div className="mb-1 text-[11px] text-muted-foreground">{where}</div>
+        {(cite.label || cite.passage || cite.page || cite.date) && (
+          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            {cite.label && <span className="font-medium text-foreground/80">{enumLabel(cite.label).text}</span>}
+            {cite.passage && <span>{cite.passage} passage</span>}
+            {cite.page && <span>{cite.page.replace(/^https?:\/\//, "").replace(/^web\//, "")}</span>}
+            {cite.date && <span>{formatDate(cite.date)}</span>}
+          </div>
+        )}
         {cite.quote
           ? <blockquote data-testid="cite-quote" className="border-l-2 border-status-wait pl-2 leading-5 break-words whitespace-pre-wrap"><QuoteText quote={cite.quote} highlight={cite.highlight} /></blockquote>
           : <div className="text-muted-foreground">{cite.form === "artifact" ? "Opens that output at the cited version." : "No quote is stored with this cite."}</div>}

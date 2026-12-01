@@ -1,4 +1,4 @@
-import { CiteChip } from "../inline"
+import { CiteChip, Inlines } from "../inline"
 import { enumLabel } from "../labels"
 import type { UnknownBlock } from "../types"
 
@@ -11,6 +11,8 @@ export function Unknown({ b }: { b: UnknownBlock }) {
         <span className="text-foreground/80">{b.question}</span>
         {b.reason && <span className="ml-1.5 whitespace-nowrap">· {enumLabel(b.reason).text}</span>}
         {b.cite && <CiteChip cite={b.cite} />}
+        {b.checked?.length ? <span className="block text-[11.5px]">Checked: {b.checked.join(", ")}</span> : null}
+        {b.extra?.length ? <span className="block text-[11.5px]"><Inlines runs={b.extra} /></span> : null}
       </span>
     </div>
   )

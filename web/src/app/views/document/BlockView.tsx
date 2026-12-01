@@ -52,5 +52,5 @@ export function BlockView({ b }: { b: Block }) {
 }
 
 export function BlockList({ blocks }: { blocks: Block[] }) {
-  return <>{blocks.map((b, i) => <BlockView key={i} b={b} />)}</>
+  return <>{blocks.map((b, i) => <div key={i} data-testid="block" data-type={b.type} className="contents"><BlockView b={b} /></div>)}</>
 }

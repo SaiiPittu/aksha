@@ -33,11 +33,13 @@ export function FieldList({ b }: { b: FieldListBlock }) {
             <li key={i} className="px-3 py-2.5 text-[13px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-auto font-medium">{f.label}</span>
-                {f.required && <Pill text="Required" tone="muted" />}
+                {f.required === true && <Pill text="Required" tone="muted" />}
+                {f.required === false && <Pill text="Optional" tone="muted" />}
                 {st && <Pill text={st.text} tone={st.tone} icon={st.icon} />}
               </div>
               <div className="mt-1 min-w-0 break-words text-foreground/90">
-                {f.blocks?.length ? <BlockList blocks={f.blocks} /> : <Inlines runs={f.value} />}
+                {(f.value.length > 0 || !f.blocks?.length) && <Inlines runs={f.value} />}
+                {f.blocks?.length ? <BlockList blocks={f.blocks} /> : null}
               </div>
               {f.note?.length ? <p className="mt-1 text-[12.5px] text-status-wait"><Inlines runs={f.note} /></p> : null}
               {f.source?.length ? <p className="mt-1 text-[11.5px] text-muted-foreground">Source: <Inlines runs={f.source} /></p> : null}

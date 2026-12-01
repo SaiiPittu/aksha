@@ -44,7 +44,8 @@ const quoteView = (label: string, body: string, id: string): ViewRef => ({ id: `
 /** Rendered by default; a segmented control at the top switches to Raw JSON (the existing tree). */
 export function DocumentPane({ view, onOpen }: { view: ViewRef; onOpen?: (v: ViewRef) => void }) {
   const [mode, setModeRaw] = useState<ContentMode>(readMode)
-  const setMode = (m: ContentMode) => { setModeRaw(m); writeMode(m) }
+  const [focus, setFocus] = useState<string>()
+  const setMode = (m: ContentMode) => { setModeRaw(m); writeMode(m); if (m === "rendered") setFocus(undefined) }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center border-b px-3">
@@ -59,14 +60,14 @@ export function DocumentPane({ view, onOpen }: { view: ViewRef; onOpen?: (v: Vie
       </div>
       <div className="min-h-0 flex-1">
         {mode === "raw"
-          ? <JsonView value={view.json} />
-          : <DocumentView view={view} onOpen={onOpen} onRaw={() => setMode("raw")} />}
+          ? <JsonView key={focus ?? ""} value={view.json} focus={focus} />
+          : <DocumentView view={view} onOpen={onOpen} onRaw={(pointer) => { setMode("raw"); setFocus(pointer || undefined) }} />}
       </div>
     </div>
   )
 }
 
-export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: (v: ViewRef) => void; onRaw?: () => void }) {
+export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: (v: ViewRef) => void; onRaw?: (pointer: string) => void }) {
   const blocks = useMemo(() => documentOf(view), [view])
   const qc = useQueryClient()
 
@@ -86,7 +87,7 @@ export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: 
       onOpen?.(quoteView(c.form === "statement" ? `Your answer ${c.target ?? ""}`.trim() : `Quote ${c.target ?? ""}`.trim(),
         `${c.quote ?? "(no quote stored with this cite)"}\n\nFrom ${where}${c.target ? `, span ${c.target}` : ""}.`, c.recordId ?? c.target ?? "quote"))
     }
-    return { openCite, openRef: (ref) => onOpen?.(artifactView(ref)), openFile: (p) => void openFile(p), openRaw: () => onRaw?.() }
+    return { openCite, openRef: (ref) => onOpen?.(artifactView(ref)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer) }
   }, [onOpen, onRaw, qc])
 
   return (
