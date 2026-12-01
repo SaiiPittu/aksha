@@ -54,7 +54,7 @@ def test_canonical_form_drops_excluded_pointers_and_sorts_keyed_lists() -> None:
 
 
 def test_a_list_key_may_be_a_pattern_and_name_several_fields() -> None:
-    """``*`` matches any index or key, and ``a,b`` keys an item on both fields."""
+    """``*`` (or any index) matches every list index, and ``a,b`` keys on both fields."""
     kind = ArtifactKind(
         "packet", {"type": "object"}, list_keys={"/sections/*/cells": "element,family"}
     )
@@ -67,6 +67,15 @@ def test_a_list_key_may_be_a_pattern_and_name_several_fields() -> None:
         "sections": [{"title": "Scope"}, {"cells": [*cells[:3], {"element": "F2", "family": "C"}]}]
     }
     assert canonical_hash(kind, one) != canonical_hash(kind, other)
+
+
+def test_a_declared_all_digit_object_key_still_sorts_that_list_only() -> None:
+    """``/by_year/2024`` names the object key ``2024``, as before patterns: it sorts."""
+    kind = ArtifactKind("years", {"type": "object"}, list_keys={"/by_year/2024": "id"})
+    one = {"by_year": {"2024": [{"id": "b"}, {"id": "a"}], "2025": [{"id": "b"}, {"id": "a"}]}}
+    assert canonical_form(kind, one) == {
+        "by_year": {"2024": [{"id": "a"}, {"id": "b"}], "2025": [{"id": "b"}, {"id": "a"}]}
+    }
 
 
 def test_the_canonicalize_hook_runs_first_and_changes_nothing_it_is_given() -> None:

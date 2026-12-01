@@ -11,8 +11,9 @@ The canonical form, in order:
    rules below cannot express).
 2. Each pointer in ``canon_exclude`` removed.
 3. Each array named in ``list_keys`` sorted by its items' key (:func:`list_key_fields`).
-   A declared pointer is a pattern: ``*`` (or any index) stands for every index of a list,
-   so ``/sections/*/cells`` names the cells of every section.
+   A declared pointer is a pattern: at a list index, ``*`` (or any index) stands for every
+   index, so ``/sections/*/cells`` names the cells of every section; an object key, digits
+   or not, names only that key.
 4. Every string that is a whole artifact ref (``kind/key@vN``) reduced to its slot
    (``kind/key``), every excerpt (an object holding ``source`` and ``quote``) reduced
    to the source's kind and id and the quote, and every span cite (``{span, quote}``,
@@ -95,9 +96,28 @@ def list_key_fields(spec: str) -> tuple[str, ...]:
     return tuple(f.strip() for f in spec.split(",") if f.strip())
 
 
-def list_pattern(pointer: str) -> str:
-    """A ``list_keys`` pointer with every index replaced by ``*``, as the walks name paths."""
-    return "/".join("*" if p.isdigit() else p for p in pointer.split("/"))
+Segment = tuple[str, bool]
+"""One step of a path as the walks take it: the (escaped) object key or list index, and
+whether it is a list index."""
+
+
+def list_keys_at(
+    declared: Mapping[str, tuple[str, ...]], path: tuple[Segment, ...]
+) -> tuple[str, ...] | None:
+    """The key fields declared for the list at ``path``, or None.
+
+    A declared pointer matches part by part: at a list index, ``*`` or any index matches
+    every index; at an object key, only that key matches (``/by_year/2024`` is the key
+    ``2024``, never a pattern).
+    """
+    for pointer, fields in declared.items():
+        parts = pointer.split("/")[1:] if pointer else []
+        if len(parts) == len(path) and all(
+            (p == "*" or p.isdigit()) if index else p == step
+            for p, (step, index) in zip(parts, path, strict=True)
+        ):
+            return fields
+    return None
 
 
 def list_item_key(item: Any, fields: tuple[str, ...]) -> tuple[Any, ...]:
@@ -107,21 +127,27 @@ def list_item_key(item: Any, fields: tuple[str, ...]) -> tuple[Any, ...]:
 
 def _sort_lists(work: Any, list_keys: Mapping[str, str]) -> None:
     if list_keys:
-        keyed = {list_pattern(p): list_key_fields(k) for p, k in list_keys.items()}
-        _sort_at(work, "", keyed)
+        declared = {p: list_key_fields(k) for p, k in sorted(list_keys.items())}
+        _sort_at(work, (), declared)
 
 
-def _sort_at(value: Any, shape: str, keyed: Mapping[str, tuple[str, ...]]) -> None:
-    """Sort every keyed list under ``value``, innermost first (``shape``: its pattern)."""
+def _sort_at(
+    value: Any, path: tuple[Segment, ...], declared: Mapping[str, tuple[str, ...]]
+) -> None:
+    """Sort every keyed list under ``value``, innermost first (``path``: where it is)."""
     if isinstance(value, dict):
         for k, v in value.items():
-            _sort_at(v, f"{shape}/{_escape(k)}", keyed)
+            _sort_at(v, (*path, (_escape(k), False)), declared)
     elif isinstance(value, list):
-        for v in value:
-            _sort_at(v, f"{shape}/*", keyed)
-        fields = keyed.get(shape)
+        for i, v in enumerate(value):
+            _sort_at(v, (*path, (str(i), True)), declared)
+        fields = list_keys_at(declared, path)
         if fields:
             value.sort(key=_sort_key(fields))
+
+
+def _escape(part: str) -> str:
+    return part.replace("~", "~0").replace("/", "~1")
 
 
 def _sort_key(fields: tuple[str, ...]) -> Any:
@@ -131,10 +157,6 @@ def _sort_key(fields: tuple[str, ...]) -> Any:
         return canonical_bytes(list(list_item_key(item, fields)))
 
     return by
-
-
-def _escape(part: str) -> str:
-    return part.replace("~", "~0").replace("/", "~1")
 
 
 def _is_excerpt(value: Mapping[str, Any]) -> bool:

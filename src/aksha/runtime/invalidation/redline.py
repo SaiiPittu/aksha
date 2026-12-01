@@ -1,10 +1,10 @@
 """The field-level redline of a diff review (ADR-P05 D1, AE-8): what moved, as tracked changes.
 
 ``redline`` walks the old and the new content together. Objects are compared key by key;
-a list the kind keys (``ArtifactKind.list_keys``: a pointer pattern, ``*`` for any index,
-to the field or fields its items are matched by) is compared item by item on that key, so
+a list the kind keys (``ArtifactKind.list_keys``: a pointer pattern, ``*`` for any list
+index, to the field or fields its items are matched by) is compared item by item on that key, so
 an item that moved position is not a change and the pointer names the item's key (several
-fields joined by ``,``: ``/cells/F1,A/state``); any other list, or a keyed one whose items
+fields as a JSON array: ``/cells/["F1","A"]/state``); any other list, or a keyed one whose items
 do not all carry a distinct key, is compared by position. Leaves that differ, and keys or
 items only one side has, are hunks.
 
@@ -21,8 +21,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from aksha.runtime.artifacts.hashing import list_item_key, list_key_fields, list_pattern
+from aksha.runtime.artifacts.hashing import Segment, list_item_key, list_key_fields, list_keys_at
 from aksha.runtime.artifacts.types import ArtifactKind, ArtifactRef
+from aksha.runtime.canonical import canonical_json
 from aksha.runtime.invalidation.types import Hunk, Redline
 
 MAX_HUNKS = 40
@@ -41,9 +42,9 @@ def review_redline(
     max_hunks: int = MAX_HUNKS,
 ) -> Redline:
     """The hunks a review card shows from ``old`` to ``new``, and what it leaves out. Pure."""
-    keyed = {list_pattern(p): list_key_fields(f) for p, f in kind.list_keys.items()}
+    keyed = {p: list_key_fields(f) for p, f in sorted(kind.list_keys.items())}
     out: list[Hunk] = []
-    _walk(old, new, "", "", keyed, out)
+    _walk(old, new, "", (), keyed, out)
     meaning = sorted((h for h in out if not is_ref_bump(h)), key=lambda h: h.path)
     bumps = sorted((h for h in out if is_ref_bump(h)), key=lambda h: h.path)
     if len(out) <= max_hunks:
@@ -74,12 +75,12 @@ def is_ref_bump(hunk: Hunk) -> bool:
 
 
 def _walk(
-    old: Any, new: Any, path: str, shape: str, keyed: Mapping[str, tuple[str, ...]],
-    out: list[Hunk],
+    old: Any, new: Any, path: str, shape: tuple[Segment, ...],
+    keyed: Mapping[str, tuple[str, ...]], out: list[Hunk],
 ) -> None:  # fmt: skip
     if isinstance(old, Mapping) and isinstance(new, Mapping):
         for k in sorted(set(old) | set(new)):
-            sub, sub_shape = f"{path}/{_escape(k)}", f"{shape}/{_escape(k)}"
+            sub, sub_shape = f"{path}/{_escape(k)}", (*shape, (_escape(k), False))
             if k not in old:
                 out.append(Hunk(sub, None, new[k]))
             elif k not in new:
@@ -88,12 +89,12 @@ def _walk(
                 _walk(old[k], new[k], sub, sub_shape, keyed, out)
         return
     if _is_list(old) and _is_list(new):
-        fields = keyed.get(shape)
+        fields = list_keys_at(keyed, shape)
         if fields and _keys(old, fields) is not None and _keys(new, fields) is not None:
             _walk_keyed(old, new, path, shape, fields, keyed, out)
             return
         for i in range(max(len(old), len(new))):
-            sub, sub_shape = f"{path}/{i}", f"{shape}/*"
+            sub, sub_shape = f"{path}/{i}", (*shape, (str(i), True))
             if i >= len(old):
                 out.append(Hunk(sub, None, new[i]))
             elif i >= len(new):
@@ -106,7 +107,7 @@ def _walk(
 
 
 def _walk_keyed(
-    old: Any, new: Any, path: str, shape: str, fields: tuple[str, ...],
+    old: Any, new: Any, path: str, shape: tuple[Segment, ...], fields: tuple[str, ...],
     keyed: Mapping[str, tuple[str, ...]], out: list[Hunk],
 ) -> None:  # fmt: skip
     before = dict(zip(_keys(old, fields) or (), old, strict=True))
@@ -118,7 +119,7 @@ def _walk_keyed(
         elif k not in after:
             out.append(Hunk(sub, before[k], None))
         else:
-            _walk(before[k], after[k], sub, f"{shape}/*", keyed, out)
+            _walk(before[k], after[k], sub, (*shape, ("*", True)), keyed, out)
 
 
 def _is_list(value: Any) -> bool:
@@ -131,5 +132,9 @@ def _keys(items: Any, fields: tuple[str, ...]) -> list[str] | None:
     for item in items:
         if not isinstance(item, Mapping) or any(f not in item for f in fields):
             return None
-        keys.append(",".join(_escape(str(v)) for v in list_item_key(item, fields)))
+        values = list_item_key(item, fields)
+        # One field: its value as text. Several: their values as a JSON array, so no two
+        # keys collide whatever the values hold (``["a,b","c"]`` is not ``["a","b,c"]``).
+        part = str(values[0]) if len(values) == 1 else canonical_json(list(values))
+        keys.append(_escape(part))
     return keys if len(set(keys)) == len(keys) else None

@@ -87,7 +87,8 @@ def test_the_packet_rebuild_shows_the_changes_of_meaning_within_the_cap() -> Non
     assert sum(is_ref_bump(h) for h in keyed.hunks) == 23
     cells = [h for h in keyed.hunks if h.path.startswith("/sections/3/cells/")]
     assert [(h.path, h.old) for h in cells] == [
-        (f"/sections/3/cells/{e},SYN-PRI-2023-0215", None) for e in ("F1", "F2", "F3", "F4", "F5")
+        (f'/sections/3/cells/["{e}","SYN-PRI-2023-0215"]', None)
+        for e in ("F1", "F2", "F3", "F4", "F5")
     ]
 
 
@@ -113,13 +114,36 @@ def test_compound_list_keys_match_reordered_items_with_no_spurious_changes() -> 
     changed = {**cells[0], "state": "disclosed"}
     moved = {"sections": [{"title": "Scope"}, {"cells": [*reversed(cells[1:]), changed]}]}
     assert redline(grid, old, moved) == (
-        Hunk("/sections/1/cells/F1,A/state", "partial", "disclosed"),
+        Hunk('/sections/1/cells/["F1","A"]/state', "partial", "disclosed"),
     )
     # Items that do not all carry the key, or repeat one, are compared by position.
     twice = {"sections": [{}, {"cells": [cells[0], cells[0]]}]}
     assert redline(grid, twice, {"sections": [{}, {"cells": [cells[0]]}]}) == (
         Hunk("/sections/1/cells/1", cells[0], None),
     )
+
+
+def test_compound_keys_never_collide_whatever_their_values_hold() -> None:
+    """``("a,b", "c")`` and ``("a", "b,c")`` are two items, not one key seen twice."""
+    pair = kind("pair", list_keys={"/items": "x,y"})
+    one, two = {"x": "a,b", "y": "c", "n": 1}, {"x": "a", "y": "b,c", "n": 1}
+    old = {"items": [one, two]}
+    new = {"items": [two, {**one, "n": 2}]}
+    assert redline(pair, old, new) == (Hunk('/items/["a,b","c"]/n', 1, 2),)
+    # A value holding "/" or "~" is escaped as any pointer part is.
+    slash = {"items": [{"x": "a/b", "y": "~", "n": 1}]}
+    changed = {"items": [{"x": "a/b", "y": "~", "n": 2}]}
+    assert redline(pair, slash, changed) == (Hunk('/items/["a~1b","~0"]/n', 1, 2),)
+
+
+def test_an_all_digit_object_key_in_a_declared_pointer_names_that_key() -> None:
+    by_year = kind("by_year", list_keys={"/by_year/2024": "id"})
+    old = {"by_year": {"2024": [{"id": "a", "v": 1}, {"id": "b"}], "2025": [{"id": "a"}]}}
+    new = {"by_year": {"2024": [{"id": "b"}, {"id": "a", "v": 2}], "2025": [{"id": "a"}]}}
+    assert redline(by_year, old, new) == (Hunk("/by_year/2024/a/v", 1, 2),)
+    other = {"by_year": {"2024": old["by_year"]["2024"], "2025": [{"id": "b"}, {"id": "a"}]}}
+    swapped = {"by_year": {"2024": old["by_year"]["2024"], "2025": [{"id": "a"}, {"id": "b"}]}}
+    assert len(redline(by_year, other, swapped)) == 2  # 2025 is not keyed: by position
 
 
 def test_the_patent_kinds_key_their_lists_of_records() -> None:
