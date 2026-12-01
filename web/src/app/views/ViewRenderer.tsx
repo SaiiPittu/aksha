@@ -13,15 +13,18 @@ import { TableView } from "./TableView"
 import { TraceView } from "./TraceView"
 import { UiSpec } from "./UiSpec"
 import { JsonView } from "./JsonView"
+import { DocumentPane } from "./document/DocumentView"
 
 // Picks the renderer by view.kind. Renderers ship in the shell; no agent code is needed.
 // `wide` is true in fullscreen, where some renderers add side furniture (an outline).
-export function ViewRenderer({ view, wide }: { view: ViewRef; wide?: boolean }) {
-  return <div className="@container h-full min-h-0">{render(view, wide)}</div>
+// `onOpen` opens another view in the panel (a document's cite chips and output links).
+export function ViewRenderer({ view, wide, onOpen }: { view: ViewRef; wide?: boolean; onOpen?: (v: ViewRef) => void }) {
+  return <div className="@container h-full min-h-0">{render(view, wide, onOpen)}</div>
 }
 
-function render(v: ViewRef, wide?: boolean) {
+function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
   switch (v.kind) {
+    case "document": return v.json !== undefined || v.document ? <DocumentPane view={v} onOpen={onOpen} /> : <Missing what="content yet" />
     case "markdown": return <MarkdownView markdown={v.markdown ?? ""} outline={wide} />
     case "pdf": return v.url && !v.pages
       ? <PdfFileView url={v.url} title={v.title} />

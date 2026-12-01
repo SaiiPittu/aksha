@@ -194,7 +194,7 @@ export function artifactView(ref: string, extra: Partial<ViewRef> = {}): ViewRef
   const [slot, v] = ref.split("@")
   const n = Number((v ?? "").replace(/^v/, ""))
   const versions = n > 0 ? Array.from({ length: n }, (_, i) => `v${i + 1}`) : undefined
-  return { id: artifactViewId(ref), kind: "json", title: slot, source: "artifact", ref, version: v, versions, ...extra }
+  return { id: artifactViewId(ref), kind: "document", title: slot, source: "artifact", ref, version: v, versions, ...extra }
 }
 
 const runStatus: Record<string, { status: Status; label: string; tone: Status; text: string }> = {

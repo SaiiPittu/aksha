@@ -1,0 +1,25 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "cells": [],
+    "question": "Which publications should be searched for C1?",
+    "status": "not_checked"
+  },
+  "freshness": "current",
+  "key": "C1",
+  "kind": "patent.comparison",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [],
+  "ref": "patent.comparison/C1@v2",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": null
+  }
+}

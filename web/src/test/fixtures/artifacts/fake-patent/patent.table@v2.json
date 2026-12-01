@@ -1,0 +1,100 @@
+{
+  "citations": [],
+  "content": {
+    "note": "Next actions order work for counsel; none is a legal view.",
+    "rows": [
+      {
+        "business_importance": "business priority 1; business importance from research: unknown",
+        "candidate": "C1",
+        "next_action": "collect_more_evidence",
+        "recommendation": "patent.recommendation/C1@v2",
+        "why": "business priority 1; implementation: built_and_tested; family SYN-PRI-2021-0412 discloses F1, F5; family SYN-PRI-2022-0118 discloses F2; family SYN-PRI-2023-0215 discloses F2, F3",
+        "would_change_if": "an element the closest families lack proves material"
+      },
+      {
+        "business_importance": "business priority 4; business importance from research: unknown",
+        "candidate": "C2",
+        "next_action": "collect_more_evidence",
+        "recommendation": "patent.recommendation/C2@v1",
+        "why": "business priority 4; implementation: idea_only; P3 not found in any family searched; family SYN-PRI-2019-0630 discloses P1; referenced document missing: placement-trial-02.csv",
+        "would_change_if": "the missing evidence appears and the unmatched elements stay not found"
+      },
+      {
+        "business_importance": "business priority 3; business importance from research: unknown",
+        "candidate": "C3",
+        "next_action": "deprioritize_for_now",
+        "recommendation": "patent.recommendation/C3@v1",
+        "why": "business priority 3; implementation: in_use_under_nda; family SYN-PRI-2022-0118 discloses Q1, Q3",
+        "would_change_if": "an element the closest family lacks proves material"
+      },
+      {
+        "business_importance": "business priority 2; business importance from research: unknown",
+        "candidate": "C4",
+        "next_action": "collect_more_evidence",
+        "recommendation": "patent.recommendation/C4@v1",
+        "why": "business priority 2; implementation: prototype; B4 not found in any family searched",
+        "would_change_if": "counsel's view of the public disclosure, and an element no family shows"
+      }
+    ]
+  },
+  "current": true,
+  "freshness": "dirty",
+  "key": null,
+  "kind": "patent.table",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.extraction/C1",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.extraction/C2",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.extraction/C3",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.extraction/C4",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.recommendation/C1",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.recommendation/C2",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.recommendation/C3",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.recommendation/C4",
+      "kind": "artifact",
+      "version": "v1"
+    }
+  ],
+  "ref": "patent.table@v2",
+  "run": "R-0002",
+  "saved_at": "2026-12-01T08:17:51.099478Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "table"
+  }
+}

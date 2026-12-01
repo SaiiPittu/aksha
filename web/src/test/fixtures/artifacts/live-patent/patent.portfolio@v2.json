@@ -1,0 +1,35 @@
+{
+  "citations": [],
+  "content": {
+    "candidates": [
+      "C1"
+    ],
+    "plan": {
+      "candidates": [
+        "C1"
+      ],
+      "forms": [],
+      "prior_art": false,
+      "priority_cutoff": 0,
+      "send": true
+    },
+    "recipient": "counsel-primary",
+    "send_status": "not_sent"
+  },
+  "freshness": "current",
+  "key": null,
+  "kind": "patent.portfolio",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [],
+  "ref": "patent.portfolio@v2",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": null
+  }
+}

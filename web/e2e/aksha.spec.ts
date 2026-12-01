@@ -87,12 +87,45 @@ test("the patent conversation, through the UI only, ends complete and delivers t
   await expect(panel).toBeVisible()
   await expect(panel.getByRole("heading", { name: /patent\.packet\/C1/ })).toBeVisible()
   await expect(panel.getByText(/counsel/i).first()).toBeVisible()
+  // The packet opens as a document, its counsel questions first; Raw JSON is one click away.
+  await expect(panel.getByRole("button", { name: "Rendered", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(panel.getByRole("note", { name: /^Needs counsel confirmation \(\d+\)$/ })).toBeVisible()
   await panel.getByRole("button", { name: "Pin panel" }).click()
   await expect(panel).toHaveAttribute("data-mode", "pinned")
   await shot(page, "07-artifact-panel")
+  await panel.getByRole("button", { name: "Raw JSON", exact: true }).click()
+  await expect(panel.getByRole("button", { name: /^sections/ })).toBeVisible()
+  await expect(panel.getByRole("note", { name: /^Needs counsel confirmation/ })).toHaveCount(0)
+  await shot(page, "07b-artifact-raw-json")
+  await panel.getByRole("button", { name: "Rendered", exact: true }).click()
+  await expect(panel.getByRole("note", { name: /^Needs counsel confirmation/ })).toBeVisible()
   await panel.getByRole("tab", { name: "Lineage" }).click()
   await expect(panel.getByText("patent.extraction/C1@v1").first()).toBeVisible()
   await shot(page, "08-lineage")
+
+  // A wide table scrolls inside its own frame, first column sticky, and clips no cell text.
+  await page.locator("[data-opens-view]").filter({ hasText: "patent.prior_art/C1" }).first().click()
+  const frame = panel.locator("[data-slot=table-frame]").first()
+  await expect(frame).toBeVisible()
+  await expect(panel.getByText(/^Scroll sideways to see all \d+ columns/).first()).toBeVisible()
+  // Typed by shape: the e2e project has no DOM library.
+  type Box = { left: number; right: number }
+  type Node = { scrollWidth: number; clientWidth: number; scrollLeft: number; textContent: string | null; getBoundingClientRect(): Box
+    querySelector(s: string): Node | null; querySelectorAll(s: string): ArrayLike<Node>
+    ownerDocument: { documentElement: { scrollWidth: number }; defaultView: { innerWidth: number; getComputedStyle(n: Node): { overflowX: string } } } }
+  const fit = await frame.evaluate((raw) => {
+    const el = raw as unknown as Node, win = el.ownerDocument.defaultView
+    const cells = Array.from(el.querySelectorAll("[data-slot=cell]"))
+    const clipped = cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
+    const scrollable = el.scrollWidth > el.clientWidth && win.getComputedStyle(el).overflowX === "auto"
+    el.scrollLeft = el.scrollWidth
+    const last = el.querySelector("thead th:last-child")!.getBoundingClientRect(), box = el.getBoundingClientRect()
+    const firstStays = el.querySelector("tbody td")!.getBoundingClientRect().left - box.left
+    return { clipped, scrollable, lastInside: last.right <= box.right + 1, firstStays, pageFits: el.ownerDocument.documentElement.scrollWidth <= win.innerWidth }
+  })
+  expect(fit).toEqual({ clipped: [], scrollable: true, lastInside: true, firstStays: expect.any(Number), pageFits: true })
+  expect(fit.firstStays).toBeLessThan(4)
+  await shot(page, "08b-wide-table")
 })
 
 test("re-uploading the change set rebuilds live in the same thread, through a review and a fresh approval", async ({ page }) => {

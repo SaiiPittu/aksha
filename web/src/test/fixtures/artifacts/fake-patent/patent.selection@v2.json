@@ -1,0 +1,62 @@
+{
+  "citations": [],
+  "content": {
+    "based_on": "patent.table@v2",
+    "recommendations": {
+      "C1": "collect_more_evidence"
+    },
+    "selected": [
+      "C1"
+    ]
+  },
+  "current": true,
+  "freshness": "dirty",
+  "key": null,
+  "kind": "patent.selection",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.recommendation/C1",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.recommendation/C2",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.recommendation/C3",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.recommendation/C4",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.table",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "I-0002",
+      "kind": "statement",
+      "version": "c-0bca804a-c21a-4e16-967f-bb6a3d8bceb4/q1"
+    }
+  ],
+  "ref": "patent.selection@v2",
+  "run": "R-0002",
+  "saved_at": "2026-12-01T08:17:51.427192Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "select"
+  }
+}

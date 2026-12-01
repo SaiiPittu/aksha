@@ -1,0 +1,29 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "families": [],
+    "publications": [],
+    "query": {
+      "question": "Should a prior-art review be run for C1?",
+      "reason": "The portfolio plan sets prior_art to false; the preliminary uploaded-publication search was not a completed review.",
+      "status": "not_checked"
+    }
+  },
+  "freshness": "current",
+  "key": "C1",
+  "kind": "patent.prior_art",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [],
+  "ref": "patent.prior_art/C1@v2",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": null
+  }
+}

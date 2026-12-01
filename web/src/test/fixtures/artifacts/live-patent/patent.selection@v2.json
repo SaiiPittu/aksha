@@ -1,0 +1,28 @@
+{
+  "citations": [],
+  "content": {
+    "based_on": "patent.table@v2",
+    "recommendations": {
+      "C1": "collect_more_evidence"
+    },
+    "selected": [
+      "C1"
+    ]
+  },
+  "freshness": "current",
+  "key": null,
+  "kind": "patent.selection",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [],
+  "ref": "patent.selection@v2",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": null
+  }
+}

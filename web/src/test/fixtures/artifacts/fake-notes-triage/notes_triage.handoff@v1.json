@@ -1,0 +1,63 @@
+{
+  "citations": [],
+  "content": {
+    "message_id": "m-1",
+    "note": "notes_triage.counsel_note@v1",
+    "recipient": "counsel-primary",
+    "status": "sent"
+  },
+  "current": true,
+  "freshness": "current",
+  "key": null,
+  "kind": "notes_triage.handoff",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "notes_triage.list_inputs?{}",
+      "kind": "query",
+      "version": "q-240c11359a37eebe"
+    },
+    {
+      "id": "input/notes/C1-self-calibration.md",
+      "kind": "record",
+      "version": "sha256:b1b27384c23e9630c972e004bed48d86cfdb5145632ee8949bb0c085262fc39d"
+    },
+    {
+      "id": "input/notes/C2-sensor-placement.md",
+      "kind": "record",
+      "version": "sha256:ff934a2519030660503e1acdb02c27685b98bcfebb5cba374041881188c41c0d"
+    },
+    {
+      "id": "input/notes/C3-privacy-preserving-coordination.md",
+      "kind": "record",
+      "version": "sha256:dd3cfd1514b565bdb57316928a281c85499e1ea49918c0b4a301ad9a5b51fa0a"
+    },
+    {
+      "id": "input/notes/C4-battery-saving-sampling.md",
+      "kind": "record",
+      "version": "sha256:5bdd052eee4d46aef1a74855f96ecb93eccdf12e771165a0a802c85b636d82bd"
+    },
+    {
+      "id": "I-0001",
+      "kind": "statement",
+      "version": "c-053bcaf1c5fa85baec7a3356/q1"
+    },
+    {
+      "id": "clock",
+      "kind": "time",
+      "version": "2026-12-01"
+    }
+  ],
+  "ref": "notes_triage.handoff@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:18:21.065078Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "notes_triage",
+    "task_path": "handoff"
+  }
+}

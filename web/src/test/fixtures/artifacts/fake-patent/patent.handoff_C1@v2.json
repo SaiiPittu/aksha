@@ -1,0 +1,40 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "packet": "patent.packet/C1@v2",
+    "receipt": "recorded by the outbox",
+    "recipient": "counsel-primary",
+    "status": "sent"
+  },
+  "current": true,
+  "freshness": "invalidated",
+  "key": "C1",
+  "kind": "patent.handoff",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.packet/C1",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v1"
+    }
+  ],
+  "ref": "patent.handoff/C1@v2",
+  "run": "R-0003",
+  "saved_at": "2026-12-01T08:17:56.739128Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "send"
+  }
+}

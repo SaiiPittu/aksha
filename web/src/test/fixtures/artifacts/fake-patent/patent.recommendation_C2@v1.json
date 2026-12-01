@@ -1,0 +1,57 @@
+{
+  "citations": [],
+  "content": {
+    "based_on": [
+      "patent.extraction/C2@v1",
+      "patent.comparison/C2@v1"
+    ],
+    "business_importance": {
+      "from_research": "unknown",
+      "note": "Research outputs support business importance only; they are not evidence of technical novelty or prior art.",
+      "research": [],
+      "summary": "business priority 4; business importance from research: unknown"
+    },
+    "candidate": "C2",
+    "next_action": "collect_more_evidence",
+    "risks": [
+      "disclosure 2026-03-10-trade-show-demo-1 on 2026-03-10: the record does not say whether it was public"
+    ],
+    "rule": "R2",
+    "why": "business priority 4; implementation: idea_only; P3 not found in any family searched; family SYN-PRI-2019-0630 discloses P1; referenced document missing: placement-trial-02.csv",
+    "would_change_if": "the missing evidence appears and the unmatched elements stay not found"
+  },
+  "current": true,
+  "freshness": "invalidated",
+  "key": "C2",
+  "kind": "patent.recommendation",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.comparison/C2",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.extraction/C2",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v1"
+    }
+  ],
+  "ref": "patent.recommendation/C2@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:17:36.558070Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "candidate/deep/recommend"
+  }
+}

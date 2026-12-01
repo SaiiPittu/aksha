@@ -1,10 +1,12 @@
 // Fills a ViewRef with its content when the panel opens it: artifacts from
 // GET /artifacts/{ref}, uploaded documents from GET /documents/{doc_key}?version=N.
-// The content's media type picks the renderer: JSON (a tree, or a table for a list of
-// records), Markdown, CSV as a table, plain text.
+// The content's media type picks the renderer: an artifact's structured content is a
+// document (blocks, with the JSON kept for Raw JSON); an uploaded file is JSON (a tree, or a
+// table for a list of records), Markdown, CSV as a table, plain text.
 
 import { API_BASE, useArtifact, useArtifactDiff, useDocument, type ArtifactDetail } from "@/api"
 import type { ArtifactCitation, Freshness, ViewRef } from "@/features/session/types"
+import type { ArtifactMeta } from "./document/types"
 
 const enc = encodeURIComponent
 
@@ -66,6 +68,8 @@ export function contentView(base: ViewRef, content: unknown, media?: string): Vi
     const lang = title.endsWith(".json") ? "json" : title.endsWith(".py") ? "python" : title.endsWith(".ts") ? "typescript" : "text"
     return { ...base, kind: "text", text: { language: lang, body: content } }
   }
+  // An artifact's structured content reads as a document; Raw JSON keeps the value.
+  if (base.source === "artifact" && content !== null && typeof content === "object") return { ...base, kind: "document", json: content, table: undefined }
   const t = recordsTable(content)
   if (t) return { ...base, kind: "table", table: t, json: content }
   return { ...base, kind: "json", json: content }
@@ -77,6 +81,19 @@ export const contentText = (c: unknown) => (typeof c === "string" ? c : JSON.str
 export const documentUrl = (docKey: string, version?: number) =>
   `${API_BASE}/documents/${enc(docKey)}${version ? `?version=${version}` : ""}`
 
+/** What the document header and cite chips need from the read response. */
+export function artifactMeta(d: ArtifactDetail): ArtifactMeta {
+  return {
+    kind: d.kind, key: d.key ?? undefined, ref: d.ref, version: d.version, versions: d.versions.length || undefined,
+    freshness: d.freshness ?? undefined,
+    writer: d.writer ? { agent: d.writer.agent ?? undefined, task_path: d.writer.task_path ?? undefined } : undefined,
+    savedAt: d.saved_at ?? undefined, run: d.run ?? undefined,
+    citations: d.citations.map((c, i) => ({
+      pointer: c.pointer ?? undefined, n: i + 1, recordId: c.record_id ?? undefined, target: c.target ?? undefined, quote: c.quote ?? undefined, form: c.form ?? undefined,
+    })),
+  }
+}
+
 function fromArtifact(base: ViewRef, d: ArtifactDetail): ViewRef {
   const citations: ArtifactCitation[] = d.citations.map((c) => ({
     pointer: c.pointer ?? undefined, quote: c.quote ?? undefined, target: c.target ?? undefined, form: c.form ?? undefined, recordId: c.record_id ?? undefined,
@@ -87,6 +104,7 @@ function fromArtifact(base: ViewRef, d: ArtifactDetail): ViewRef {
     mediaType: d.media_type ?? base.mediaType,
     freshness: (d.freshness ?? undefined) as Freshness | undefined,
     citations: citations.length ? citations : base.citations,
+    artifact: artifactMeta(d),
   }, d.content, d.media_type ?? undefined)
 }
 

@@ -1,0 +1,24 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "packet": "patent.packet/C1@v1",
+    "question": "Who should receive patent.packet/C1@v1, and do you approve sending this exact version to that recipient?",
+    "status": "not_sent"
+  },
+  "freshness": "current",
+  "key": "C1",
+  "kind": "patent.handoff",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [],
+  "ref": "patent.handoff/C1@v1",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": null
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "citations": [],
+  "content": {
+    "based_on": [
+      "patent.extraction/C3@v2",
+      "patent.comparison/C3@v1"
+    ],
+    "business_importance": {
+      "from_research": "unknown",
+      "note": "Research outputs support business importance only; they are not evidence of technical novelty or prior art.",
+      "research": [],
+      "summary": "business priority 3; business importance from research: unknown"
+    },
+    "candidate": "C3",
+    "next_action": "deprioritize_for_now",
+    "risks": [
+      "disclosure DISC-02 on 2026-04-15: the record does not say whether it was public"
+    ],
+    "rule": "R5",
+    "why": "business priority 3; implementation: in_use_under_nda; family SYN-PRI-2022-0118 discloses Q1, Q3",
+    "would_change_if": "an element the closest family lacks proves material"
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "C3",
+  "kind": "patent.recommendation",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.comparison/C3",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.extraction/C3",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v2"
+    }
+  ],
+  "ref": "patent.recommendation/C3@v2",
+  "run": "R-0004",
+  "saved_at": "2026-12-01T08:18:48.877821Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "candidate/deep/recommend"
+  }
+}
