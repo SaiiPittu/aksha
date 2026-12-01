@@ -85,6 +85,7 @@ from aksha.runtime.artifacts.store import ArtifactStore
 from aksha.runtime.budgets.types import Backoff, Budget, Limits
 from aksha.runtime.context.reentry import ReentrySetting
 from aksha.runtime.context.types import effective_policy
+from aksha.runtime.controllers.agent import AgentController, ControllerRefused
 from aksha.runtime.corrections.types import CorrectionRouting
 from aksha.runtime.definitions.hashing import run_started_fields
 from aksha.runtime.definitions.loader import (
@@ -972,15 +973,12 @@ def session_agent(
     active-time cap, model step timeout, retries and backoff the mode would set: a replay
     passes the ones its recording ran under.
 
-    A definition that names the agent controller is refused ``controller_unbuilt``: it
-    loads and hashes (ADR-P32 stage 3), and the kernel runs it under the agent controller
-    (stage 7, first cut), but a session does not bind it yet: approval edits, handoffs and
-    the outbox worker's delivery re-check still build their view without the controller.
+    A definition that names the agent controller is bound with an ``AgentController`` over
+    the agent as this mode limits it (ADR-P32 stage 7): the session's approval request,
+    edits, handoffs and the outbox worker's delivery re-check build their view through it.
+    One this cut cannot run is refused with the controller's code (``points_unbuilt``,
+    ``invalidation_unbuilt``, ...), before any store opens.
     """
-    if loaded.agent.controller != "workflow":
-        kind = loaded.agent.controller
-        message = f"{loaded.module}: a session does not bind the {kind!r} controller yet"
-        raise BindRefused((BindRefusal("*", "controller_unbuilt", message),))
     agent = loaded.agent
     if limits is not None:
         agent = with_run_limits(agent, limits)
@@ -1005,9 +1003,11 @@ def session_agent(
     extra = dict(run_started_fields(loaded, runtime_commit=commit[0], dirty=commit[1]))
     if factor != 1:
         extra["turn_factor"] = factor
+    controller = _controller(loaded, agent)
     return SessionAgent(
         agent=agent,
-        tree=compile_tree(agent.name, agent.tasks),
+        tree=compile_tree(agent.name, agent.tasks) if controller is None else controller.tree,
+        controller=controller,
         registry=loaded.registry,
         table=table,
         definition_hash=loaded.definition_hash,
@@ -1022,6 +1022,16 @@ def session_agent(
             (*agent.sources, *(spec for ext in loaded.extensions for spec in ext.ext.sources))
         ),
     )
+
+
+def _controller(loaded: LoadedDefinition, agent: Agent) -> AgentController | None:
+    """The agent controller over ``agent`` when the definition names it, else None."""
+    if agent.controller == "workflow":
+        return None
+    try:
+        return AgentController(agent)
+    except ControllerRefused as e:
+        raise BindRefused((BindRefusal("*", e.code, f"{loaded.module}: {e}"),)) from None
 
 
 def world_hinted(adapters: Mapping[str, object], hints: Mapping[str, Any]) -> dict[str, object]:

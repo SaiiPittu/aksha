@@ -1,0 +1,93 @@
+# One runtime, two controllers
+
+*As of 1 Dec 2026. Design record: [ADR-P32](../design/adr/ADR-P32-one-runtime-two-controllers.md) (Proposed; its open decisions T1 to T12 carry recommended defaults pending owner review). Index: [architecture, in layers](README.md).*
+
+Aksha runs every agent on one runtime. What differs between agents is who decides the next step. Under the **workflow controller** code decides: the agent declares a Task tree and the scheduler walks it. Under the **agent controller** the model decides, turn by turn: it calls tools, asks the person at a declared point, saves outputs and calls `finish`. A definition names its controller in one field, `Agent.controller`, and `workflow` is the permanent default.
+
+The controller only proposes. It reads the log and the definition, writes nothing, and imports no clock, randomness, store, model or adapter ([`tests/architecture/test_controller_purity.py`](../../tests/architecture/test_controller_purity.py)). Everything that makes a step trustworthy is the kernel's, and the kernel is the same code for both: the policy gate, approvals, the outbox, the save path with its citations, the stop gate and its checks, budgets, the recorded decision and crash-safe resume.
+
+## Diagram: no arrow into the log starts at a controller
+
+```mermaid
+---
+title: The controller proposes the next step; only the kernel records and runs it
+---
+flowchart TD
+    L[("Log: facts only<br/>runtime/storage")] --> V["Projection of the log<br/>StopView"]
+    V --> C{"Controller<br/>runtime/controllers"}
+    C -->|"workflow: walks the declared Task tree"| D["Proposed next step"]
+    C -->|"agent: reads the recorded model reply"| D
+    D --> K["Kernel: holds, stop gate, policy gate, limits<br/>stop_policy, policy, budgets"]
+    K -->|"record the decision"| L
+    K --> X["One durable step: a model turn or a tool call<br/>loop, execution, outbox"]
+    X -->|"record the result"| L
+```
+
+Caption: both controllers hand the kernel the same kind of decision, so both pass through the same checks before anything is recorded. Notice that every arrow into the log starts at the kernel or at a step it ran, which is why swapping the controller cannot weaken a guarantee.
+
+| Question the kernel asks | Workflow controller | Agent controller |
+|---|---|---|
+| Who acts next? | The scheduler's pick in the Task tree | `main`, the model taking the log's turns |
+| What may that actor do? | Its declared `Task` | One synthesised `Task`: every listed tool, every milestone's kinds, the one person point |
+| When is it done? | The Task's completion check | The stop gate: every required milestone's check and the agent's completion checks, run when the model calls `finish` |
+| What does a check or an approval read? | A `TaskView` of the instance | A `MilestoneView` of `main` |
+| How does a run end short? | Blocked Tasks and unknowns from the scheduler | `main` blocked, and every unmet required milestone as an `unverified` unknown |
+
+The code is [`runtime/controllers/workflow.py`](../../src/aksha/runtime/controllers/workflow.py) and [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py) behind one protocol in [`runtime/controllers/ports.py`](../../src/aksha/runtime/controllers/ports.py).
+
+## What each guarantee means under each controller
+
+"Same code" means no branch on the controller kind. A row marked not built says what happens instead today.
+
+| Guarantee | Under the workflow controller | Under the agent controller, today |
+|---|---|---|
+| Policy gate | Every call is checked against the Task's tools, deny by default | Same code, over the synthesised `main` Task; a tool the definition does not list is refused |
+| Approvals | Bound to the exact arguments by signature; the outbox re-checks before delivery | Same code. The request, an edit, a handoff and the session's delivery re-check build the facts from `approval_view`, the same `MilestoneView` the request was signed with |
+| A person's choice | The runtime saves the chosen codes; a tool's save of that kind is refused `answer_only` | Same code, through `controller.answer_kinds`; one person point per actor (T10) |
+| Order rules | The scheduler runs Tasks in `needs` order | Not built: a milestone's `after` is documentation only, and no `Requires` refusal exists yet |
+| Outbox | One entry per effect, keyed by meaning; never sent twice | Same code, nothing new |
+| Citations | Verified on every save against the cite policy of the kind | Same code: the save path verifies spans and statements whoever proposed the save |
+| Invalidation | A changed input reopens what cites it; rebuild runs | Not built: a definition that opts in is refused `invalidation_unbuilt` (stage 10) |
+| Checks and stop gate | Each Task's completion check | The stop gate on `finish`; the root runs it again before a wake ends `complete`, so no wake ends complete while a milestone check fails |
+| Finalization reserve | Held back for the finalizer Tasks | Same code, held back for the finalizer milestones |
+| Headless | Every deny holds; asks become allows; a sandbox is required | Same start rule and gate code; not yet exercised by an agent-controller test |
+| Resume | Recovery resumes a run from its recorded decisions | Same driver: a kill inside a model step or after a send lands resumes to the same outputs and never sends twice |
+| Replay | Recorded decisions re-derive from the log prefix they read | Same check, `loop/rederive.py`, run on the agent toy |
+| Budgets | Per run, from `Agent.budget` | Per run (one wake is one run in this cut) |
+
+## Status
+
+The words are exact. **Built**: in main, tested, and run by a shipped agent. **Built but dark**: in main and tested, but no shipped agent runs it. **Designed**: decided in ADR-P32, no code. **Planned**: a stage of ADR-P32's plan whose shape the record only outlines.
+
+| Part | Status | Where |
+|---|---|---|
+| The seam: the `Controller` protocol and the kernel asking it at every stop site | Built | Stages 1 and 2, [#129](https://github.com/SaiiPittu/aksha/pull/129); `runtime/controllers/ports.py` |
+| The workflow controller | Built: Research and Patent run under it, unchanged | [#129](https://github.com/SaiiPittu/aksha/pull/129); `runtime/controllers/workflow.py` |
+| The definition field and milestones | Built: `Agent.controller`, `Milestone`, the loader's refusals and the contract table. A milestone's `after` is not enforced | Stage 3, [#130](https://github.com/SaiiPittu/aksha/pull/130); `runtime/definitions/` |
+| The agent controller, one wake | Built: kernel since [#131](https://github.com/SaiiPittu/aksha/pull/131); bound in the session since the example agent. The CLI path is tested end to end; HTTP and the web app use the same session but have no agent-controller test | Stage 7 first cut; `runtime/controllers/agent.py`, `aksha.app.session_agent` |
+| The example agent `notes_triage` | Built | [`src/aksha/agents/notes_triage/`](../../src/aksha/agents/notes_triage/), [example conversation](../../examples/agent-controller-conversation.md) |
+| Child logs for subagents | Designed | Stage 9; T2, T3 |
+| Invalidation in agent mode | Designed | Stage 10; T4, T5, T11 |
+| Research and Patent in agent style | Planned | Stages 13 and 14, in sibling folders; T8, T12 |
+| `run_workflow` composition | Planned | Stages 17 and 18; T7, T9 |
+
+What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; one person point per actor; no order rules; a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
+
+## The example agent
+
+[`notes_triage`](../../src/aksha/agents/notes_triage/agent.py) ships with the package and runs offline with its own deterministic fake model. It declares four milestones instead of a Task tree:
+
+1. `triage`: one entry per candidate in the person's invention notes, each title cited to the note it comes from.
+2. `priority`: the person names the candidate that matters most (an `input` question, the agent's one person point); the model saves it cited to that answer as a statement. The save verifies the person was asked and answered; the milestone's check reads the cited answer and fails unless it names exactly the saved code.
+3. `counsel_note`: the note for counsel on that candidate, every point cited; the budget keeps a reserve for it.
+4. `handoff`: the model's record of the send, which the check holds to the log: it fails unless the outbox delivered the current counsel note through `send_counsel_note`, an effect on the `counsel_mail` system that needs a person's approval of the exact note version and recipient.
+
+```sh
+aksha example stillroom inputs
+export AKSHA_SYSTEMS=counsel_mail=mailbox:var/mock-counsel   # the mock counsel mailbox
+aksha run --agent notes_triage --input inputs "Triage the invention notes for counsel."
+aksha answer I-0001 C3
+aksha approve A-0001 --signature v1:...
+```
+
+The real output of those commands is [examples/agent-controller-conversation.md](../../examples/agent-controller-conversation.md). The run appears in the web app's thread like any other: the thread reads the same session events, and its steps group under the actor `main`. The tests are [`tests/integration/test_notes_triage_agent.py`](../../tests/integration/test_notes_triage_agent.py) (the conversation through the CLI, an edit and the delivery re-check through the controller's view, the refused `Finalize` and instance steer, and the stop gate failing a priority the answer does not name or a handoff with no delivery) and [`tests/integration/test_agent_controller.py`](../../tests/integration/test_agent_controller.py) (the kernel's guarantees on the agent toy).

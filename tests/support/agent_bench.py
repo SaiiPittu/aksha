@@ -113,7 +113,7 @@ class AgentBench:
     def _executor(self, store: EventStore) -> StepExecutor:
         spec = self.loaded.registry.get("publish").spec
         # The delivery re-check rebuilds the body through the controller's approval view,
-        # as the loop's request does; the session does not bind this yet (controller_unbuilt).
+        # as the loop's request does and as the session's outbox worker does.
         main = InstanceRef(RUN, "main")
         tool = ApprovalTool(spec, view_of=lambda log: self.controller.approval_view(log, main))
         authority = approval_authority({"publish": tool}, lambda entry: self.loaded.definition_hash)

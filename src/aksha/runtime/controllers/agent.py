@@ -42,11 +42,13 @@ Limits of this cut, each a later stage of ADR-P32:
    milestones that ask is refused (``points_unbuilt``) until named interrupts (T10).
    The runtime saves a person's choice from the answer, through the same path as under the
    workflow controller; the milestone's check is the definition's own.
-5. The session and the composition root do not bind an agent-controller definition yet
-   (``controller_unbuilt`` in ``aksha.app``): approval edits, handoffs and the outbox
-   worker's delivery re-check still build their view without the controller. Agent-wide
-   stop-policy opt-ins (``Agent.stop_policies``) are refused (``stop_policies_unbuilt``),
-   and a ``for_each`` key source's ``unless`` is not applied (every key is checked).
+5. The session binds an agent-controller definition (``aksha.app.session_agent``): the
+   approval request, edits, handoffs and the outbox worker's delivery re-check build
+   their view through :meth:`AgentController.approval_view`. A person's ``Finalize`` of
+   an agent run's budget interrupt is refused ``controller_unbuilt`` (it reads the Task
+   tree). Agent-wide stop-policy opt-ins (``Agent.stop_policies``) are refused
+   (``stop_policies_unbuilt``), and a ``for_each`` key source's ``unless`` is not applied
+   (every key is checked).
 
 ``NO_TREE`` stands in for the workflow Task tree in an agent's setup and stop view: every
 attribute read raises ``TreeTouched``, so a kernel path that still reads the tree fails

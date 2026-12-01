@@ -6,6 +6,7 @@ Everything in [examples/](../examples/) comes from real offline runs on the synt
 make venv
 .venv/bin/python scripts/generate_examples.py              # rewrite examples/ (about 3 minutes)
 .venv/bin/python scripts/generate_examples.py --summaries  # only the readable summaries, from the saved JSON
+.venv/bin/python scripts/generate_examples.py --only agent-controller  # only that conversation (or --only routing)
 ```
 
 The script replaces three things that change from run to run: the scratch folder becomes `<work>`, a random session ID becomes `S-<session>`, and the demo's timings become `(n s)`. Dates the agents compute against today, such as the days since a public disclosure, still move.
@@ -17,6 +18,7 @@ The script replaces three things that change from run to run: the scratch folder
 | [examples/research-conversation.md](../examples/research-conversation.md) | `aksha example`, then `aksha run --agent research --input ...`. The agent asks for the buyer segment and the geography in one interrupt, `aksha answer` gives both, and `aksha show` lists and prints the saved outputs. |
 | [examples/patent-conversation.md](../examples/patent-conversation.md) | `aksha run --agent patent`. The agent asks for a detail the C2 note leaves open, recommends a next action for all four candidates, asks which to prepare and saves the choice. The send of the counsel-review packet waits on its own approval. Approving a second time is refused `already_decided`. |
 | [examples/routing-conversation.md](../examples/routing-conversation.md) | Requests with no `--agent`. An unclear one raises a route question, answered with `aksha answer I-... --agent patent`. A clear one is routed to the research agent with no question. Every run line names its agent. |
+| [examples/agent-controller-conversation.md](../examples/agent-controller-conversation.md) | `aksha run --agent notes_triage --input ...`, the example agent under the agent controller ([controllers](architecture/controllers.md)). It saves a triage with each title cited and asks which candidate matters most; `aksha answer` names C3; it saves a counsel note on C3 with every point cited, and the send waits on its own approval. After `aksha approve` the mock mailbox holds one delivery. |
 | [examples/change-and-recovery.md](../examples/change-and-recovery.md) | `aksha demo`, quoted act by act, with what each act means for the venture. |
 
 ## The outputs

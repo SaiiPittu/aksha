@@ -56,6 +56,7 @@ from aksha.runtime.cancellation.ending import honour_stop
 from aksha.runtime.cancellation.requests import runs_to_resume_for_stop
 from aksha.runtime.context.reentry import ReentrySetting
 from aksha.runtime.context.types import ContextPolicy
+from aksha.runtime.controllers.ports import Controller
 from aksha.runtime.corrections.commands import (
     apply_outbox,
     apply_upload,
@@ -144,6 +145,9 @@ from aksha.runtime.tools.registry import ToolRegistry
 UNSUPPORTED = "unsupported"
 """The refusal of a command this runtime, as configured, cannot carry out (D7)."""
 
+CONTROLLER_UNBUILT = "controller_unbuilt"
+"""The refusal of a command a non-workflow controller's runs do not support yet (ADR-P32)."""
+
 STOP_CANDIDATE = "resume"
 """The candidate a held run with a pending stop is ended at (recovery's, ADR-P18 D3)."""
 
@@ -179,11 +183,34 @@ class SessionAgent:
     run_extra: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     reentry: ReentrySetting | None = None
     lifetimes: Mapping[str, int] = field(default_factory=lambda: MappingProxyType({}))
+    controller: Controller | None = None
+    """What decides this agent's next step (ADR-P32); None is the workflow controller over
+    ``tree``, the permanent default. Under any other controller ``tree`` is that
+    controller's (the agent controller's ``NO_TREE``), and the session reads no Task tree
+    for the agent: :attr:`task_tree` is None."""
 
     @property
     def name(self) -> str:
         """The agent's name."""
         return self.agent.name
+
+    @property
+    def task_tree(self) -> CompiledTree | None:
+        """The workflow Task tree the session's commands read, or None under another controller."""
+        return self.tree if self.controller is None or self.controller.kind == "workflow" else None
+
+    def approval_view_of(self, run: str | None, instance: str | None) -> Callable[[LogView], Any]:
+        """How an approval's facts view is built for one of this agent's runs (ADR-P32 D6).
+
+        Under the workflow controller, a ``TaskView`` of the approval's instance, or the raw
+        log when there is none, as before the seam; under another controller, the view its
+        ``approval_view`` gives for that actor, the one the request was signed with.
+        """
+        ref = None if run is None or instance is None else InstanceRef.parse(run, instance)
+        controller, tree = self.controller, self.tree
+        if controller is not None and controller.kind != "workflow" and ref is not None:
+            return lambda log: controller.approval_view(log, ref)
+        return lambda log: log if ref is None else TaskView(log, tree, ref)
 
     def setup(
         self,
@@ -226,6 +253,7 @@ class SessionAgent:
             tier=tier or ExecutionTier(),
             lifetimes=self.lifetimes,
             answers=answers or FastAnswers(),
+            controller=self.controller,
             **extra,
         )
 
@@ -371,10 +399,22 @@ class Session:
             agent = self._agent_of_interrupt(command.owner, command.interrupt_id)
             if agent is None:
                 return self._not_found(command, command.interrupt_id)
-            return finalize(self.store, command.owner, command.interrupt_id, tree=agent.tree,
-                            by=command.by, command_id=command.command_id)  # fmt: skip
+            if agent.task_tree is None:
+                why = f"{agent.name}: finalizing a run of its controller is not built yet"
+                return self._refuse(command, "finalize", command.owner, _args(command),
+                                    CONTROLLER_UNBUILT, why)  # fmt: skip
+            return finalize(self.store, command.owner, command.interrupt_id,
+                            tree=agent.task_tree, by=command.by,
+                            command_id=command.command_id)  # fmt: skip
         if isinstance(command, n.Steer):
-            trees = {name: a.tree for name, a in self.agents.items()}
+            if command.instance is not None:
+                ran = self._agent_of_run(load_view(self.store, command.owner), command.run_id)
+                if ran is not None and ran.task_tree is None:
+                    why = f"{ran.name}: steering one instance of its controller is not built yet"
+                    return self._refuse(command, "steer", command.owner, _args(command),
+                                        CONTROLLER_UNBUILT, why)  # fmt: skip
+            trees = {name: a.task_tree for name, a in self.agents.items()
+                     if a.task_tree is not None}  # fmt: skip
             return steer(self.store, command.owner, command.run_id, command.text,
                          trees=trees, ids=self.ids, lane=command.lane,
                          instance=command.instance, by=command.by,
@@ -394,7 +434,7 @@ class Session:
             agent = self._agent_of_interrupt(command.owner, command.review_id)
             return reject_review(self.store, command.owner, command.review_id,
                                  command.card_hash, self.ids,
-                                 tree=None if agent is None else agent.tree,
+                                 tree=None if agent is None else agent.task_tree,
                                  command_id=command.command_id)  # fmt: skip
         if isinstance(command, n.ApplySourceChange):
             return apply_source_change(self.store, command.owner, self._versioned(),
@@ -601,7 +641,7 @@ class Session:
             by=command.by,
             text=command.text,
             answers=dict(command.answers) or None,
-            tree=None if agent is None else agent.tree,
+            tree=None if agent is None else agent.task_tree,
             command_id=command.command_id,
             choices=command.choices,
         )
@@ -659,12 +699,7 @@ class Session:
     def _approval_tools(
         self, agent: SessionAgent, run: str | None, instance: str | None
     ) -> dict[str, ApprovalTool]:
-        tree = agent.tree
-        ref = None if run is None or instance is None else InstanceRef.parse(run, instance)
-
-        def view_of(log: LogView) -> Any:
-            return log if ref is None else TaskView(log, tree, ref)
-
+        view_of = agent.approval_view_of(run, instance)
         return {name: ApprovalTool(spec, view_of=view_of)
                 for name, spec in agent.approval_specs().items()}  # fmt: skip
 
@@ -881,7 +916,21 @@ class Session:
         def definition(entry: OutboxEntry) -> str:
             return hashes.get(entry.tool, "")
 
-        authority = approval_authority(tools, definition)
+        workflow = approval_authority(tools, definition)
+
+        def authority(entry: OutboxEntry, view: LogView, /) -> str | None:
+            # A run under another controller re-checks with the view its approval was
+            # signed with (the controller's approval_view); a workflow run, as before.
+            if entry.approval_id is None:
+                return workflow(entry, view)
+            agent = self._agent_of_run(view, entry.run)
+            if agent is None or agent.task_tree is not None:
+                return workflow(entry, view)
+            found = approvals(view).get(entry.approval_id)
+            instance = None if found is None else found.instance
+            own = self._approval_tools(agent, entry.run, instance)
+            return approval_authority(own, definition)(entry, view)
+
         return OutboxWorker(self.store, owner, self.clock, self.systems, authority=authority)
 
 

@@ -479,6 +479,12 @@ src/aksha/
 │   │   ├── fakes_readers.py                 the fast-class fakes: the decide rules and each kind's schema, general rules
 │   │   ├── fakes_views.py                   how the offline model reads the shared tools' results with the agent's rules
 │   │   └── prompts/                         the instructions and one prompt per Task
+│   ├── notes_triage/                        the agent-controller example (ADR-P32): milestones, no Task tree
+│   │   ├── __init__.py                      what it does, where each part lives
+│   │   ├── agent.py                         AGENT: kinds with cite policies, the milestones, send_counsel_note
+│   │   ├── checks.py                        milestone checks over saved outputs; pure
+│   │   ├── fakes.py                         NotesTriagePolicy: the offline rule-based model, a test double
+│   │   └── prompts/                         the instructions
 │   └── patent/                              the patent-disclosure agent (example)
 │       ├── __init__.py                      what it does and never does
 │       ├── agent.py                         AGENT: kinds, the Task tree, build_agent()

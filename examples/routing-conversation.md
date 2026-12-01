@@ -53,8 +53,8 @@ uploaded 22 input files
 session S-<session>
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
 session S-<session> waiting for route I-0001 (aksha answer I-0001 --agent NAME)
-    asks: Prepare any venture's invention candidates for counsel review from its own papers: extract each mechanism, its contributors and dated disclosures, search and compare prior art, recommend a next step, and send a counsel-review packet only after a person approves it, or research who sells a product, at what price and what customers say, over the person's own inputs: competitors, prices, the dimensions the request names, reviews and needs, every claim cited to a record read?
-    options: patent, research
+    asks: Triage a venture's invention notes for counsel: list each candidate with a cited title, ask the person which matters most, save a cited counsel note on it and send it to counsel only after a person approves, prepare any venture's invention candidates for counsel review from its own papers: extract each mechanism, its contributors and dated disclosures, search and compare prior art, recommend a next step, and send a counsel-review packet only after a person approves it, or research who sells a product, at what price and what customers say, over the person's own inputs: competitors, prices, the dimensions the request names, reviews and needs, every claim cited to a record read?
+    options: notes_triage, patent, research
 (exit code 3)
 ```
 

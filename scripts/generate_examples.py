@@ -1,4 +1,4 @@
-"""Regenerate ``examples/``: real offline runs of both agents through the command line.
+"""Regenerate ``examples/``: real offline runs of the agents through the command line.
 
 Every file under ``examples/`` is written by this script, never by hand. It drives the
 ``aksha`` command exactly as a person would type it, on the synthetic ``stillroom`` world,
@@ -7,6 +7,7 @@ with the rule-based fake models (``AKSHA_MODE=fake``, the default), the world's 
 
     .venv/bin/python scripts/generate_examples.py            # rewrite examples/
     .venv/bin/python scripts/generate_examples.py --out DIR  # write somewhere else
+    .venv/bin/python scripts/generate_examples.py --only routing  # one conversation
 
 Each command's output is copied verbatim, with three substitutions so a rerun gives a
 stable diff: the scratch folder becomes ``<work>``, a random session ID becomes
@@ -50,6 +51,7 @@ ROUTED_RESEARCH = (
     "say about: battery (batter*); setup (install*, cabl*, electrician)?"
 )
 UNCLEAR = "Help me with our sensor."
+TRIAGE_REQUEST = "Triage the invention notes for counsel."
 
 
 # --- running commands and keeping a transcript ------------------------------------------
@@ -248,6 +250,39 @@ def routing(base: Path) -> Session:
     for st in s.steps:
         if "waiting for budget" in st.output and st.shown.split()[1] in ("run", "answer"):
             st.detail = BUDGET_NOTE.strip()
+    return s
+
+
+def agent_controller(base: Path) -> Session:
+    """The agent-controller example, ``notes_triage``: a question, a cited note, a send."""
+    s = make_session(base, "agent-controller")
+    s.run("Copy the synthetic stillroom inputs to a folder of your own",
+          ["example", "stillroom", "inputs"])  # fmt: skip
+    out = s.run(
+        "Ask the notes-triage agent; it reads every note, saves the triage with each title "
+        "cited, and asks which candidate matters most",
+        ["run", "--agent", "notes_triage", "--input", "inputs", TRIAGE_REQUEST],
+    )
+    asked = ident(r"waiting for input \(priority candidate\) (I-\d+)", out)
+    out = s.run(
+        "Name C3; the agent saves the priority cited to that answer, writes the counsel note "
+        "with every point cited, and the send waits for its own approval",
+        ["answer", asked, "C3"],
+    )
+    approval = ident(r"waiting for approval (A-\d+)", out)
+    signature = ident(r"--signature (v1:[0-9a-f]{12})", out)
+    s.run(
+        "Approve the exact send shown; the outbox delivers it once and the stop gate passes",
+        ["approve", approval, "--signature", signature],
+    )
+    ledger = s.work / "mock-counsel" / "mailbox.json"
+    s.steps.append(Step("The mock counsel mailbox holds one delivery, keyed by what it means",
+                        "cat var/mock-counsel/mailbox.json",
+                        clean(ledger.read_text(encoding="utf-8"), s.work), 0))  # fmt: skip
+    s.run("The counsel note: each point cited to its note, the priority to the answer",
+          ["show", "notes_triage.counsel_note"])  # fmt: skip
+    s.run("Where the run stands, read from the event store", ["status"])
+    s.run("Check the event store's hash chain", ["verify"])
     return s
 
 
@@ -634,10 +669,28 @@ def walkthrough(base: Path) -> str:
 # --- main --------------------------------------------------------------------------------
 
 
+def write_routing(base: Path, out: Path) -> None:
+    """Write ``routing-conversation.md`` from a fresh routing session."""
+    (out / "routing-conversation.md").write_text(
+        routing(base).transcript(
+            "Routing: a request with no agent named",
+            "Without `--agent`, the router matches the request against each loaded agent's "
+            "declared purpose. An unclear request gets a route question; a clear one goes "
+            "straight to its agent, and every run line names the agent.",
+            SETUP,
+        )
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Regenerate the examples folder."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--out", type=Path, default=ROOT / "examples")
+    parser.add_argument(
+        "--only",
+        choices=("agent-controller", "routing"),
+        help="only rewrite one conversation (agent-controller- or routing-conversation.md)",
+    )
     parser.add_argument(
         "--summaries",
         action="store_true",
@@ -659,6 +712,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="aksha-examples-") as tmp:
         base = Path(tmp)
+        if args.only in (None, "routing"):
+            write_routing(base, out)
+        if args.only == "routing":
+            print(f"wrote {out / 'routing-conversation.md'}")
+            return 0
+        (out / "agent-controller-conversation.md").write_text(
+            agent_controller(base).transcript(
+                "Agent controller: an example conversation",
+                "The shipped example agent `notes_triage` runs under the agent controller "
+                "([docs/architecture/controllers.md](../docs/architecture/controllers.md)): "
+                "the model chooses each step, and the runtime keeps every guarantee. It reads "
+                "the stillroom invention notes, saves a triage with each title cited, asks the "
+                "person which candidate matters most, saves a counsel note on that candidate "
+                "with every point cited, and sends it to the mock counsel mailbox only after a "
+                "person approves that exact send. A real offline run with its fake model.",
+                SETUP,
+            )
+        )
+        if args.only == "agent-controller":
+            print(f"wrote {out / 'agent-controller-conversation.md'}")
+            return 0
         agents = research_and_patent(base)
         split = next(i for i, st in enumerate(agents.steps) if "patent" in st.shown.split()[:4])
         research = Session(agents.work, agents.env, agents.steps[:split])
@@ -686,16 +760,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         save_outputs(agents, out)
-        routed = routing(base)
-        (out / "routing-conversation.md").write_text(
-            routed.transcript(
-                "Routing: a request with no agent named",
-                "Without `--agent`, the router matches the request against each loaded agent's "
-                "declared purpose. An unclear request gets a route question; a clear one goes "
-                "straight to its agent, and every run line names the agent.",
-                SETUP,
-            )
-        )
         text = walkthrough(base)
         (out / "change-and-recovery.md").write_text(text)
         (out / "outputs" / "demo-report.json").write_text((base / "demo-report.json").read_text())
