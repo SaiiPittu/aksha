@@ -1,5 +1,5 @@
 import {
-  Activity, Braces, Code2, FileCode2, FileText, Frame, Globe, GitCompareArrows, Image, LayoutDashboard, Puzzle, Sheet, FileType2,
+  Activity, Braces, Code2, FileCode2, FileText, Frame, Globe, GitCompareArrows, Image, LayoutDashboard, Puzzle, ScrollText, Sheet, FileType2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Status, ViewKind, ViewRef } from "@/features/session/types"
@@ -26,13 +26,14 @@ export function ViewIcon({ kind, className }: { kind: ViewKind; className?: stri
     case "image": return <Image className={c} />
     case "text": return <FileCode2 className={c} />
     case "json": return <Braces className={c} />
+    case "document": return <ScrollText className={c} />
     default: return <Puzzle className={c} />
   }
 }
 
 export const kindLabel = (k: ViewKind) =>
   ({ pdf: "PDF", json: "JSON", markdown: "Markdown", table: "Table", diff: "Diff", web: "Web page", embed: "Embed", html: "HTML page",
-     "ui-spec": "View", trace: "Trace", image: "Image", text: "Text" } as Record<string, string>)[k] ?? k.replace("plugin:", "Plugin · ")
+     "ui-spec": "View", trace: "Trace", image: "Image", text: "Text", document: "Document" } as Record<string, string>)[k] ?? k.replace("plugin:", "Plugin · ")
 
 export const fmtMs = (ms?: number) => ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
 

@@ -1,0 +1,237 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "counts": {
+      "complete": 2,
+      "missing": 3,
+      "needs_counsel_confirmation": 6
+    },
+    "fields": [
+      {
+        "field": "working_title",
+        "required": true,
+        "source": "input/notes/C1-self-calibration.md",
+        "status": "complete",
+        "value": "Engineering note: self-calibrating thermal baseline"
+      },
+      {
+        "counsel_question": "Counsel to confirm.",
+        "field": "applicant",
+        "required": true,
+        "status": "needs_counsel_confirmation",
+        "value": null
+      },
+      {
+        "counsel_question": "Who are the inventors?",
+        "field": "proposed_inventors",
+        "required": true,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          "Asha Rao",
+          "Daniel Sato",
+          "Dr. Wei Lin",
+          "Ravi Menon"
+        ]
+      },
+      {
+        "counsel_question": "Counsel to confirm.",
+        "field": "ownership_and_assignments",
+        "required": true,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          "employment, standard IP assignment",
+          "employment, standard IP assignment",
+          "consulting agreement CA-2025-11, effective 2025-12-01",
+          "founder, IP assignment"
+        ]
+      },
+      {
+        "counsel_question": "Counsel to confirm.",
+        "field": "outside_party_agreements",
+        "required": true,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          "CA-2025-11"
+        ]
+      },
+      {
+        "counsel_question": "Counsel to confirm.",
+        "field": "earlier_public_disclosures",
+        "required": true,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          "DISC-01"
+        ]
+      },
+      {
+        "field": "related_applications",
+        "required": false,
+        "status": "missing",
+        "value": null
+      },
+      {
+        "field": "priority_claims",
+        "required": false,
+        "status": "missing",
+        "value": null
+      },
+      {
+        "counsel_question": "Counsel to confirm.",
+        "field": "jurisdictions_of_interest",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": null
+      },
+      {
+        "field": "representative",
+        "required": false,
+        "status": "missing",
+        "value": null
+      },
+      {
+        "field": "attachments",
+        "required": true,
+        "status": "complete",
+        "value": {
+          "comparison": "patent.comparison/C1@v2"
+        }
+      }
+    ],
+    "file": "input/templates/filing-information-worksheet.md",
+    "form": "Filing-information worksheet (blank, mock)",
+    "template": "filing-information-worksheet",
+    "template_version": "sha256:fff7f066b2beb8b77032cad5dbe51cbe54a9b44b982fe79af6380610adb8f9f2"
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "C1~filing-information-worksheet",
+  "kind": "patent.form",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.comparison/C1",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.extraction/C1",
+      "kind": "artifact",
+      "version": "v3"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.prior_art/C1",
+      "kind": "artifact",
+      "version": "v3"
+    },
+    {
+      "id": "patent.recommendation/C1",
+      "kind": "artifact",
+      "version": "v3"
+    },
+    {
+      "id": "patent.list_inputs?{\"kinds\":[\"contributor_record\",\"disclosure_record\",\"meeting_notes\",\"other\"]}",
+      "kind": "query",
+      "version": "q-eb35ce133bf6ec32"
+    },
+    {
+      "id": "patent.list_inputs?{\"kinds\":[\"form_template\"]}",
+      "kind": "query",
+      "version": "q-a0d3fd7faf5364c6"
+    },
+    {
+      "id": "definitions/patent/doc_kind",
+      "kind": "record",
+      "version": "def-efc1650b61a8d048"
+    },
+    {
+      "id": "definitions/patent/template_fields",
+      "kind": "record",
+      "version": "def-675d9806af0f5141"
+    },
+    {
+      "id": "input/contributors/records.csv",
+      "kind": "record",
+      "version": "sha256:d1ce108b57c81034837697c16fc99781146af776bf853f2ff8ebf8cfe743cfaf"
+    },
+    {
+      "id": "input/disclosures/2026-03-10-trade-show-demo.md",
+      "kind": "record",
+      "version": "sha256:775186a438728fbc63861d94333cd8ed5e12ed1ac6631b5b67048f8867f85e14"
+    },
+    {
+      "id": "input/disclosures/history.csv",
+      "kind": "record",
+      "version": "sha256:6c91045336751df068c7a0903ccdf06d4c83649c12b78bd27d791e6bebcecca3"
+    },
+    {
+      "id": "input/notes/C1-self-calibration.md",
+      "kind": "record",
+      "version": "sha256:b1b27384c23e9630c972e004bed48d86cfdb5145632ee8949bb0c085262fc39d"
+    },
+    {
+      "id": "input/notes/C2-sensor-placement.md",
+      "kind": "record",
+      "version": "sha256:ff934a2519030660503e1acdb02c27685b98bcfebb5cba374041881188c41c0d"
+    },
+    {
+      "id": "input/notes/C3-privacy-preserving-coordination.md",
+      "kind": "record",
+      "version": "sha256:dd3cfd1514b565bdb57316928a281c85499e1ea49918c0b4a301ad9a5b51fa0a"
+    },
+    {
+      "id": "input/notes/C4-battery-saving-sampling.md",
+      "kind": "record",
+      "version": "sha256:5bdd052eee4d46aef1a74855f96ecb93eccdf12e771165a0a802c85b636d82bd"
+    },
+    {
+      "id": "input/priorities/business-priorities.md",
+      "kind": "record",
+      "version": "sha256:06a12180fa5354dc98a9ea662ed4513def726fdaf2507f71e8e7eac0d53f19bd"
+    },
+    {
+      "id": "input/reviews/reviews.json",
+      "kind": "record",
+      "version": "sha256:cc78a9b3a24669a13dc2c53a8c57087e9bef9221ab8dec6fe0fa1b361c5dd028"
+    },
+    {
+      "id": "input/templates/filing-information-worksheet.md",
+      "kind": "record",
+      "version": "sha256:fff7f066b2beb8b77032cad5dbe51cbe54a9b44b982fe79af6380610adb8f9f2"
+    },
+    {
+      "id": "input/templates/invention-disclosure-form.md",
+      "kind": "record",
+      "version": "sha256:91b3338bc119906f1c3e2151c54988ff3a961ebd03ec3528cbabb5e6aeb29451"
+    },
+    {
+      "id": "input/tiny.pdf",
+      "kind": "record",
+      "version": "sha256:c3c54e64de88ff8822053f457d14f2b275db93130e0014a40b7767600a3ab288"
+    },
+    {
+      "id": "clock",
+      "kind": "time",
+      "version": "2026-12-01"
+    }
+  ],
+  "ref": "patent.form/C1~filing-information-worksheet@v3",
+  "run": "R-0004",
+  "saved_at": "2026-12-01T08:18:54.259310Z",
+  "version": 3,
+  "versions": [
+    1,
+    2,
+    3
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "prepare"
+  }
+}

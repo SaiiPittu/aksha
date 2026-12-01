@@ -1,0 +1,129 @@
+{
+  "citations": [
+    {
+      "form": "span",
+      "n": 0,
+      "pointer": "/candidates/0/title/cite",
+      "quote": "# Engineering note: self-calibrating thermal baseline",
+      "record_id": "input/notes/C1-self-calibration.md",
+      "target": "EX-0009"
+    },
+    {
+      "form": "span",
+      "n": 1,
+      "pointer": "/candidates/1/title/cite",
+      "quote": "# Engineering note: placement planner for ceiling units",
+      "record_id": "input/notes/C2-sensor-placement.md",
+      "target": "EX-0057"
+    },
+    {
+      "form": "span",
+      "n": 2,
+      "pointer": "/candidates/2/title/cite",
+      "quote": "# Engineering note: counting across overlapping units without images",
+      "record_id": "input/notes/C3-privacy-preserving-coordination.md",
+      "target": "EX-0093"
+    },
+    {
+      "form": "span",
+      "n": 3,
+      "pointer": "/candidates/3/title/cite",
+      "quote": "# Engineering note: event-driven sampling for a two-year battery",
+      "record_id": "input/notes/C4-battery-saving-sampling.md",
+      "target": "EX-0132"
+    }
+  ],
+  "content": {
+    "candidates": [
+      {
+        "code": "C1",
+        "title": {
+          "cite": {
+            "quote": "# Engineering note: self-calibrating thermal baseline",
+            "span": "EX-0009"
+          },
+          "value": "Engineering note: self-calibrating thermal baseline"
+        }
+      },
+      {
+        "code": "C2",
+        "title": {
+          "cite": {
+            "quote": "# Engineering note: placement planner for ceiling units",
+            "span": "EX-0057"
+          },
+          "value": "Engineering note: placement planner for ceiling units"
+        }
+      },
+      {
+        "code": "C3",
+        "title": {
+          "cite": {
+            "quote": "# Engineering note: counting across overlapping units without images",
+            "span": "EX-0093"
+          },
+          "value": "Engineering note: counting across overlapping units without images"
+        }
+      },
+      {
+        "code": "C4",
+        "title": {
+          "cite": {
+            "quote": "# Engineering note: event-driven sampling for a two-year battery",
+            "span": "EX-0132"
+          },
+          "value": "Engineering note: event-driven sampling for a two-year battery"
+        }
+      }
+    ]
+  },
+  "current": true,
+  "freshness": "current",
+  "key": null,
+  "kind": "notes_triage.triage",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "notes_triage.list_inputs?{}",
+      "kind": "query",
+      "version": "q-240c11359a37eebe"
+    },
+    {
+      "id": "input/notes/C1-self-calibration.md",
+      "kind": "record",
+      "version": "sha256:b1b27384c23e9630c972e004bed48d86cfdb5145632ee8949bb0c085262fc39d"
+    },
+    {
+      "id": "input/notes/C2-sensor-placement.md",
+      "kind": "record",
+      "version": "sha256:ff934a2519030660503e1acdb02c27685b98bcfebb5cba374041881188c41c0d"
+    },
+    {
+      "id": "input/notes/C3-privacy-preserving-coordination.md",
+      "kind": "record",
+      "version": "sha256:dd3cfd1514b565bdb57316928a281c85499e1ea49918c0b4a301ad9a5b51fa0a"
+    },
+    {
+      "id": "input/notes/C4-battery-saving-sampling.md",
+      "kind": "record",
+      "version": "sha256:5bdd052eee4d46aef1a74855f96ecb93eccdf12e771165a0a802c85b636d82bd"
+    },
+    {
+      "id": "clock",
+      "kind": "time",
+      "version": "2026-12-01"
+    }
+  ],
+  "ref": "notes_triage.triage@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:18:11.499543Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "notes_triage",
+    "task_path": "triage"
+  }
+}

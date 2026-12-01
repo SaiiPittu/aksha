@@ -1,0 +1,171 @@
+{
+  "citations": [],
+  "content": {
+    "candidates": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "coverage": [
+      {
+        "coverage": {
+          "count": 4,
+          "scope": {
+            "query": "patent.list_inputs?{\"kinds\":[\"invention_disclosure\",\"meeting_notes\",\"other\"]}"
+          },
+          "statement": "every invention candidate the inputs hold"
+        }
+      },
+      {
+        "coverage": {
+          "count": 2,
+          "scope": {
+            "query": "patent.list_inputs?{\"kinds\":[\"form_template\"]}"
+          },
+          "statement": "every blank form the inputs hold"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "candidate": "C1",
+        "file": "input/notes/C1-self-calibration.md",
+        "title": "Engineering note: self-calibrating thermal baseline"
+      },
+      {
+        "candidate": "C2",
+        "file": "input/notes/C2-sensor-placement.md",
+        "title": "Engineering note: placement planner for ceiling units"
+      },
+      {
+        "candidate": "C3",
+        "file": "input/notes/C3-privacy-preserving-coordination.md",
+        "title": "Engineering note: counting across overlapping units without images"
+      },
+      {
+        "candidate": "C4",
+        "file": "input/notes/C4-battery-saving-sampling.md",
+        "title": "Engineering note: event-driven sampling for a two-year battery"
+      }
+    ],
+    "plan": {
+      "candidates": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "fill_forms": true,
+      "forms": [],
+      "prior_art": true,
+      "priority_cutoff": 2,
+      "send": true
+    },
+    "unread": [
+      {
+        "file": "input/reviews/reviews.json",
+        "holds": "read; no invention recognised in it"
+      },
+      {
+        "file": "input/tiny.pdf",
+        "holds": "read; no invention recognised in it"
+      }
+    ]
+  },
+  "current": true,
+  "freshness": "current",
+  "key": null,
+  "kind": "patent.portfolio",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.list_inputs?{\"kinds\":[\"form_template\"]}",
+      "kind": "query",
+      "version": "q-a0d3fd7faf5364c6"
+    },
+    {
+      "id": "patent.list_inputs?{\"kinds\":[\"invention_disclosure\",\"meeting_notes\",\"other\"]}",
+      "kind": "query",
+      "version": "q-1599da23c37e2a10"
+    },
+    {
+      "id": "definitions/patent/doc_kind",
+      "kind": "record",
+      "version": "def-efc1650b61a8d048"
+    },
+    {
+      "id": "definitions/patent/template_fields",
+      "kind": "record",
+      "version": "def-675d9806af0f5141"
+    },
+    {
+      "id": "input/disclosures/2026-03-10-trade-show-demo.md",
+      "kind": "record",
+      "version": "sha256:775186a438728fbc63861d94333cd8ed5e12ed1ac6631b5b67048f8867f85e14"
+    },
+    {
+      "id": "input/notes/C1-self-calibration.md",
+      "kind": "record",
+      "version": "sha256:b1b27384c23e9630c972e004bed48d86cfdb5145632ee8949bb0c085262fc39d"
+    },
+    {
+      "id": "input/notes/C2-sensor-placement.md",
+      "kind": "record",
+      "version": "sha256:ff934a2519030660503e1acdb02c27685b98bcfebb5cba374041881188c41c0d"
+    },
+    {
+      "id": "input/notes/C3-privacy-preserving-coordination.md",
+      "kind": "record",
+      "version": "sha256:dd3cfd1514b565bdb57316928a281c85499e1ea49918c0b4a301ad9a5b51fa0a"
+    },
+    {
+      "id": "input/notes/C4-battery-saving-sampling.md",
+      "kind": "record",
+      "version": "sha256:5bdd052eee4d46aef1a74855f96ecb93eccdf12e771165a0a802c85b636d82bd"
+    },
+    {
+      "id": "input/priorities/business-priorities.md",
+      "kind": "record",
+      "version": "sha256:06a12180fa5354dc98a9ea662ed4513def726fdaf2507f71e8e7eac0d53f19bd"
+    },
+    {
+      "id": "input/reviews/reviews.json",
+      "kind": "record",
+      "version": "sha256:cc78a9b3a24669a13dc2c53a8c57087e9bef9221ab8dec6fe0fa1b361c5dd028"
+    },
+    {
+      "id": "input/templates/filing-information-worksheet.md",
+      "kind": "record",
+      "version": "sha256:fff7f066b2beb8b77032cad5dbe51cbe54a9b44b982fe79af6380610adb8f9f2"
+    },
+    {
+      "id": "input/templates/invention-disclosure-form.md",
+      "kind": "record",
+      "version": "sha256:91b3338bc119906f1c3e2151c54988ff3a961ebd03ec3528cbabb5e6aeb29451"
+    },
+    {
+      "id": "input/tiny.pdf",
+      "kind": "record",
+      "version": "sha256:c3c54e64de88ff8822053f457d14f2b275db93130e0014a40b7767600a3ab288"
+    },
+    {
+      "id": "clock",
+      "kind": "time",
+      "version": "2026-12-01"
+    }
+  ],
+  "ref": "patent.portfolio@v2",
+  "run": "R-0004",
+  "saved_at": "2026-12-01T08:18:02.141703Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "scope"
+  }
+}

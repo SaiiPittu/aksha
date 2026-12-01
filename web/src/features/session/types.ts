@@ -4,11 +4,13 @@
 // `SessionState`; the screens only read it. Nothing here knows about the wire: the
 // reducer maps runtime events into these shapes.
 
+import type { ArtifactMeta, Block } from "@/app/views/document/types"
+
 export type Status = "wait" | "run" | "ok" | "bad" | "idle"
 
 export type ViewKind =
   | "markdown" | "pdf" | "text" | "json" | "table" | "diff" | "image"
-  | "web" | "embed" | "html" | "ui-spec" | "trace" | `plugin:${string}`
+  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | `plugin:${string}`
 
 /** Anything the view panel can open: an input file, an artifact, a URL, a citation, a tool result, a run. */
 export interface ViewRef {
@@ -33,6 +35,10 @@ export interface ViewRef {
   text?: { language: string; body: string }
   /** Parsed JSON content (an artifact or a .json input). */
   json?: unknown
+  /** An artifact's read response beside its content (header, cite chips). */
+  artifact?: ArtifactMeta
+  /** A block document the server expanded; without it the shell's generic expander builds one. */
+  document?: Block[]
   table?: { columns: string[]; rows: (string | number)[][]; provenance?: Record<string, string> }
   diff?: { mode: "text" | "table"; before: string; after: string; label: string }
   url?: string

@@ -49,7 +49,8 @@ src/
   app/
     auth/              sign in, sign up, invite, try, gates, claim and save dialogs
     chat/              chat screen, parts, interrupt cards, composer, chat route
-    panel/ views/      the view panel and its renderers by view kind
+    panel/ views/      the view panel and its renderers by view kind; views/document/ turns an
+                       artifact's JSON into a readable block document (Rendered | Raw JSON)
     settings/          profile, members, invites, tokens, audit, runtime
     pages/             inbox, sessions, files (over the reads API), evals
     shell/             app shell, banners, status chips, small shared pieces

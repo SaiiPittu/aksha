@@ -1,0 +1,108 @@
+// The block document: a small, closed vocabulary the shell renders for any artifact.
+// Content becomes blocks through the generic expander (generic.ts) today; a per-kind view
+// spec expanded on the server can produce the same blocks later. Every text field is
+// plain text: no block renders Markdown or HTML from content, and nothing is auto-linked.
+
+export type Tone = "info" | "warn" | "danger" | "success" | "muted"
+
+/** The source behind a value, as the content states it. */
+export interface Cite {
+  type: "cite"
+  /** The Citations tab number when the cite is bound to this version. */
+  n?: number
+  form: "span" | "artifact" | "file" | "statement"
+  quote?: string
+  /** The span id (`EX-0012`) or the statement id. */
+  target?: string
+  /** The record the span came from: an input path (`input/notes/a.md`) or a web page (`web/host/path`). */
+  recordId?: string
+  artifact?: string
+  path?: string
+  file?: string
+  /** The cited value, marked inside the quote on hover. */
+  highlight?: string
+}
+
+export type Inline =
+  | { type: "text"; text: string; strong?: boolean; muted?: boolean; mono?: boolean; /** Starts a new line (stacked entries in a cell). */ newline?: boolean }
+  | { type: "pill"; text: string; tone?: Tone; icon?: string }
+  | Cite
+  | { type: "ref"; ref: string; label?: string }
+  | { type: "file"; path: string }
+  | { type: "date"; iso: string; relative?: boolean }
+
+export type Status = "complete" | "missing" | "needs_counsel_confirmation" | "not_checked"
+
+export interface DocHeaderBlock {
+  type: "doc_header"; title: string; subtitle?: string; kind: string; ref?: string; version?: string; versions?: number
+  freshness?: string; writer?: { agent?: string; task_path?: string }; saved_at?: string; run?: string
+}
+export interface HeadingBlock { type: "heading"; text: string; level: 2 | 3; count?: number }
+export interface ParagraphBlock { type: "paragraph"; text: Inline[]; tone?: "normal" | "muted" }
+export interface PullQuoteBlock { type: "pull_quote"; text: string; cite?: Inline[]; pill?: Inline }
+export interface PropertiesBlock { type: "properties"; rows: { label: string; value: Inline[]; provenance?: Inline[] }[] }
+export interface StatStripBlock { type: "stat_strip"; items: { label: string; value: string; tone?: Tone }[] }
+export interface ProgressBlock { type: "progress"; segments: { label: string; count: number; tone: Tone }[] }
+export interface CalloutBlock { type: "callout"; tone: Tone; title: string; body?: Block[]; icon?: string }
+export interface ListBlock { type: "list"; items: Inline[][]; ordered?: boolean; checklist?: boolean }
+export interface FieldListBlock {
+  type: "field_list"
+  fields: { label: string; value: Inline[]; blocks?: Block[]; status?: string; required?: boolean; note?: Inline[]; source?: Inline[] }[]
+}
+export interface TableBlock {
+  type: "table"
+  columns: { id: string; label: string; sticky?: boolean; width?: string }[]
+  rows: { cells: Record<string, Inline[]>; href?: string }[]
+  caption?: string
+  narrow: "cards" | "scroll"
+}
+export interface CardsBlock { type: "cards"; items: { title: Inline[]; meta?: Inline[]; body: Block[]; href?: string }[]; layout: "gallery" | "list" }
+export interface QuoteListBlock { type: "quote_list"; quotes: { text: string; meta?: string[]; cite?: Cite }[]; show: number }
+export interface ClaimBlock { type: "claim"; text: string; label: "fact" | "inference" | string; evidence: Cite[] }
+export interface EntryLineBlock {
+  type: "entry_line"; value: string; label?: string; date?: string; page?: string; cite?: Cite; from_artifact?: string
+  /** A short muted line under the value (a price's item and terms). */
+  note?: string
+}
+export interface UnknownBlock { type: "unknown"; question: string; reason?: string; cite?: Cite }
+export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; patent?: boolean }
+export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string }[] }
+export interface StateGridBlock {
+  type: "state_grid"
+  rows: { id: string; label: string }[]
+  cols: { id: string; label: string; starred?: boolean }[]
+  cells: Record<string, Record<string, { state: string; detail?: Block[] }>>
+  legend?: boolean
+  row_flag?: string
+}
+export interface DiffSummaryBlock {
+  type: "diff_summary"
+  reasons: { label: string; from: string; to: string; href?: string }[]
+  ref_bumps: number
+  groups: { title: string; changes: { label: string; old: Inline[]; new: Inline[] }[] }[]
+  truncated?: { shown: number; total: number }
+}
+export interface SectionBlock { type: "section"; title: string; collapsed?: boolean; count?: number; children: Block[] }
+export interface RawHintBlock { type: "raw_hint"; pointer: string }
+
+export type Block =
+  | DocHeaderBlock | HeadingBlock | ParagraphBlock | PullQuoteBlock | PropertiesBlock | StatStripBlock | ProgressBlock
+  | CalloutBlock | ListBlock | FieldListBlock | TableBlock | CardsBlock | QuoteListBlock | ClaimBlock | EntryLineBlock
+  | UnknownBlock | AbsenceBlock | TimelineBlock | StateGridBlock | DiffSummaryBlock | SectionBlock | RawHintBlock
+
+export type BlockType = Block["type"]
+
+/** What the expander knows about the artifact beside its content (the read response). */
+export interface ArtifactMeta {
+  kind: string
+  key?: string
+  ref?: string
+  version?: number
+  versions?: number
+  freshness?: string
+  writer?: { agent?: string; task_path?: string }
+  savedAt?: string
+  run?: string
+  /** Bound citations: content pointer → number and source record. */
+  citations?: { pointer?: string; n: number; recordId?: string; target?: string; quote?: string; form?: string }[]
+}

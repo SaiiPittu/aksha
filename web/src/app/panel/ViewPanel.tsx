@@ -306,7 +306,7 @@ export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, 
             : tab === "citations"
               ? <CitationList cites={cites} />
               : loaded?.loading ? <Loading what={view.title} />
-                : <ViewRenderer key={`${view.id}|${shown}`} view={full} wide={mode === "fullscreen"} />}
+                : <ViewRenderer key={`${view.id}|${shown}`} view={full} wide={mode === "fullscreen"} onOpen={openTab} />}
       </div>
     </aside>
   )

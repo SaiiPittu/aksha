@@ -1,0 +1,200 @@
+{
+  "citations": [
+    {
+      "form": "span",
+      "n": 0,
+      "pointer": "/prices/0/cite",
+      "quote": "USD 189 per unit",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0196"
+    },
+    {
+      "form": "span",
+      "n": 1,
+      "pointer": "/prices/1/cite",
+      "quote": "USD 5 per counter per month",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0200"
+    },
+    {
+      "form": "span",
+      "n": 2,
+      "pointer": "/cells/battery_life/0/cite",
+      "quote": "Up to 7 years of battery life. Install it and forget it.",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0188"
+    },
+    {
+      "form": "span",
+      "n": 3,
+      "pointer": "/cells/battery_life/1/cite",
+      "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0208"
+    },
+    {
+      "form": "span",
+      "n": 4,
+      "pointer": "/cells/power/0/cite",
+      "quote": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered.",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0187"
+    },
+    {
+      "form": "span",
+      "n": 5,
+      "pointer": "/cells/power/1/cite",
+      "quote": "2 x AA lithium",
+      "record_id": "web/tallyway.example/product",
+      "target": "EX-0211"
+    }
+  ],
+  "content": {
+    "cells": {
+      "battery_life": [
+        {
+          "cite": {
+            "quote": "Up to 7 years of battery life. Install it and forget it.",
+            "span": "EX-0188"
+          },
+          "label": "vendor_claim",
+          "passage": "claim",
+          "published": "2026-08-21",
+          "record": "web/tallyway.example/product",
+          "value": "Up to 7 years of battery life. Install it and forget it."
+        },
+        {
+          "cite": {
+            "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+            "span": "EX-0208"
+          },
+          "label": "fact",
+          "passage": "spec",
+          "published": "2026-08-21",
+          "record": "web/tallyway.example/product",
+          "value": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)"
+        }
+      ],
+      "power": [
+        {
+          "cite": {
+            "quote": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered.",
+            "span": "EX-0187"
+          },
+          "label": "fact",
+          "passage": "text",
+          "published": "2026-08-21",
+          "record": "web/tallyway.example/product",
+          "value": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered."
+        },
+        {
+          "cite": {
+            "quote": "2 x AA lithium",
+            "span": "EX-0211"
+          },
+          "label": "fact",
+          "passage": "spec",
+          "published": "2026-08-21",
+          "record": "web/tallyway.example/product",
+          "value": "2 x AA lithium"
+        }
+      ],
+      "privacy": [
+        {
+          "unknown": {
+            "checked": [
+              "record:web/tallyway.example/product@sha256:babd2c62d03529e763af01301a1b9585566967dc75625be8a7cd2bd54316c4b7"
+            ],
+            "question": "What does Tallyway state about privacy? Its pages do not say.",
+            "reason": "not_found"
+          }
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "c05-tallyway",
+    "name": "Tallyway",
+    "pages": [
+      {
+        "published": "2026-08-21",
+        "record": "web/tallyway.example/product",
+        "url": "https://tallyway.example/product"
+      }
+    ],
+    "price_notes": [],
+    "prices": [
+      {
+        "cite": {
+          "quote": "USD 189 per unit",
+          "span": "EX-0196"
+        },
+        "currency": "USD",
+        "item": "Tallyway Beam counter",
+        "label": "fact",
+        "number": "189",
+        "passage": "price",
+        "per": "unit",
+        "published": "2026-08-21",
+        "record": "web/tallyway.example/product",
+        "terms": "one-off",
+        "value": "189"
+      },
+      {
+        "cite": {
+          "quote": "USD 5 per counter per month",
+          "span": "EX-0200"
+        },
+        "currency": "USD",
+        "item": "Cloud dashboard",
+        "label": "fact",
+        "number": "5",
+        "passage": "price",
+        "per": "counter per month",
+        "published": "2026-08-21",
+        "record": "web/tallyway.example/product",
+        "terms": "billed annually",
+        "value": "5"
+      }
+    ]
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "c05-tallyway",
+  "kind": "research.profile",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "research.competitors",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "definitions/research/doc_kind",
+      "kind": "record",
+      "version": "def-4f2959d8a24f26e8"
+    },
+    {
+      "id": "definitions/research/page_facts",
+      "kind": "record",
+      "version": "def-533736fc5eab63ad"
+    },
+    {
+      "id": "web/tallyway.example/product",
+      "kind": "record",
+      "version": "sha256:babd2c62d03529e763af01301a1b9585566967dc75625be8a7cd2bd54316c4b7"
+    }
+  ],
+  "ref": "research.profile/c05-tallyway@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:11:23.962165Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "research",
+    "task_path": "evidence"
+  }
+}

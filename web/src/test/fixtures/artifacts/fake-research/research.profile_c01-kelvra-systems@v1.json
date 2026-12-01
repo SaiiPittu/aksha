@@ -1,0 +1,181 @@
+{
+  "citations": [
+    {
+      "form": "span",
+      "n": 0,
+      "pointer": "/prices/0/cite",
+      "quote": "EUR 249 per unit",
+      "record_id": "web/kelvra.example/product",
+      "target": "EX-0064"
+    },
+    {
+      "form": "span",
+      "n": 1,
+      "pointer": "/prices/1/cite",
+      "quote": "EUR 6 per sensor per month",
+      "record_id": "web/kelvra.example/product",
+      "target": "EX-0068"
+    },
+    {
+      "form": "span",
+      "n": 2,
+      "pointer": "/cells/power/0/cite",
+      "quote": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted.",
+      "record_id": "web/kelvra.example/product",
+      "target": "EX-0056"
+    },
+    {
+      "form": "span",
+      "n": 3,
+      "pointer": "/cells/power/1/cite",
+      "quote": "Installation requires a PoE cable run to every sensor.",
+      "record_id": "web/kelvra.example/product",
+      "target": "EX-0072"
+    },
+    {
+      "form": "span",
+      "n": 4,
+      "pointer": "/cells/privacy/0/cite",
+      "quote": "Thermal only. The sensor cannot capture faces or identities.",
+      "record_id": "web/kelvra.example/product",
+      "target": "EX-0071"
+    }
+  ],
+  "content": {
+    "cells": {
+      "battery_life": [
+        {
+          "unknown": {
+            "checked": [
+              "record:web/kelvra.example/product@sha256:7e7f12b6916ae8f584237a64bcfc7336506aab6f01c25720252a4c382409094b"
+            ],
+            "question": "What does Kelvra Systems state about battery life? Its pages do not say.",
+            "reason": "not_found"
+          }
+        }
+      ],
+      "power": [
+        {
+          "cite": {
+            "quote": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted.",
+            "span": "EX-0056"
+          },
+          "label": "fact",
+          "passage": "text",
+          "published": "2026-10-14",
+          "record": "web/kelvra.example/product",
+          "value": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted."
+        },
+        {
+          "cite": {
+            "quote": "Installation requires a PoE cable run to every sensor.",
+            "span": "EX-0072"
+          },
+          "label": "fact",
+          "passage": "text",
+          "published": "2026-10-14",
+          "record": "web/kelvra.example/product",
+          "value": "Installation requires a PoE cable run to every sensor."
+        }
+      ],
+      "privacy": [
+        {
+          "cite": {
+            "quote": "Thermal only. The sensor cannot capture faces or identities.",
+            "span": "EX-0071"
+          },
+          "label": "fact",
+          "passage": "text",
+          "published": "2026-10-14",
+          "record": "web/kelvra.example/product",
+          "value": "Thermal only. The sensor cannot capture faces or identities."
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "c01-kelvra-systems",
+    "name": "Kelvra Systems",
+    "pages": [
+      {
+        "published": "2026-10-14",
+        "record": "web/kelvra.example/product",
+        "url": "https://kelvra.example/product"
+      }
+    ],
+    "price_notes": [],
+    "prices": [
+      {
+        "cite": {
+          "quote": "EUR 249 per unit",
+          "span": "EX-0064"
+        },
+        "currency": "EUR",
+        "item": "Kelvra TS-32 sensor",
+        "label": "fact",
+        "number": "249",
+        "passage": "price",
+        "per": "unit",
+        "published": "2026-10-14",
+        "record": "web/kelvra.example/product",
+        "terms": "one-off",
+        "value": "249"
+      },
+      {
+        "cite": {
+          "quote": "EUR 6 per sensor per month",
+          "span": "EX-0068"
+        },
+        "currency": "EUR",
+        "item": "Workplace analytics",
+        "label": "fact",
+        "number": "6",
+        "passage": "price",
+        "per": "sensor per month",
+        "published": "2026-10-14",
+        "record": "web/kelvra.example/product",
+        "terms": "billed annually",
+        "value": "6"
+      }
+    ]
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "c01-kelvra-systems",
+  "kind": "research.profile",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "research.competitors",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "definitions/research/doc_kind",
+      "kind": "record",
+      "version": "def-4f2959d8a24f26e8"
+    },
+    {
+      "id": "definitions/research/page_facts",
+      "kind": "record",
+      "version": "def-533736fc5eab63ad"
+    },
+    {
+      "id": "web/kelvra.example/product",
+      "kind": "record",
+      "version": "sha256:7e7f12b6916ae8f584237a64bcfc7336506aab6f01c25720252a4c382409094b"
+    }
+  ],
+  "ref": "research.profile/c01-kelvra-systems@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:11:23.246321Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "research",
+    "task_path": "evidence"
+  }
+}

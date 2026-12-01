@@ -1,0 +1,59 @@
+{
+  "citations": [],
+  "content": {
+    "based_on": [
+      "patent.extraction/C4@v2",
+      "patent.comparison/C4@v1"
+    ],
+    "business_importance": {
+      "from_research": "unknown",
+      "note": "Research outputs support business importance only; they are not evidence of technical novelty or prior art.",
+      "research": [],
+      "summary": "business priority 2; business importance from research: unknown"
+    },
+    "candidate": "C4",
+    "next_action": "collect_more_evidence",
+    "risks": [
+      "own public disclosure DISC-03 on 2026-06-02 (blog post)",
+      "undated disclosure DISC-04 (investor update email)"
+    ],
+    "rule": "R3",
+    "why": "business priority 2; implementation: prototype; B4 not found in any family searched",
+    "would_change_if": "counsel's view of the public disclosure, and an element no family shows"
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "C4",
+  "kind": "patent.recommendation",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.comparison/C4",
+      "kind": "artifact",
+      "version": "v1"
+    },
+    {
+      "id": "patent.extraction/C4",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v2"
+    }
+  ],
+  "ref": "patent.recommendation/C4@v2",
+  "run": "R-0004",
+  "saved_at": "2026-12-01T08:18:50.187097Z",
+  "version": 2,
+  "versions": [
+    1,
+    2
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "candidate/deep/recommend"
+  }
+}

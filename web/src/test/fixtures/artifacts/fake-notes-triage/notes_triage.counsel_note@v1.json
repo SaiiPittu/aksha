@@ -1,0 +1,108 @@
+{
+  "citations": [
+    {
+      "form": "span",
+      "n": 0,
+      "pointer": "/points/0/cite",
+      "quote": "Large rooms need two units with overlapping views. A person in the overlap is seen by both, and adding the counts double-counts. Sending both heat images to a server to merge them would move raw sensor data off the device.",
+      "record_id": "input/notes/C3-privacy-preserving-coordination.md",
+      "target": "EX-0097"
+    },
+    {
+      "form": "span",
+      "n": 1,
+      "pointer": "/points/1/cite",
+      "quote": "Each unit processes frames on the device and outputs counts only; no frame ever leaves the unit.",
+      "record_id": "input/notes/C3-privacy-preserving-coordination.md",
+      "target": "EX-0100"
+    },
+    {
+      "form": "statement",
+      "n": 2,
+      "pointer": "/priority/cite",
+      "quote": null,
+      "record_id": null,
+      "target": "EX-0162"
+    }
+  ],
+  "content": {
+    "candidate": "C3",
+    "points": [
+      {
+        "cite": {
+          "quote": "Large rooms need two units with overlapping views. A person in the overlap is seen by both, and adding the counts double-counts. Sending both heat images to a server to merge them would move raw sensor data off the device.",
+          "span": "EX-0097"
+        },
+        "value": "Large rooms need two units with overlapping views. A person in the overlap is seen by both, and adding the counts double-counts. Sending both heat images to a server to merge them would move raw sensor data off the device."
+      },
+      {
+        "cite": {
+          "quote": "Each unit processes frames on the device and outputs counts only; no frame ever leaves the unit.",
+          "span": "EX-0100"
+        },
+        "value": "Each unit processes frames on the device and outputs counts only; no frame ever leaves the unit."
+      }
+    ],
+    "priority": {
+      "cite": {
+        "statement": "EX-0162"
+      },
+      "value": "C3"
+    },
+    "title": "Engineering note: counting across overlapping units without images"
+  },
+  "current": true,
+  "freshness": "current",
+  "key": null,
+  "kind": "notes_triage.counsel_note",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "notes_triage.list_inputs?{}",
+      "kind": "query",
+      "version": "q-240c11359a37eebe"
+    },
+    {
+      "id": "input/notes/C1-self-calibration.md",
+      "kind": "record",
+      "version": "sha256:b1b27384c23e9630c972e004bed48d86cfdb5145632ee8949bb0c085262fc39d"
+    },
+    {
+      "id": "input/notes/C2-sensor-placement.md",
+      "kind": "record",
+      "version": "sha256:ff934a2519030660503e1acdb02c27685b98bcfebb5cba374041881188c41c0d"
+    },
+    {
+      "id": "input/notes/C3-privacy-preserving-coordination.md",
+      "kind": "record",
+      "version": "sha256:dd3cfd1514b565bdb57316928a281c85499e1ea49918c0b4a301ad9a5b51fa0a"
+    },
+    {
+      "id": "input/notes/C4-battery-saving-sampling.md",
+      "kind": "record",
+      "version": "sha256:5bdd052eee4d46aef1a74855f96ecb93eccdf12e771165a0a802c85b636d82bd"
+    },
+    {
+      "id": "I-0001",
+      "kind": "statement",
+      "version": "c-053bcaf1c5fa85baec7a3356/q1"
+    },
+    {
+      "id": "clock",
+      "kind": "time",
+      "version": "2026-12-01"
+    }
+  ],
+  "ref": "notes_triage.counsel_note@v1",
+  "run": "R-0001",
+  "saved_at": "2026-12-01T08:18:13.937310Z",
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "writer": {
+    "agent": "notes_triage",
+    "task_path": "counsel_note"
+  }
+}

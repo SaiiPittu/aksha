@@ -1,0 +1,407 @@
+{
+  "citations": [],
+  "content": {
+    "candidate": "C1",
+    "families": [
+      {
+        "differences": [
+          "independent claims differ between members",
+          "status wordings differ; each is kept as written"
+        ],
+        "family": "SYN-PRI-2021-0412",
+        "members": [
+          "SYN-PUB-0001",
+          "SYN-PUB-0002"
+        ],
+        "status_wordings": {
+          "SYN-PUB-0001": [
+            "Published application"
+          ],
+          "SYN-PUB-0002": [
+            "Granted - in force"
+          ]
+        }
+      },
+      {
+        "differences": [
+          "independent claims differ between members",
+          "status wordings differ; each is kept as written"
+        ],
+        "family": "SYN-PRI-2022-0118",
+        "members": [
+          "SYN-PUB-0005",
+          "SYN-PUB-0006"
+        ],
+        "status_wordings": {
+          "SYN-PUB-0005": [
+            "Application closed - patent granted"
+          ],
+          "SYN-PUB-0006": [
+            "Status: Granted",
+            "Lapsed - renewal fee not paid (2025-11-30)."
+          ]
+        }
+      },
+      {
+        "differences": [],
+        "family": "SYN-PRI-2023-0215",
+        "members": [
+          "SYN-PUB-0011"
+        ],
+        "status_wordings": {
+          "SYN-PUB-0011": [
+            "Pending"
+          ]
+        }
+      }
+    ],
+    "hits": [
+      "SYN-PUB-0001",
+      "SYN-PUB-0002",
+      "SYN-PUB-0005",
+      "SYN-PUB-0006",
+      "SYN-PUB-0011"
+    ],
+    "publications": [
+      {
+        "abstract": "A thermal array occupancy sensor subtracts a stored background frame and adapts it during low activity.",
+        "dates": {
+          "filing": "2022-04-11",
+          "priority": "2021-04-12",
+          "publication": "2022-10-13"
+        },
+        "dependent_claims": [
+          {
+            "depends_on": 1,
+            "file": "input/publications/SYN-PUB-0001.json",
+            "number": 2,
+            "quote": "The method of claim 1, wherein low activity is determined from the variance of recent frames."
+          }
+        ],
+        "description": "A ceiling thermal array sensor stores a background frame at installation. During periods of low activity, the background frame is updated as a running average of recent frames. A pixel is marked occupied when its reading exceeds the background by a threshold derived from that pixel's noise.",
+        "family": "SYN-PRI-2021-0412",
+        "file": "input/publications/SYN-PUB-0001.json",
+        "id": "SYN-PUB-0001",
+        "independent_claims": [
+          {
+            "file": "input/publications/SYN-PUB-0001.json",
+            "number": 1,
+            "quote": "A method of detecting occupancy, comprising: storing a background frame from a thermal array; updating the background frame during periods of low activity; and marking a pixel occupied when its reading exceeds the background frame by a threshold derived from a noise estimate of that pixel."
+          }
+        ],
+        "kind_code": "A1",
+        "office": "SYN-Office-1",
+        "priority_claims": [
+          {
+            "date": "2021-04-12",
+            "number": "SYN-PRI-2021-0412"
+          }
+        ],
+        "status": [
+          {
+            "as_of": null,
+            "file": "input/publications/SYN-PUB-0001.json",
+            "quote": "Published application",
+            "source": "document",
+            "wording": "Published application"
+          }
+        ],
+        "title": "Thermal array occupancy sensing with background subtraction",
+        "url": "https://patents.synthetic.example/SYN-PUB-0001"
+      },
+      {
+        "abstract": "A thermal array occupancy sensor subtracts a stored background frame and adapts it during low activity.",
+        "dates": {
+          "filing": "2022-04-11",
+          "grant": "2024-03-05",
+          "priority": "2021-04-12",
+          "publication": "2022-10-13"
+        },
+        "dependent_claims": [
+          {
+            "depends_on": 1,
+            "file": "input/publications/SYN-PUB-0002.json",
+            "number": 2,
+            "quote": "The method of claim 1, wherein the fixed temperature offset is 0.5 degrees Celsius."
+          }
+        ],
+        "description": "A ceiling thermal array sensor stores a background frame at installation. During periods of low activity, the background frame is updated as a running average of recent frames. A pixel is marked occupied when its reading exceeds the background by a threshold derived from that pixel's noise.",
+        "family": "SYN-PRI-2021-0412",
+        "file": "input/publications/SYN-PUB-0002.json",
+        "id": "SYN-PUB-0002",
+        "independent_claims": [
+          {
+            "file": "input/publications/SYN-PUB-0002.json",
+            "number": 1,
+            "quote": "A method of detecting occupancy, comprising: storing a background frame from a thermal array; updating the background frame during periods of low activity; and marking a pixel occupied when its reading exceeds the background frame by a fixed temperature offset."
+          }
+        ],
+        "kind_code": "B2",
+        "office": "SYN-Office-1",
+        "priority_claims": [
+          {
+            "date": "2021-04-12",
+            "number": "SYN-PRI-2021-0412"
+          }
+        ],
+        "status": [
+          {
+            "as_of": null,
+            "file": "input/publications/SYN-PUB-0002.json",
+            "quote": "Granted - in force",
+            "source": "document",
+            "wording": "Granted - in force"
+          }
+        ],
+        "title": "Thermal array occupancy sensing with background subtraction",
+        "url": "https://patents.synthetic.example/SYN-PUB-0002"
+      },
+      {
+        "abstract": "Sensors send counts, not images; a controller subtracts the overlap count.",
+        "dates": {
+          "filing": "2023-01-17",
+          "grant": "2025-02-11",
+          "priority": "2022-01-18",
+          "publication": "2023-07-20"
+        },
+        "dependent_claims": [
+          {
+            "depends_on": 1,
+            "file": "input/publications/SYN-PUB-0005.json",
+            "number": 2,
+            "quote": "The method of claim 1, wherein each sensor updates a background estimate only while no motion has been detected for a holding period."
+          }
+        ],
+        "description": "Each sensor processes its frames locally and transmits only a count of persons and a count of persons inside a predefined overlap region. A room controller computes the room count as the sum of the sensor counts minus the overlap count. Each sensor updates its background only while no motion has been detected for a holding period.",
+        "family": "SYN-PRI-2022-0118",
+        "file": "input/publications/SYN-PUB-0005.json",
+        "id": "SYN-PUB-0005",
+        "independent_claims": [
+          {
+            "file": "input/publications/SYN-PUB-0005.json",
+            "number": 1,
+            "quote": "A method of counting occupants of a room monitored by a first sensor and a second sensor with an overlap region, comprising: at each sensor, counting persons locally and counting persons within the overlap region; transmitting only the counts; and computing a room count as the sum of the counts minus the overlap count."
+          }
+        ],
+        "kind_code": "A1",
+        "office": "SYN-Office-2",
+        "priority_claims": [
+          {
+            "date": "2022-01-18",
+            "number": "SYN-PRI-2022-0118"
+          }
+        ],
+        "status": [
+          {
+            "as_of": null,
+            "file": "input/publications/SYN-PUB-0005.json",
+            "quote": "Application closed - patent granted",
+            "source": "document",
+            "wording": "Application closed - patent granted"
+          }
+        ],
+        "title": "Privacy-preserving occupancy counting across overlapping sensors",
+        "url": "https://patents.synthetic.example/SYN-PUB-0005"
+      },
+      {
+        "abstract": "",
+        "dates": {
+          "filing": "2023-01-17",
+          "grant": "2025-02-11",
+          "priority": "2022-01-18"
+        },
+        "dependent_claims": [
+          {
+            "depends_on": 1,
+            "file": "input/publications/SYN-PUB-0006.pdf.txt",
+            "number": 2,
+            "quote": "The method of claim 1, wherein room counts are aggregated to floor level."
+          }
+        ],
+        "description": "Each sensor processes its frames locally and transmits only a count of persons and a count of\npersons inside a predefined overlap region. A room controller computes the room count as the\nsum of the sensor counts minus the overlap count. Each sensor updates its background only while\nno motion has been detected for a holding period.",
+        "family": "SYN-PRI-2022-0118",
+        "file": "input/publications/SYN-PUB-0006.pdf.txt",
+        "id": "SYN-PUB-0006",
+        "independent_claims": [
+          {
+            "file": "input/publications/SYN-PUB-0006.pdf.txt",
+            "number": 1,
+            "quote": "A method of counting occupants of a room monitored by a first sensor and a second sensor with\nan overlap region, comprising: at each sensor, counting persons locally and counting persons\nwithin the overlap region; transmitting only the counts; and computing a room count as the sum\nof the counts minus the overlap count, wherein the sensors transmit no image data."
+          }
+        ],
+        "kind_code": "B1",
+        "office": "SYN-Office-2",
+        "priority_claims": [
+          {
+            "date": "2022-01-18",
+            "number": "SYN-PRI-2022-0118"
+          }
+        ],
+        "status": [
+          {
+            "as_of": null,
+            "file": "input/publications/SYN-PUB-0006.pdf.txt",
+            "quote": "Status: Granted",
+            "source": "document",
+            "wording": "Status: Granted"
+          },
+          {
+            "as_of": "2026-08-03",
+            "file": "input/publications/SYN-PUB-0006.pdf.txt",
+            "quote": "Lapsed - renewal fee not paid (2025-11-30).",
+            "source": "register extract",
+            "wording": "Lapsed - renewal fee not paid (2025-11-30)."
+          }
+        ],
+        "title": "Privacy-preserving occupancy counting across overlapping sensors",
+        "url": {
+          "gap": {
+            "question": "What is the URL of SYN-PUB-0006?",
+            "reason": "not_found"
+          }
+        }
+      },
+      {
+        "abstract": "Background learning runs only when the door is closed and no motion has been seen for a quiet period.",
+        "dates": {
+          "filing": "2024-02-14",
+          "priority": "2023-02-15",
+          "publication": "2024-08-29"
+        },
+        "dependent_claims": [
+          {
+            "depends_on": 1,
+            "file": "input/publications/SYN-PUB-0011.json",
+            "number": 2,
+            "quote": "The method of claim 1, wherein the quiet period is between 10 and 30 minutes."
+          }
+        ],
+        "description": "A ceiling thermal sensor in a room fitted with a door state sensor maintains a background estimate. The background update is suspended unless the door state sensor reports the door closed and the motion detector has reported no motion for a quiet period of between 10 and 30 minutes, so that a stationary occupant is not absorbed into the background.",
+        "family": "SYN-PRI-2023-0215",
+        "file": "input/publications/SYN-PUB-0011.json",
+        "id": "SYN-PUB-0011",
+        "independent_claims": [
+          {
+            "file": "input/publications/SYN-PUB-0011.json",
+            "number": 1,
+            "quote": "A method of maintaining a background estimate for a thermal occupancy sensor in a room having a door state sensor, comprising: updating the background estimate only when the door state sensor reports the door closed and a motion detector has reported no motion for a quiet period."
+          }
+        ],
+        "kind_code": "A1",
+        "office": "SYN-Office-2",
+        "priority_claims": [
+          {
+            "date": "2023-02-15",
+            "number": "SYN-PRI-2023-0215"
+          }
+        ],
+        "status": [
+          {
+            "as_of": null,
+            "file": "input/publications/SYN-PUB-0011.json",
+            "quote": "Pending",
+            "source": "document",
+            "wording": "Pending"
+          }
+        ],
+        "title": "Door-state gated background learning for thermal occupancy sensors",
+        "url": "https://patents.synthetic.example/SYN-PUB-0011"
+      }
+    ],
+    "query": [
+      "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+      "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}"
+    ],
+    "web": {
+      "kept": [],
+      "queries": [],
+      "read": []
+    }
+  },
+  "current": true,
+  "freshness": "current",
+  "key": "C1",
+  "kind": "patent.prior_art",
+  "media_type": "application/json",
+  "primary_inputs": [],
+  "reads": [
+    {
+      "id": "patent.extraction/C1",
+      "kind": "artifact",
+      "version": "v3"
+    },
+    {
+      "id": "patent.portfolio",
+      "kind": "artifact",
+      "version": "v2"
+    },
+    {
+      "id": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"SYN-PRI-2021-0412\"]}",
+      "kind": "query",
+      "version": "q-cbcf4a5ef969a9fd"
+    },
+    {
+      "id": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"SYN-PRI-2022-0118\"]}",
+      "kind": "query",
+      "version": "q-82aa4c6ede205a95"
+    },
+    {
+      "id": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"SYN-PRI-2023-0215\"]}",
+      "kind": "query",
+      "version": "q-8db5e878f35114cb"
+    },
+    {
+      "id": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+      "kind": "query",
+      "version": "q-761cd9461503262f"
+    },
+    {
+      "id": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}",
+      "kind": "query",
+      "version": "q-82bb14d5bc3c9d28"
+    },
+    {
+      "id": "definitions/patent/doc_kind",
+      "kind": "record",
+      "version": "def-efc1650b61a8d048"
+    },
+    {
+      "id": "input/publications/SYN-PUB-0001.json",
+      "kind": "record",
+      "version": "sha256:3f49f186ceef0e35396d72b5cee4a2f022f0adf7c33c05bcd151a3f3eb624ff1"
+    },
+    {
+      "id": "input/publications/SYN-PUB-0002.json",
+      "kind": "record",
+      "version": "sha256:7acede4d02c7fd7a0ab4cb56a84c8e26b49ad8c0bc5f1654445728177512b51f"
+    },
+    {
+      "id": "input/publications/SYN-PUB-0005.json",
+      "kind": "record",
+      "version": "sha256:76344e71d710dcd3795ce42a839f6268ecf727f807dba8f21c2a3e6402766981"
+    },
+    {
+      "id": "input/publications/SYN-PUB-0006.pdf.txt",
+      "kind": "record",
+      "version": "sha256:e33ce98254aa6746c29c9cb64a7b4dce65e6b72cc1931e98fe76384df99dc95d"
+    },
+    {
+      "id": "input/publications/SYN-PUB-0011.json",
+      "kind": "record",
+      "version": "sha256:258bd6840897f3faae84c025d558c1b9695040a4a29a349e9dd721a5f2349c47"
+    }
+  ],
+  "ref": "patent.prior_art/C1@v3",
+  "run": "R-0004",
+  "saved_at": "2026-12-01T08:18:52.467477Z",
+  "version": 3,
+  "versions": [
+    1,
+    2,
+    3
+  ],
+  "writer": {
+    "agent": "patent",
+    "task_path": "candidate/deep/prior_art"
+  }
+}
