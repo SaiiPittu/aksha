@@ -348,9 +348,10 @@ def _import_agent(
         out.add("agent.py", "agent_import_failed", f"{type(exc).__name__}: {exc}")
         return None, out.items, shared
     named = set(value.extensions) if isinstance(value, Agent) else set()
-    allowed = handled | {folder.name}
+    # An absolute import of the agent's own name stays refused: it resolves through the
+    # installed package, which need not be this folder, so the hash would not cover it.
     kept = [
-        f for f in findings if f.named_extension() not in named and f.named_agent() not in allowed
+        f for f in findings if f.named_extension() not in named and f.named_agent() not in handled
     ]
     out.items += _scan(folder, kept)
     _, unpinned = pin_imports(external_imports(folder), folder)

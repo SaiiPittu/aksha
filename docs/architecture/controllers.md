@@ -98,7 +98,7 @@ The real output of those commands is [examples/agent-controller-conversation.md]
 
 [`research_agent`](../../src/aksha/agents/research_agent/agent.py) does the workflow Research agent's job under the agent controller. It declares the same kinds, relations, tools, sources and model aliases, and five milestones over the workflow agent's checks: `scope` (its person point, the scope question), `competitors`, `profiles` (one per company key the competitors list), `needs`, and `report`, the finalizer. The shipped `research` folder is not edited (T12): the agent-style folder imports its modules, and the loader hashes that folder into `research_agent`'s definition, so an edit to the workflow agent's code is a new definition of both. Three things are its own:
 
-1. `checks.discover_done` (T8): an empty comparison accounts for the selling pages `main` read, not every record, because `main` also reads the notes it scopes from and the review exports it counts.
+1. `checks.discover_done` (T8): an empty comparison accounts for every record `main` read except those a reading step classified as a kind that does not sell, because `main` also reads the notes it scopes from and the review exports it counts. A record read without a recorded kind decision still counts (fail closed).
 2. `read_artifact`, a read tool of its own: a workflow Task is shown the artifacts it declares it reads, and `main` declares none, so the report reads the profiles and the competitors before it cites them. The runtime's general artifact tools are stage 6.
 3. Its context policy turns masking and summaries off: one conversation holds the whole job, and what carries an agent log past masking (the pinned block, rolling summaries) is stage 8.
 

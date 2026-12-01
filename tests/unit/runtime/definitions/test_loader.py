@@ -248,6 +248,14 @@ LEAKS = [
 ]
 
 
+def test_an_absolute_import_of_the_agents_own_name_is_refused(plugins: Plugins) -> None:
+    """``aksha.agents.<own>`` resolves to the installed package, not the hashed folder."""
+    (plugins.toy / "leak.py").write_text("from aksha.agents.toy import x\n")
+    with pytest.raises(LoadError) as err:
+        load_agents([plugins.toy], [plugins.extensions])
+    assert _refusal_codes(err) == ["import_outside_api"]
+
+
 @pytest.mark.parametrize("source", LEAKS)
 def test_agent_import_outside_the_api_is_refused(plugins: Plugins, source: str) -> None:
     (plugins.toy / "leak.py").write_text(source)

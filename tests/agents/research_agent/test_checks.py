@@ -3,9 +3,9 @@
 Under the agent controller one actor reads everything: the notes it scopes from, the
 review exports it counts and the pages that sell. The workflow check asks an empty
 comparison to exclude every record the actor read, so it would refuse an honest empty
-market for not excluding a review export as a seller. The agent-style check counts only
-the records a reading step classified as a kind that sells, by the extraction schema the
-step recorded beside the record.
+market for not excluding a review export as a seller. The agent-style check leaves out
+only the records a reading step classified as a kind that does not sell; a record read
+without a recorded kind decision still counts (fail closed).
 """
 
 from __future__ import annotations
@@ -108,6 +108,38 @@ def test_a_selling_page_read_and_not_excluded_still_fails() -> None:
     view.log.events += _read(f"{RUN}/main/t06/c01", other, "price_table")
     result = checks.discover_done(view)
     assert not result.ok and other in result.message and REVIEWS not in result.message
+
+
+def test_a_page_read_without_a_kind_decision_still_counts() -> None:
+    """Fail closed: a page fetched without ``extract`` records no kind, so it must be excluded."""
+    view = _empty_market()
+    unread = "web/b.example/q"
+    view.log.events += _read(f"{RUN}/main/t06/c01", unread, None)
+    assert unread not in checks.non_selling_records(view)
+    result = checks.discover_done(view)
+    assert not result.ok and unread in result.message and REVIEWS not in result.message
+
+
+def test_a_record_with_a_recorded_non_selling_decision_is_left_out() -> None:
+    """The decide alias with no selling schema is a recorded kind decision: not a seller."""
+    view = _empty_market()
+    notes = "input/notes.md"
+    view.log.events += _read(f"{RUN}/main/t06/c01", notes, "doc_kind")
+    view.log.events += _read(f"{RUN}/main/t07/c01", REVIEWS, "doc_kind")
+    view.log.events += _read(f"{RUN}/main/t07/c01", REVIEWS, "feedback_items")[1:]
+    assert checks.non_selling_records(view) == frozenset({notes, REVIEWS})
+    assert checks.discover_done(view).ok
+
+
+def test_a_record_classified_as_a_seller_anywhere_counts() -> None:
+    """A seller classification in any step outweighs a non-selling one in another."""
+    view = _empty_market()
+    page = "web/c.example/r"
+    view.log.events += _read(f"{RUN}/main/t06/c01", page, "doc_kind")
+    view.log.events += _read(f"{RUN}/main/t07/c01", page, "page_facts")
+    assert page not in checks.non_selling_records(view)
+    result = checks.discover_done(view)
+    assert not result.ok and page in result.message
 
 
 def test_a_read_of_another_actor_or_run_is_not_this_actors() -> None:

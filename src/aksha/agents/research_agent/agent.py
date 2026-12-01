@@ -14,7 +14,7 @@ Milestones, as the stop gate checks them (the workflow agent's Tasks, by the sam
    the segment and geography with their basis. Its person point is the scope question.
 2. ``competitors`` (``checks.discover_done``, this folder's version): one record per
    company, merged only with a relation and its excerpt; an empty comparison accounts for
-   every selling page the log read (T8).
+   every record the log read that no step classified as a kind that does not sell (T8).
 3. ``profiles``, one per company key the competitors list (``checks.profile_done``).
 4. ``needs`` (``checks.needs_done``): the review sample and one need per scope theme.
 5. ``report`` (``checks.report_done``), the finalizer: the matrix, findings and tests.
