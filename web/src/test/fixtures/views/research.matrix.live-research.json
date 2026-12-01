@@ -1,0 +1,961 @@
+[
+ {
+  "text": [
+   {
+    "text": "Prices as listed, never converted or averaged.",
+    "type": "text"
+   }
+  ],
+  "tone": "muted",
+  "type": "paragraph"
+ },
+ {
+  "items": [
+   {
+    "label": "companies",
+    "value": "5"
+   },
+   {
+    "label": "pages",
+    "value": "6"
+   },
+   {
+    "label": "resolved",
+    "value": "5"
+   }
+  ],
+  "type": "stat_strip"
+ },
+ {
+  "caption": "Competitor matrix",
+  "columns": [
+   {
+    "id": "company",
+    "label": "Company",
+    "sticky": true
+   },
+   {
+    "id": "prices",
+    "label": "Prices"
+   },
+   {
+    "id": "privacy",
+    "label": "Privacy"
+   },
+   {
+    "id": "counting_accuracy",
+    "label": "Counting accuracy"
+   },
+   {
+    "id": "installation_effort",
+    "label": "Installation effort"
+   },
+   {
+    "id": "battery_life",
+    "label": "Battery life"
+   }
+  ],
+  "narrow": "cards",
+  "rows": [
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "up to 3 years",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/corvane-group@v1",
+       "date": "2026-09-15",
+       "form": "artifact",
+       "highlight": "up to 3 years",
+       "label": "vendor_claim",
+       "page": "https://corvane.example/product",
+       "path": "/cells/battery_life/0",
+       "quote": "Battery life up to 3 years.",
+       "target": "EX-0176",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Corvane Group",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Corvane Group",
+       "label": "fact",
+       "quote": "Corvane Group, corvane.example.",
+       "target": "EX-0019",
+       "type": "cite"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      },
+      {
+       "form": "span",
+       "quote": "Brightfield Analytics joined Corvane Group on 12 May 2026, and the product line continues under the Corvane brand.",
+       "target": "EX-0013",
+       "type": "cite"
+      },
+      {
+       "text": "price conflict",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "artifact": "research.profile/corvane-group@v1",
+       "form": "artifact",
+       "path": "/conflicts/0",
+       "type": "cite"
+      }
+     ],
+     "counting_accuracy": [
+      {
+       "text": "? What is headcount accuracy?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not located",
+       "type": "text"
+      }
+     ],
+     "installation_effort": [
+      {
+       "text": "? What does installation require?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not located",
+       "type": "text"
+      }
+     ],
+     "prices": [
+      {
+       "text": "USD 199 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· one-off, launch offer",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/corvane-group@v1",
+       "date": "2026-09-15",
+       "form": "artifact",
+       "highlight": "USD 199 per unit",
+       "label": "fact",
+       "page": "https://corvane.example/product",
+       "path": "/prices/0",
+       "quote": "USD 199 per unit one-off, launch offer",
+       "target": "EX-0171",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 229 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· one-off",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/corvane-group@v1",
+       "date": "2026-04-02",
+       "form": "artifact",
+       "highlight": "USD 229 per unit",
+       "label": "fact",
+       "page": "https://brightfield.example/product",
+       "path": "/prices/1",
+       "quote": "USD 229 per unit one-off",
+       "target": "EX-0177",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 7 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· billed annually",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/corvane-group@v1",
+       "date": "2026-09-15",
+       "form": "artifact",
+       "highlight": "USD 7 per sensor per month",
+       "label": "fact",
+       "page": "https://corvane.example/product",
+       "path": "/prices/2",
+       "quote": "USD 7 per sensor per month billed annually",
+       "target": "EX-0172",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What data is retained or shared?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not located",
+       "type": "text"
+      }
+     ]
+    },
+    "href": "research.profile/corvane-group@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "? Is battery operation supported?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not located",
+       "type": "text"
+      }
+     ],
+     "company": [
+      {
+       "text": "Kelvra Systems",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Kelvra Systems",
+       "label": "fact",
+       "quote": "Kelvra Systems, kelvra.example.",
+       "target": "EX-0034",
+       "type": "cite"
+      }
+     ],
+     "counting_accuracy": [
+      {
+       "text": "? What is headcount accuracy?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not located",
+       "type": "text"
+      }
+     ],
+     "installation_effort": [
+      {
+       "text": "Powered over Ethernet (PoE), ceiling mounted.",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "Powered over Ethernet (PoE), ceiling mounted.",
+       "label": "fact",
+       "page": "https://kelvra.example/product",
+       "path": "/cells/installation_effort/0",
+       "quote": "Powered over Ethernet (PoE), ceiling mounted.",
+       "target": "EX-0183",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "Installation requires a PoE cable run to every sensor.",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "Installation requires a PoE cable run to every sensor.",
+       "label": "fact",
+       "page": "https://kelvra.example/product",
+       "path": "/cells/installation_effort/1",
+       "quote": "Installation requires a PoE cable run to every sensor.",
+       "target": "EX-0033",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "EUR 249 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Kelvra TS-32 sensor · one-off",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "EUR 249 per unit",
+       "label": "fact",
+       "page": "https://kelvra.example/product",
+       "path": "/prices/0",
+       "quote": "EUR 249 per unit one-off",
+       "target": "EX-0180",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "EUR 6 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Workplace analytics · billed annually",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "EUR 6 per sensor per month",
+       "label": "fact",
+       "page": "https://kelvra.example/product",
+       "path": "/prices/1",
+       "quote": "EUR 6 per sensor per month billed annually",
+       "target": "EX-0181",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "Thermal only.",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "Thermal only.",
+       "label": "fact",
+       "page": "https://kelvra.example/product",
+       "path": "/cells/privacy/0",
+       "quote": "Thermal only.",
+       "target": "EX-0184",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "The sensor cannot capture faces or identities.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/kelvra-systems@v1",
+       "date": "2026-10-14",
+       "form": "artifact",
+       "highlight": "The sensor cannot capture faces or identities.",
+       "label": "vendor_claim",
+       "page": "https://kelvra.example/product",
+       "path": "/cells/privacy/1",
+       "quote": "The sensor cannot capture faces or identities.",
+       "target": "EX-0185",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/kelvra-systems@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "Mains powered (USB-C, 5 V).",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/veyra-labs@v1",
+       "date": "2026-09-30",
+       "form": "artifact",
+       "highlight": "Mains powered (USB-C, 5 V).",
+       "label": "fact",
+       "page": "https://veyra.example/product",
+       "path": "/cells/battery_life/0",
+       "quote": "Mains powered (USB-C, 5 V).",
+       "target": "EX-0203",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "? Is battery operation supported?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "company": [
+      {
+       "text": "Veyra Labs",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Veyra Labs",
+       "label": "fact",
+       "quote": "Veyra Labs, veyra.example.",
+       "target": "EX-0047",
+       "type": "cite"
+      }
+     ],
+     "counting_accuracy": [
+      {
+       "text": "so seated people stay counted",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/veyra-labs@v1",
+       "date": "2026-09-30",
+       "form": "artifact",
+       "highlight": "so seated people stay counted",
+       "label": "vendor_claim",
+       "page": "https://veyra.example/product",
+       "path": "/cells/counting_accuracy/0",
+       "quote": "A 60 GHz mmWave radar that detects breathing-level micro-motion, so seated people stay counted.",
+       "target": "EX-0041",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "? What is measured headcount error?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "installation_effort": [
+      {
+       "text": "Mains powered (USB-C, 5 V).",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/veyra-labs@v1",
+       "date": "2026-09-30",
+       "form": "artifact",
+       "highlight": "Mains powered (USB-C, 5 V).",
+       "label": "fact",
+       "page": "https://veyra.example/product",
+       "path": "/cells/installation_effort/0",
+       "quote": "Mains powered (USB-C, 5 V).",
+       "target": "EX-0203",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "? What mounting and calibration work is needed?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "prices": [
+      {
+       "text": "EUR 319 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Veyra Halo sensor · one-off",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/veyra-labs@v1",
+       "date": "2026-09-30",
+       "form": "artifact",
+       "highlight": "EUR 319 per unit",
+       "label": "fact",
+       "page": "https://veyra.example/product",
+       "path": "/prices/0",
+       "quote": "EUR 319 per unit one-off",
+       "target": "EX-0201",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "EUR 9 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Presence API · billed monthly",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/veyra-labs@v1",
+       "date": "2026-09-30",
+       "form": "artifact",
+       "highlight": "EUR 9 per sensor per month",
+       "label": "fact",
+       "page": "https://veyra.example/product",
+       "path": "/prices/1",
+       "quote": "EUR 9 per sensor per month billed monthly",
+       "target": "EX-0202",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What data is retained or shared?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ]
+    },
+    "href": "research.profile/veyra-labs@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "5 year battery life",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/noctra@v1",
+       "date": "2026-07-08",
+       "form": "artifact",
+       "highlight": "5 year battery life",
+       "label": "vendor_claim",
+       "page": "https://noctra.example/product",
+       "path": "/cells/battery_life/0",
+       "quote": "5 year battery life claimed.",
+       "target": "EX-0190",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Noctra",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Noctra",
+       "label": "fact",
+       "quote": "Noctra, noctra.example.",
+       "target": "EX-0076",
+       "type": "cite"
+      }
+     ],
+     "counting_accuracy": [
+      {
+       "text": "? What is headcount error, distinct from CO2 measurement accuracy?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "installation_effort": [
+      {
+       "text": "? What does mounting and setup require?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "prices": [
+      {
+       "text": "? What amount and billing basis would sales quote?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "Contact sales for a quote.",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/noctra@v1",
+       "date": "2026-07-08",
+       "form": "artifact",
+       "highlight": "Contact sales for a quote.",
+       "label": "fact",
+       "page": "https://noctra.example/product",
+       "path": "/price_notes/0",
+       "quote": "Contact sales for a quote.",
+       "target": "EX-0073",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What data is retained or shared?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ]
+    },
+    "href": "research.profile/noctra@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "Up to 7 years of battery life.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/tallyway@v1",
+       "date": "2026-08-21",
+       "form": "artifact",
+       "highlight": "Up to 7 years of battery life.",
+       "label": "vendor_claim",
+       "page": "https://tallyway.example/product",
+       "path": "/cells/battery_life/0",
+       "quote": "Up to 7 years of battery life.",
+       "target": "EX-0197",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/tallyway@v1",
+       "date": "2026-08-21",
+       "form": "artifact",
+       "highlight": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "label": "fact",
+       "page": "https://tallyway.example/product",
+       "path": "/cells/battery_life/1",
+       "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "target": "EX-0199",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Tallyway",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Tallyway",
+       "label": "fact",
+       "quote": "Tallyway, tallyway.example.",
+       "target": "EX-0064",
+       "type": "cite"
+      }
+     ],
+     "counting_accuracy": [
+      {
+       "text": "? What is measured headcount error?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "installation_effort": [
+      {
+       "text": "? What labor, mounting and calibration are required?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ],
+     "prices": [
+      {
+       "text": "USD 189 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· one-off",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/tallyway@v1",
+       "date": "2026-08-21",
+       "form": "artifact",
+       "highlight": "USD 189 per unit",
+       "label": "fact",
+       "page": "https://tallyway.example/product",
+       "path": "/prices/0",
+       "quote": "USD 189 per unit one-off",
+       "target": "EX-0193",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 5 per counter per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· billed annually",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "from profile",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/tallyway@v1",
+       "date": "2026-08-21",
+       "form": "artifact",
+       "highlight": "USD 5 per counter per month",
+       "label": "fact",
+       "page": "https://tallyway.example/product",
+       "path": "/prices/1",
+       "quote": "USD 5 per counter per month billed annually",
+       "target": "EX-0194",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What data is retained or shared?",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not checked",
+       "type": "text"
+      }
+     ]
+    },
+    "href": "research.profile/tallyway@v1"
+   }
+  ],
+  "type": "table"
+ }
+]

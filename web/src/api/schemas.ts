@@ -223,6 +223,11 @@ export const ArtifactDetail = ArtifactRow.extend({
     n: z.number().nullish(), pointer: z.string().nullish(), quote: z.string().nullish(), target: z.string().nullish(),
     record_id: z.string().nullish(), form: z.string().nullish(),
   }).loose()).default([]),
+  /** The kind's view spec expanded on the server (ADR-P33): blocks of the shell's vocabulary
+   *  (app/views/document/types.ts) plus `other_fields`. Absent for a kind with no spec, and
+   *  from an older server; the shell's generic expander then reads the content. */
+  document: z.array(z.object({ type: z.string() }).loose()).nullish(),
+  document_title: z.string().nullish(),
 }).loose()
 export type ArtifactDetail = z.output<typeof ArtifactDetail>
 

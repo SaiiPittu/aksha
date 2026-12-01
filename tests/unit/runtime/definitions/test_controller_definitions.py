@@ -45,7 +45,7 @@ SHIPPED = ROOT / "src" / "aksha" / "agents"
 EXTENSIONS = ROOT / "src" / "aksha" / "extensions"
 
 HASHES_AT_3_3 = {
-    "research": "sha256:7912ed23a5ee1a70e9822d6a07a7883b28b7160cbb25eb23d10eb5c5768153a9",
+    "research": "sha256:3c7319e57ff7a943c20497fb5de403ac17e387dbddc86b7f26d19446988b7e82",
     "patent": "sha256:8e188e41faea830801338b95756eaee1332a3357634e8fa9a1fa8c762442f5c9",
     "toy": "sha256:d207410520afb07cb05c47c5ca904f8b40bcf31f1b02e59508881b8f8a668c87",
 }
@@ -56,7 +56,10 @@ If an intended edit to one of these folders (or an extension it names) fails thi
 update the pin in the same change and say so; until the switch (ADR-P32 stage 16) the
 shipped Research and Patent folders are not edited (T12, recommended default, pending
 owner review). Patent's pin moved once, on 1 Dec 2026: its kinds declare ``list_keys`` for
-the review card's cap (ADR-P05 B3), the one intended edit to the shipped folder."""
+the review card's cap (ADR-P05 B3), the one intended edit to the shipped folder.
+Research's pin moved once, on 1 Dec 2026: its ``matrix`` kind names its view spec
+(``view="views/matrix.json"``, ADR-P33), one line of ``agent.py``; the spec file itself is
+under ``views/``, outside the hash."""
 
 STATE_TABLES = {
     "research": "c132b3800ca2c2e2f600d96d79c7819ba6de04ace50f96c4eea592c9d812d358",

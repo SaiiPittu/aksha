@@ -1,6 +1,6 @@
 // The block document: a small, closed vocabulary the shell renders for any artifact.
-// Content becomes blocks through the generic expander (generic.ts) today; a per-kind view
-// spec expanded on the server can produce the same blocks later. Every text field is
+// Content becomes blocks through the generic expander (generic.ts), or through a per-kind
+// view spec the server expands (ADR-P33), which sends the same blocks. Every text field is
 // plain text: no block renders Markdown or HTML from content, and nothing is auto-linked.
 
 export type Tone = "info" | "warn" | "danger" | "success" | "muted"
@@ -80,7 +80,7 @@ export interface UnknownBlock {
   /** Any other fields the unknown carries. */
   extra?: Inline[]
 }
-export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; patent?: boolean }
+export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; /** Adds that not found is not new (a novelty search). */ not_new?: boolean }
 export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string }[] }
 export interface StateGridBlock {
   type: "state_grid"
@@ -106,6 +106,13 @@ export type Block =
   | UnknownBlock | AbsenceBlock | TimelineBlock | StateGridBlock | DiffSummaryBlock | SectionBlock | RawHintBlock
 
 export type BlockType = Block["type"]
+
+/** Sent by the server only, never rendered as is: the top-level keys of the content the view
+ *  spec left unbound, which the shell renders with the generic expander (server.ts). */
+export interface OtherFieldsBlock { type: "other_fields"; pointers: string[] }
+
+/** A block of the server's `document`: the vocabulary above, or `other_fields`. */
+export type ServerBlock = Block | OtherFieldsBlock
 
 /** What the expander knows about the artifact beside its content (the read response). */
 export interface ArtifactMeta {

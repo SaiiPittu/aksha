@@ -6,7 +6,8 @@
 // status, then callouts (counsel questions, conflicts, flags, absences), then summaries, then
 // lists, then everything else. Kind hints are keyed on the part of the kind after the first
 // dot (`matrix`, `packet`), so `research.matrix` and `research_agent.matrix` read the same,
-// and they only choose order and titles. Per-kind view specs will come from the server later.
+// and they only choose order and titles. A kind with a view spec is expanded on the server
+// (server.ts); this expander then renders only the top-level keys the spec left unbound.
 
 import { humanize, enumLabel, isKnownEnum } from "./labels"
 import type { ArtifactMeta, Block, Cite, EntryLineBlock, Inline, TableBlock, Tone } from "./types"
@@ -94,6 +95,12 @@ export function expandGeneric(content: unknown, meta: ArtifactMeta): Block[] {
   collectCounsel(content, "", ctx, undefined, undefined)
   blocks.push(...topLevel(content, ctx), { type: "raw_hint", pointer: "" })
   return blocks
+}
+
+/** The document header for an artifact; `title` (a view spec's) replaces the kind's title. */
+export function docHeader(content: unknown, meta: ArtifactMeta, title?: string): Block {
+  const h = header(content, meta, kindSuffix(meta.kind))
+  return title && h.type === "doc_header" ? { ...h, title } : h
 }
 
 function header(content: unknown, meta: ArtifactMeta, suffix: string): Block {
@@ -323,7 +330,7 @@ function absenceCallout(a: Obj, ctx: Ctx): Block {
 
 function absenceBlock(a: Obj, ctx: Ctx): Block {
   const scope = isObj(a.scope) ? Object.values(a.scope).filter(isStr).join(", ") : isStr(a.scope) ? a.scope : undefined
-  return { type: "absence", statement: isStr(a.statement) ? a.statement : "Nothing was found.", scope, patent: ["comparison", "prior_art", "packet"].includes(ctx.suffix) }
+  return { type: "absence", statement: isStr(a.statement) ? a.statement : "Nothing was found.", scope, not_new: ["comparison", "prior_art", "packet"].includes(ctx.suffix) }
 }
 
 // ---- shape testers -------------------------------------------------------------------------

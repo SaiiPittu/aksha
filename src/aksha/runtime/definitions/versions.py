@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-API_VERSION = "3.4"
+API_VERSION = "3.5"
 """The version of :mod:`aksha.runtime.api`; the snapshot test pins its names to it.
 
 1.0 is the first frozen snapshot (ADR-P20 S1). 1.1 added ``Extension.event_types`` and
@@ -118,6 +118,8 @@ the filled form.
 and the trailing fields ``Agent.controller`` (``workflow`` by default, permanently) and
 ``Agent.milestones``. The controller enters the definition hash only when it is not
 ``workflow``; the version string itself is part of the hash, as at every bump.
+3.5 (1 Dec 2026, ADR-P33) added the trailing field ``ArtifactKind.view``: the path of the
+kind's view spec under the folder's ``views/``, which the definition hash leaves out.
 """
 
 Version = tuple[int, int]

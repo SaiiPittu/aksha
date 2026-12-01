@@ -4,9 +4,9 @@ One fixed order, all before any event is written: extensions first, then agents,
 sorted order. For an extension: find its folder, scan its sources, import its
 ``EXTENSION``, check its name and ``requires_api``, namespace its contributions, check its
 event types. For an agent: scan, import its ``AGENT``, check its name, load the extensions
-it names, run ``validate_agent``, check its prompt files and source roots; then, across
-agents, a name shared by an agent and an extension, and the kinds one agent reads from
-another. Any refusal raises ``LoadError`` with all of them, and nothing starts.
+it names, run ``validate_agent``, check its prompt files, view specs (ADR-P33) and source
+roots; then, across agents, a name shared by an agent and an extension, and the kinds one
+agent reads from another. Any refusal raises ``LoadError`` with all of them, and nothing starts.
 
 Only when every definition loads are the extensions' event types registered in the
 catalogue passed in (``Catalogue.register_extension``), so a refused load leaves the
@@ -51,12 +51,14 @@ from aksha.runtime.definitions.validate import (
     validate_agent,
 )
 from aksha.runtime.definitions.versions import API_VERSION
+from aksha.runtime.definitions.views import view_specs, views_folder_refusals
 from aksha.runtime.events.catalogue import Catalogue, EventTypeSpec
 from aksha.runtime.models.types import ModelAlias
 from aksha.runtime.tools.checks import spec_refusals
 from aksha.runtime.tools.loader_added import LOADER_ADDED_TOOLS
 from aksha.runtime.tools.registry import ToolRegistry
 from aksha.runtime.tools.types import ToolDecl
+from aksha.runtime.views import ViewSpec
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,8 @@ class LoadedExtension:
     event_types: tuple[EventTypeSpec, ...] = ()
     imports: tuple[ImportPin, ...] = ()
     """What the extension imports from outside its folder, pinned (ADR-P20 B10)."""
+    views: Mapping[str, ViewSpec] = field(default_factory=dict)
+    """The view specs its kinds name, by full kind name (ADR-P33 V1)."""
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,9 @@ class LoadedDefinition:
     file_hashes: FileHashes
     shared: tuple[SharedAgent, ...] = ()
     """The other agents' packages this agent imports, each hashed into its definition."""
+    views: Mapping[str, ViewSpec] = field(default_factory=dict)
+    """The view specs of its own and its extensions' kinds, by full kind name (ADR-P33 V1).
+    Read from ``views/``, which the definition hash leaves out."""
 
 
 def with_context_policy(loaded: LoadedDefinition, policy: ContextPolicy) -> LoadedDefinition:
@@ -192,6 +199,10 @@ def load_agents(
             continue
         problems = validate_agent(agent, module=module, extensions=exts)
         problems += _file_refusals(agent, folder, module)
+        problems += _views(agent, folder, shared_of[module], module)[1]
+        problems += views_folder_refusals(folder, module, agent)
+        for s in shared_of[module]:
+            problems += views_folder_refusals(s.folder, module)
         problems += merge_refusals(agent, module, exts)
         refusals += problems
         if not problems:
@@ -321,6 +332,9 @@ def _load_extension(
         full = qualify(name, tool.spec.name)
         out.items += spec_refusals(full, tool, declarer=name, module=out.module)
     event_type_refusals(name, value.event_types, catalogue, out)
+    views, refused = view_specs(value.artifacts, name, [folder], out.module)
+    out.items += refused
+    out.items += views_folder_refusals(folder, out.module)
     return LoadedExtension(
         ext=value,
         folder=folder,
@@ -331,6 +345,7 @@ def _load_extension(
         projections=MappingProxyType({qualify(name, p.name): p for p in value.projections}),
         event_types=tuple(value.event_types),
         imports=pins,
+        views=views,
     ), out.items
 
 
@@ -439,6 +454,13 @@ def _file_refusals(agent: Agent, folder: Path, module: str) -> list[LoadRefusal]
     return out.items
 
 
+def _views(
+    agent: Agent, folder: Path, shared: Sequence[SharedAgent], module: str
+) -> tuple[Mapping[str, ViewSpec], list[LoadRefusal]]:
+    """The agent's own kinds' views: in its folder, else in a folder it builds on."""
+    return view_specs(agent.artifacts, agent.name, [folder, *(s.folder for s in shared)], module)
+
+
 def _definition(
     agent: Agent,
     module: str,
@@ -476,4 +498,10 @@ def _definition(
         ),
         file_hashes=file_hashes(folder),
         shared=shared,
+        views=MappingProxyType(
+            {
+                **{k: v for e in exts for k, v in e.views.items()},
+                **_views(agent, folder, shared, module)[0],
+            }
+        ),
     )

@@ -1,0 +1,931 @@
+[
+ {
+  "text": [
+   {
+    "text": "each cell lists its entries with their page and date; prices are as listed, never converted or averaged",
+    "type": "text"
+   }
+  ],
+  "tone": "muted",
+  "type": "paragraph"
+ },
+ {
+  "items": [
+   {
+    "label": "companies",
+    "value": "5"
+   },
+   {
+    "label": "pages",
+    "value": "6"
+   },
+   {
+    "label": "resolved",
+    "value": "5"
+   }
+  ],
+  "type": "stat_strip"
+ },
+ {
+  "caption": "Competitor matrix",
+  "columns": [
+   {
+    "id": "company",
+    "label": "Company",
+    "sticky": true
+   },
+   {
+    "id": "prices",
+    "label": "Prices"
+   },
+   {
+    "id": "power",
+    "label": "power"
+   },
+   {
+    "id": "battery_life",
+    "label": "battery life"
+   },
+   {
+    "id": "privacy",
+    "label": "privacy"
+   }
+  ],
+  "narrow": "cards",
+  "rows": [
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "? What does Kelvra Systems state about battery life? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c01-kelvra-systems@v1",
+       "form": "artifact",
+       "n": 17,
+       "path": "/cells/battery_life/0",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Kelvra Systems",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Kelvra Systems",
+       "n": 1,
+       "quote": "Kelvra Systems",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0074",
+       "type": "cite"
+      },
+      {
+       "text": "Kelvra TS-32",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      }
+     ],
+     "power": [
+      {
+       "text": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted.",
+       "type": "text"
+      },
+      {
+       "date": "2026-10-14",
+       "form": "span",
+       "highlight": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted.",
+       "label": "fact",
+       "n": 18,
+       "page": "web/kelvra.example/product",
+       "passage": "text",
+       "quote": "A 32 x 32 thermal array for meeting rooms and open desks. Powered over Ethernet (PoE), ceiling mounted.",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0056",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "Installation requires a PoE cable run to every sensor.",
+       "type": "text"
+      },
+      {
+       "date": "2026-10-14",
+       "form": "span",
+       "highlight": "Installation requires a PoE cable run to every sensor.",
+       "label": "fact",
+       "n": 19,
+       "page": "web/kelvra.example/product",
+       "passage": "text",
+       "quote": "Installation requires a PoE cable run to every sensor.",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0072",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "EUR 249 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Kelvra TS-32 sensor · one-off",
+       "type": "text"
+      },
+      {
+       "date": "2026-10-14",
+       "form": "span",
+       "highlight": "249",
+       "label": "fact",
+       "n": 6,
+       "page": "web/kelvra.example/product",
+       "passage": "price",
+       "quote": "EUR 249 per unit",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0064",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "EUR 6 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Workplace analytics · billed annually",
+       "type": "text"
+      },
+      {
+       "date": "2026-10-14",
+       "form": "span",
+       "highlight": "6",
+       "label": "fact",
+       "n": 7,
+       "page": "web/kelvra.example/product",
+       "passage": "price",
+       "quote": "EUR 6 per sensor per month",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0068",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "Thermal only. The sensor cannot capture faces or identities.",
+       "type": "text"
+      },
+      {
+       "date": "2026-10-14",
+       "form": "span",
+       "highlight": "Thermal only. The sensor cannot capture faces or identities.",
+       "label": "fact",
+       "n": 20,
+       "page": "web/kelvra.example/product",
+       "passage": "text",
+       "quote": "Thermal only. The sensor cannot capture faces or identities.",
+       "recordId": "web/kelvra.example/product",
+       "target": "EX-0071",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/c01-kelvra-systems@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-07-08",
+       "form": "span",
+       "highlight": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "label": "vendor_claim",
+       "n": 21,
+       "page": "web/noctra.example/product",
+       "passage": "claim",
+       "quote": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "recordId": "web/noctra.example/product",
+       "target": "EX-0087",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Noctra",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Noctra",
+       "n": 2,
+       "quote": "Noctra",
+       "recordId": "web/noctra.example/product",
+       "target": "EX-0089",
+       "type": "cite"
+      },
+      {
+       "text": "Noctra Air",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      }
+     ],
+     "power": [
+      {
+       "text": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-07-08",
+       "form": "span",
+       "highlight": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "label": "vendor_claim",
+       "n": 22,
+       "page": "web/noctra.example/product",
+       "passage": "claim",
+       "quote": "Battery powered, 5 year battery life claimed. CO2 accuracy +/- 50 ppm.",
+       "recordId": "web/noctra.example/product",
+       "target": "EX-0087",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "? What does Noctra charge? No price is listed on its pages.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c02-noctra@v1",
+       "form": "artifact",
+       "n": 8,
+       "path": "/prices/0",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What does Noctra state about privacy? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c02-noctra@v1",
+       "form": "artifact",
+       "n": 23,
+       "path": "/cells/privacy/0",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/c02-noctra@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "Battery life up to 3 years.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-04-02",
+       "form": "span",
+       "highlight": "Battery life up to 3 years.",
+       "label": "vendor_claim",
+       "n": 24,
+       "page": "web/brightfield.example/product",
+       "passage": "claim",
+       "quote": "Battery life up to 3 years.",
+       "recordId": "web/brightfield.example/product",
+       "target": "EX-0122",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-09-15",
+       "form": "span",
+       "highlight": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "label": "vendor_claim",
+       "n": 25,
+       "page": "web/corvane.example/product",
+       "passage": "claim",
+       "quote": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "recordId": "web/corvane.example/product",
+       "target": "EX-0147",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Brightfield Analytics",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Brightfield Analytics",
+       "n": 3,
+       "quote": "Brightfield Analytics",
+       "recordId": "web/brightfield.example/product",
+       "target": "EX-0124",
+       "type": "cite"
+      },
+      {
+       "text": "OccuPoint",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "Corvane Group",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "Corvane Presence P1",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      },
+      {
+       "text": "price conflict",
+       "tone": "warn",
+       "type": "pill"
+      }
+     ],
+     "power": [
+      {
+       "text": "A battery thermal and PIR desk and room sensor from Brightfield Analytics.",
+       "type": "text"
+      },
+      {
+       "date": "2026-04-02",
+       "form": "span",
+       "highlight": "A battery thermal and PIR desk and room sensor from Brightfield Analytics.",
+       "label": "fact",
+       "n": 26,
+       "page": "web/brightfield.example/product",
+       "passage": "text",
+       "quote": "A battery thermal and PIR desk and room sensor from Brightfield Analytics.",
+       "recordId": "web/brightfield.example/product",
+       "target": "EX-0108",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-09-15",
+       "form": "span",
+       "highlight": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "label": "vendor_claim",
+       "n": 27,
+       "page": "web/corvane.example/product",
+       "passage": "claim",
+       "quote": "Battery thermal and PIR sensor. Battery life up to 3 years.",
+       "recordId": "web/corvane.example/product",
+       "target": "EX-0147",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "USD 229 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· OccuPoint sensor · one-off",
+       "type": "text"
+      },
+      {
+       "date": "2026-04-02",
+       "form": "span",
+       "highlight": "229",
+       "label": "fact",
+       "n": 9,
+       "page": "web/brightfield.example/product",
+       "passage": "price",
+       "quote": "USD 229 per unit",
+       "recordId": "web/brightfield.example/product",
+       "target": "EX-0116",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 7 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Occupancy insights · billed annually",
+       "type": "text"
+      },
+      {
+       "date": "2026-04-02",
+       "form": "span",
+       "highlight": "7",
+       "label": "fact",
+       "n": 10,
+       "page": "web/brightfield.example/product",
+       "passage": "price",
+       "quote": "USD 7 per sensor per month",
+       "recordId": "web/brightfield.example/product",
+       "target": "EX-0120",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 199 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Corvane Presence P1 sensor · one-off, launch offer",
+       "type": "text"
+      },
+      {
+       "date": "2026-09-15",
+       "form": "span",
+       "highlight": "199",
+       "label": "fact",
+       "n": 11,
+       "page": "web/corvane.example/product",
+       "passage": "price",
+       "quote": "USD 199 per unit",
+       "recordId": "web/corvane.example/product",
+       "target": "EX-0141",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 7 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Occupancy insights · billed annually",
+       "type": "text"
+      },
+      {
+       "date": "2026-09-15",
+       "form": "span",
+       "highlight": "7",
+       "label": "fact",
+       "n": 12,
+       "page": "web/corvane.example/product",
+       "passage": "price",
+       "quote": "USD 7 per sensor per month",
+       "recordId": "web/corvane.example/product",
+       "target": "EX-0145",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What does Brightfield Analytics state about privacy? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c03-brightfield-analytics@v1",
+       "form": "artifact",
+       "n": 28,
+       "path": "/cells/privacy/0",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/c03-brightfield-analytics@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "? What does Veyra Labs state about battery life? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c04-veyra-labs@v1",
+       "form": "artifact",
+       "n": 29,
+       "path": "/cells/battery_life/0",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Veyra Labs",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Veyra Labs",
+       "n": 4,
+       "quote": "Veyra Labs",
+       "recordId": "web/veyra.example/product",
+       "target": "EX-0177",
+       "type": "cite"
+      },
+      {
+       "text": "Veyra Halo",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      }
+     ],
+     "power": [
+      {
+       "text": "Mains powered (USB-C, 5 V). Detection range up to 6 m.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-09-30",
+       "form": "span",
+       "highlight": "Mains powered (USB-C, 5 V). Detection range up to 6 m.",
+       "label": "vendor_claim",
+       "n": 30,
+       "page": "web/veyra.example/product",
+       "passage": "claim",
+       "quote": "Mains powered (USB-C, 5 V). Detection range up to 6 m.",
+       "recordId": "web/veyra.example/product",
+       "target": "EX-0175",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "EUR 319 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Veyra Halo sensor · one-off",
+       "type": "text"
+      },
+      {
+       "date": "2026-09-30",
+       "form": "span",
+       "highlight": "319",
+       "label": "fact",
+       "n": 13,
+       "page": "web/veyra.example/product",
+       "passage": "price",
+       "quote": "EUR 319 per unit",
+       "recordId": "web/veyra.example/product",
+       "target": "EX-0169",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "EUR 9 per sensor per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Presence API · billed monthly",
+       "type": "text"
+      },
+      {
+       "date": "2026-09-30",
+       "form": "span",
+       "highlight": "9",
+       "label": "fact",
+       "n": 14,
+       "page": "web/veyra.example/product",
+       "passage": "price",
+       "quote": "EUR 9 per sensor per month",
+       "recordId": "web/veyra.example/product",
+       "target": "EX-0173",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What does Veyra Labs state about privacy? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c04-veyra-labs@v1",
+       "form": "artifact",
+       "n": 31,
+       "path": "/cells/privacy/0",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/c04-veyra-labs@v1"
+   },
+   {
+    "cells": {
+     "battery_life": [
+      {
+       "text": "Up to 7 years of battery life. Install it and forget it.",
+       "type": "text"
+      },
+      {
+       "text": "Vendor claim",
+       "tone": "warn",
+       "type": "pill"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "Up to 7 years of battery life. Install it and forget it.",
+       "label": "vendor_claim",
+       "n": 32,
+       "page": "web/tallyway.example/product",
+       "passage": "claim",
+       "quote": "Up to 7 years of battery life. Install it and forget it.",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0188",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "type": "text"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "label": "fact",
+       "n": 33,
+       "page": "web/tallyway.example/product",
+       "passage": "spec",
+       "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0208",
+       "type": "cite"
+      }
+     ],
+     "company": [
+      {
+       "text": "Tallyway",
+       "type": "text"
+      },
+      {
+       "form": "span",
+       "highlight": "Tallyway",
+       "n": 5,
+       "quote": "Tallyway",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0213",
+       "type": "cite"
+      },
+      {
+       "text": "Tallyway Beam",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "text": "merged",
+       "tone": "info",
+       "type": "pill"
+      }
+     ],
+     "power": [
+      {
+       "text": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered.",
+       "type": "text"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered.",
+       "label": "fact",
+       "n": 34,
+       "page": "web/tallyway.example/product",
+       "passage": "text",
+       "quote": "A time-of-flight (ToF) doorway counter. Counts people in and out of a room; battery powered.",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0187",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "2 x AA lithium",
+       "type": "text"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "2 x AA lithium",
+       "label": "fact",
+       "n": 35,
+       "page": "web/tallyway.example/product",
+       "passage": "spec",
+       "quote": "2 x AA lithium",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0211",
+       "type": "cite"
+      }
+     ],
+     "prices": [
+      {
+       "text": "USD 189 per unit",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Tallyway Beam counter · one-off",
+       "type": "text"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "189",
+       "label": "fact",
+       "n": 15,
+       "page": "web/tallyway.example/product",
+       "passage": "price",
+       "quote": "USD 189 per unit",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0196",
+       "type": "cite"
+      },
+      {
+       "newline": true,
+       "text": "",
+       "type": "text"
+      },
+      {
+       "text": "USD 5 per counter per month",
+       "type": "text"
+      },
+      {
+       "muted": true,
+       "text": "· Cloud dashboard · billed annually",
+       "type": "text"
+      },
+      {
+       "date": "2026-08-21",
+       "form": "span",
+       "highlight": "5",
+       "label": "fact",
+       "n": 16,
+       "page": "web/tallyway.example/product",
+       "passage": "price",
+       "quote": "USD 5 per counter per month",
+       "recordId": "web/tallyway.example/product",
+       "target": "EX-0200",
+       "type": "cite"
+      }
+     ],
+     "privacy": [
+      {
+       "text": "? What does Tallyway state about privacy? Its pages do not say.",
+       "tone": "muted",
+       "type": "pill"
+      },
+      {
+       "muted": true,
+       "text": "not found",
+       "type": "text"
+      },
+      {
+       "artifact": "research.profile/c05-tallyway@v1",
+       "form": "artifact",
+       "n": 36,
+       "path": "/cells/privacy/0",
+       "type": "cite"
+      }
+     ]
+    },
+    "href": "research.profile/c05-tallyway@v1"
+   }
+  ],
+  "type": "table"
+ }
+]

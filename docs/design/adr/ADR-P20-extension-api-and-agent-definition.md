@@ -127,6 +127,15 @@ The patent agent's recommendations rank candidates partly by business importance
 3. R1c, absent is unknown, not a failure. When no research output exists (the patent agent run alone, as every patent eval episode is), the read renders nothing, `business_importance.from_research` is `unknown` and the check accepts it. The loader no longer refuses a granted read of another agent's kind when that agent is not loaded at all (`cross_agent_refusals`: a kind is checked against its agent only when some loaded kind shares its namespace), so the patent agent loads alone; a misspelt kind of a loaded agent is still refused.
 4. R1d, a research change reopens the readers. An artifact read is never weak under citation keying (ADR-P05 M2), so a research rebuild that moves `research.needs` or `research.findings` reopens every recommendation that read them. In the change-and-recovery demo the edited review moves both, so the C2 to C4 recommendations reopen beside C1's chain (17 outputs, not 14), cite the new versions and keep their next actions.
 
+### Amendment V1: a kind's view spec, outside the definition hash (1 Dec 2026, Proposed)
+
+Recorded in full in [ADR-P33](ADR-P33-artifact-views.md); decision 45 holds the maintainer's three calls.
+
+1. V1a, the declared value. `ArtifactKind` gains the trailing field `view: str | None`, a path under the declaring folder's `views/` (`view="views/matrix.json"`), the same pattern as `Task.brief`. The extension API moves to 3.5. A folder that names no view loads as before.
+2. V1b, the load check (D6). Next to the prompt-file check, the loader reads each named view, in the agent's folder and then in each agent folder it builds on (ADR-P32 stage 13), and checks it against the fixed `VIEW_SCHEMA` and template grammar. It refuses `view_invalid` (a path outside `views/`, a file that is not JSON, a spec outside the grammar, field `artifacts`) and `view_missing` (no such file). An extension's kind names a view in the extension's folder. The parsed specs are kept on `LoadedDefinition.views` and `LoadedExtension.views` by full kind name.
+3. V1c, the hash (D7). The `.json` files of a top-level `views/` folder are left out of `file_hashes`, for agents, extensions and the agent packages an agent imports, so editing a view never makes a run's recorded hash differ (`definition_changed`). The `view=` line itself is in `agent.py` and is hashed: naming a view is a definition change, editing it is not. A `views/` folder deeper in the tree is hashed whole.
+4. V1d, `views/` holds view specs only. Because the hash leaves it out, the loader refuses `views_folder_invalid` (field `views`) for any file in a top-level `views/` that is not a valid view spec, and (field `instructions`, `brief` or `phrases`) for any prompt file the definition names under `views/`. So no brief, helper module or data file can change what a run reads or executes with the hash unchanged.
+
 ## Alternatives considered
 
 | Option | What it is | For | Against | Verdict |

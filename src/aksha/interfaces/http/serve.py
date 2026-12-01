@@ -45,6 +45,7 @@ from aksha.app import (
     open_reader,
     open_session,
     session_capabilities,
+    session_views,
 )
 from aksha.interfaces.http.accounts.service import Accounts
 from aksha.interfaces.http.accounts.store import AccountStore
@@ -54,6 +55,7 @@ from aksha.interfaces.http.reads import reads_router
 from aksha.interfaces.http.server import create_app
 from aksha.interfaces.http.web import check_dist, mount_web
 from aksha.runtime.session.worker import RuntimeThread
+from aksha.runtime.views import ViewIndex, ViewSpec
 
 ACCOUNTS_FILE = "accounts.sqlite"
 
@@ -168,6 +170,14 @@ def _serve_on(sock: socket.socket, config: RuntimeConfig, host: str, port: int, 
             record.update(future.result(timeout=30))
         return record
 
+    index: list[ViewIndex] = []
+
+    def views_for(kind: str) -> ViewSpec | None:
+        """A kind's view spec, from the loaded agents (read once, on the runtime thread)."""
+        if not index:
+            index.append(runtime.call(session_views).result(timeout=30))
+        return index[0](kind)
+
     cap = upload_max_bytes(environ)
     reads = reads_router(
         lambda: open_reader(config),
@@ -178,6 +188,7 @@ def _serve_on(sock: socket.socket, config: RuntimeConfig, host: str, port: int, 
         command_tenant_dep=command_tenant,
         principal_by_dep=principal_by,
         upload_max_bytes=cap,
+        views=views_for,
     )
     app = create_app(runtime, lambda: open_reader(config), capability_record, auth=auth,
                      extra_routers=(reads,), upload_max_bytes=cap,

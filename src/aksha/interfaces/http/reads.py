@@ -13,7 +13,8 @@ GET      ``/sessions?archived=0|1``                  every session: title, statu
 POST     ``/sessions/{session}/archive|restore``     archive state (``SessionMetaPort``)
 PATCH    ``/sessions/{session}``                     ``{"title": text or null}``
 GET      ``/artifacts?session=&run=``                each slot's current version
-GET      ``/artifacts/{ref}``                        one version (``kind[/key][@vN]``) in full
+GET      ``/artifacts/{ref}``                        one version (``kind[/key][@vN]``) in full,
+                                                    with ``document`` when its kind has a view
 GET      ``/artifacts/{ref}/lineage``                ``?dir=up|down&depth=3``
 GET      ``/artifacts/{ref}/diff``                   ``?against=@vN`` (default: the previous)
 GET      ``/documents``                              each uploaded document's latest version
@@ -29,6 +30,13 @@ state and a title override are server-layer settings behind :class:`SessionMetaP
 without one every session reads unarchived with its default title and the three writes
 answer 501. The write endpoints (upload, accept, reject) exist only when ``submit`` is
 given: it queues a command on the runtime thread, the single writer.
+
+When ``views`` names a view spec for an artifact's kind (ADR-P33), the artifact read adds
+``document`` (the spec expanded against the content: plain JSON blocks, the shell's block
+vocabulary) and ``document_title``. The expansion reads the versions this version recorded
+in its reads and resolves each artifact cite against the version it names, both from the
+same owner's view. A kind with no spec gets no ``document``, and the shell's generic view
+reads the content as before.
 """
 
 from __future__ import annotations
@@ -39,6 +47,7 @@ import functools
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import Future
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -80,6 +89,7 @@ from aksha.runtime.session.types import CommandReceipt
 from aksha.runtime.session.views import SessionSummary, run_sessions, run_statuses
 from aksha.runtime.session.views import session_summaries as summaries
 from aksha.runtime.storage.ports import EventStore
+from aksha.runtime.views import ViewSpec, expand, local_name
 
 API = "/api/v1"
 COMMAND_TIMEOUT_S = 60.0
@@ -98,6 +108,8 @@ JSON_MEDIA = "application/json"
 
 Submit = Callable[[named.NamedCommand], "Future[CommandReceipt]"]
 """Queue a command on the single writer; the future holds its receipt (``RuntimeThread``)."""
+Views = Callable[[str], ViewSpec | None]
+"""A kind's name -> its view spec, or None (``ViewIndex``, built from the loaded agents)."""
 
 SessionStatusName = Literal[
     "waiting", "running", "done", "failed", "blocked", "partial", "stopped", "idle"
@@ -253,6 +265,54 @@ def changes(before: Any, after: Any) -> list[dict[str, Any]]:
     return out
 
 
+def view_document(
+    spec: ViewSpec,
+    found: ArtifactVersion,
+    view: LogView,
+    blobs: BlobStore,
+    cites: list[dict[str, Any]],
+    today: str,
+) -> dict[str, Any]:
+    """``document`` and ``document_title`` for ``found`` under ``spec`` (ADR-P33 V2).
+
+    Each cite chip is numbered as the read's ``citations`` list numbers it (1-based), so the
+    chip and the Citations tab agree.
+    """
+    cache: dict[str, Any] = {}
+
+    def content_of(ref: ArtifactRef) -> Any:
+        key = str(ref)
+        if key not in cache:
+            got = version(view, ref, blobs=blobs)
+            cache[key] = None if got is None else thaw(got.content)
+        return cache[key]
+
+    def reads(kind: str, key: str | None) -> tuple[str, Any] | None:
+        for r in found.reads:
+            if r.kind != "artifact":
+                continue
+            ref = ArtifactRef.parse(f"{r.id}@{r.version}")
+            if local_name(ref.kind) == local_name(kind) and (key is None or ref.key == key):
+                content = content_of(ref)
+                if content is not None:
+                    return str(ref), content
+        return None
+
+    def resolve(text: str) -> Any:
+        try:
+            ref = ArtifactRef.parse(text)
+        except ValueError:
+            return None
+        return content_of(ref)
+
+    numbered = {
+        str(c["pointer"]): {**c, "n": i + 1} for i, c in enumerate(cites) if c.get("pointer")
+    }
+    doc = expand(spec, thaw(found.content), reads=reads, resolve=resolve, citations=numbered,
+                 today=today)  # fmt: skip
+    return {"document": doc.blocks, "document_title": doc.title}
+
+
 def document_to_json(doc_versions: list[StoredDocument]) -> dict[str, Any]:
     """One document in ``GET /documents``: its latest version and every version number."""
     latest = doc_versions[-1]
@@ -348,6 +408,7 @@ def reads_router(
     command_timeout_s: float = COMMAND_TIMEOUT_S,
     upload_max_bytes: int = UPLOAD_MAX_MB * MB,
     principal_by_dep: Callable[..., ByBinder] | None = None,
+    views: Views | None = None,
 ) -> APIRouter:
     """The reads router (module doc) over a read-only store and the blob store.
 
@@ -357,7 +418,8 @@ def reads_router(
     ``RuntimeThread.submit``) enables the three writes; ``session_meta`` the archive state
     and title overrides. An upload over ``upload_max_bytes`` is refused 413 ``too_large``.
     ``principal_by_dep`` returns the :class:`ByBinder` that sets a write's ``by`` from its
-    sender (``auth.principal_by``); without one the body's ``by`` is kept.
+    sender (``auth.principal_by``); without one the body's ``by`` is kept. ``views`` gives
+    a kind's view spec, so an artifact read carries its expanded ``document``.
     """
     command_dep = command_tenant_dep or tenant_dep
     by_dep = principal_by_dep or _keep_by
@@ -601,6 +663,10 @@ def reads_router(
                 "primary_inputs": [str(r) for r in found.primary_inputs],
                 "citations": cites,
             }
+            spec = views(found.ref.kind) if views is not None else None
+            if spec is not None:
+                today = datetime.now(UTC).date().isoformat()
+                entry.update(view_document(spec, found, view, blobs, cites, today))
         return entry
 
     # --- documents ---

@@ -65,6 +65,10 @@ class ArtifactKind:
     ``compute_reads`` names the kinds (local, or ``ns.kind``; unkeyed) whose current content
     a ``compute`` needs as well (K1e): when it names any, ``compute`` is called with the
     content and a mapping from each name to that kind's current content (None when unsaved).
+    ``view`` is the path of the kind's view spec under the declaring folder's ``views/``
+    (ADR-P33 V1): the loader reads and checks it, and the server expands it into the block
+    document a person reads. ``views/`` is outside the definition hash, so a view never
+    changes how a run executes, and editing one never stops a run from resuming.
     """
 
     name: str
@@ -84,6 +88,7 @@ class ArtifactKind:
     max_age_s: int | None = None
     compute: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None
     compute_reads: tuple[str, ...] = ()
+    view: str | None = None
 
 
 @dataclass(frozen=True)

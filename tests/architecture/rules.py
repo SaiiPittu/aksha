@@ -267,14 +267,19 @@ def impure_reducers(root: Path) -> list[Violation]:
 def agent_terms_in(root: Path, terms: tuple[str, ...]) -> list[Violation]:
     """Every whole-word, case-insensitive use of an agent term in ``root/aksha/runtime``.
 
-    ``terms`` come from ``tests/fixtures/agent_terms.txt``. Comments and docstrings count:
+    ``terms`` come from ``tests/fixtures/agent_terms.txt``; a term matches as a whole word or
+    as one part of a ``snake_case`` name, so an agent's enum value in a runtime table is
+    caught. Comments and docstrings count:
     a reader who sees an agent's word in the runtime assumes the runtime knows that agent.
     """
     import re
 
     if not terms:
         return []
-    pattern = re.compile(r"\b(" + "|".join(re.escape(t) for t in terms) + r")\b", re.IGNORECASE)
+    # A term counts inside a snake_case or kebab-case name too ("needs_counsel_confirmation"
+    # holds "counsel"): only a letter or a digit next to it keeps it from matching.
+    words = "|".join(re.escape(t) for t in terms)
+    pattern = re.compile(r"(?<![A-Za-z0-9])(" + words + r")(?![A-Za-z0-9])", re.IGNORECASE)
     out: list[Violation] = []
     for f in sorted((root / "aksha" / "runtime").rglob("*.py")):
         for match in pattern.finditer(f.read_text(encoding="utf-8")):

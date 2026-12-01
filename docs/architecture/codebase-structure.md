@@ -105,6 +105,7 @@ src/aksha/
 │   │   ├── loader.py                        discover, load_extensions, load_agents
 │   │   ├── hashing.py                       definition_hash, run_started_fields, resume_refusal
 │   │   ├── imports.py                       imports from outside the folder: pinned or import_unpinned
+│   │   ├── views.py                         view_specs, views_folder_refusals: views/ holds valid view specs only (P33)
 │   │   └── surface.py                       api_surface, required_bump, for the snapshot test
 │   ├── tools/                               P10 tool registry and schemas
 │   │   ├── __init__.py                      every tool is declared data
@@ -313,6 +314,14 @@ src/aksha/
 │   │   ├── streams.py                       subscribe, Synchronized, Resync, decode: the session stream
 │   │   ├── capabilities.py                  CapabilityRecord, derived from the session, never stored
 │   │   └── views.py                         run and session status, the run inspector
+│   ├── views/                               P33 artifact views: per-kind view specs expanded into a block document
+│   │   ├── __init__.py                      what it holds
+│   │   ├── spec.py                          VIEW_SCHEMA, the block vocabulary, the template grammar, spec_refusals
+│   │   ├── expand.py                        expand: spec plus content into blocks; unbound top-level keys as other_fields; pure
+│   │   ├── entries.py                       sourced values, unknowns and cites as inline runs or entry blocks; artifact cites resolved
+│   │   ├── formatters.py                    the fixed $fmt list: humanize, date, days_ago, count, short_hash, ...
+│   │   ├── pointers.py                      JSON pointers over plain values, and MISSING
+│   │   └── index.py                         ViewIndex: a kind's own spec, else the one bound to its local name
 │   ├── forms/                               P10 F1 the shared form tools
 │   │   ├── __init__.py                      what it holds
 │   │   └── tools.py                         FormSpec, read_form, fill_form, form_refusal: blank forms filled, checked in code
@@ -478,7 +487,8 @@ src/aksha/
 │   │   ├── fakes.py                         ResearchModel: the offline rule-based policy, a test double; reads the request's grammar
 │   │   ├── fakes_readers.py                 the fast-class fakes: the decide rules and each kind's schema, general rules
 │   │   ├── fakes_views.py                   how the offline model reads the shared tools' results with the agent's rules
-│   │   └── prompts/                         the instructions and one prompt per Task
+│   │   ├── prompts/                         the instructions and one prompt per Task
+│   │   └── views/                           view specs (P33), outside the definition hash: matrix.json
 │   ├── notes_triage/                        the agent-controller example (ADR-P32): milestones, no Task tree
 │   │   ├── __init__.py                      what it does, where each part lives
 │   │   ├── agent.py                         AGENT: kinds with cite policies, the milestones, send_counsel_note
@@ -567,7 +577,7 @@ src/aksha/
     │   ├── commands.py                      the command routes, submitted to the runtime thread
     │   ├── status.py                        the status reads and the SSE stream per session
     │   ├── account_routes.py                /auth, /org and /tokens; the session cookie
-    │   ├── reads.py                         reads_router: sessions, artifacts, documents, reviews, uploads
+    │   ├── reads.py                         reads_router: sessions, artifacts (with the expanded view document), documents, reviews, uploads
     │   ├── ports.py                         SessionMetaPort: archive state and title beside the log
     │   ├── serve.py                         aksha serve: runtime thread, uvicorn, the server file, auth settings
     │   ├── web.py                           mount_web: the built web app on the same port (aksha serve --web)
@@ -725,7 +735,7 @@ An agent is one folder and one `Agent` value; an extension is one package and on
 5. An extension is `src/aksha/extensions/<name>/__init__.py` with one `EXTENSION = Extension(...)`. It contributes data (tools, kinds, relations, projections, event types, specs), never hooks. Its event types are named `<name>.<past participle>` and name the extension as their writer; the loader registers them in the catalogue once every definition loads. It may not declare a tool of the `reserved` effect class (`reserved_effect_not_allowed`).
 6. Run `make check`. A refusal reads `module: Task 'path', field 'name': message`, with a stable code a test can assert.
 
-Changing `src/aksha/runtime/api.py` changes the extension API: bump `API_VERSION` in `runtime/definitions/versions.py` (minor to add a name or a trailing field with a default, major to change or remove anything), then refresh the snapshot with `AKSHA_UPDATE_API_SNAPSHOT=1 make test`. The refresh refuses to write unless the bump is big enough. The version is 3.0: 1.0 is the first frozen snapshot (ADR-P20 S1), 1.1 added `Extension.event_types` and `LogView.complete`, and 1.2 added what a save names (`ArtifactRef`, `InputRef`, `RelationRequest`, `Excerpt`, `SELF`) and `SaveRequest.primary_inputs` and `SaveRequest.relations` (ADR-P04), 1.3 added `SpanDraft`, `CitePolicy`, `Unknown`, `maybe_unknown` and the trailing fields `Ok.spans`, `Excerpt.span` and `ArtifactKind.cites` (ADR-P13), and 1.4 added `TaskView`, `InstanceRef`, `InstanceStatus` and the trailing field `Agent.concurrency` (ADR-P15). 1.5 added the model interface's names (ADR-P07). 2.0 (26 Nov 2026, decision 34) is a major bump because it changes defaults: `ContextPolicy.masking` is True and `ContextPolicy.summary` is `SummaryPolicy()` (alias `generate`, trigger the high watermark), so an agent that declares a policy to change one number keeps masking and summaries, and `Agent.requires_api` defaults to `">=2.0,<3"`; it also adds the trailing field `Ok.reads`, the versioned inputs a tool body read, which the loop records as the instance's reads. 3.0 (28 Nov 2026, decision 42) is the next major bump, again for changed defaults: `Task.turn_limit` and `Limits.turn_limit` are None by default (no per-Task turn limit; the run budget is the backstop), and `Agent.requires_api` defaults to `">=3.0,<4"`.
+Changing `src/aksha/runtime/api.py` changes the extension API: bump `API_VERSION` in `runtime/definitions/versions.py` (minor to add a name or a trailing field with a default, major to change or remove anything), then refresh the snapshot with `AKSHA_UPDATE_API_SNAPSHOT=1 make test`. The refresh refuses to write unless the bump is big enough. The version is 3.5 (`runtime/definitions/versions.py` lists every bump; 3.5 added the trailing field `ArtifactKind.view`, ADR-P33). 1.0 is the first frozen snapshot (ADR-P20 S1), 1.1 added `Extension.event_types` and `LogView.complete`, and 1.2 added what a save names (`ArtifactRef`, `InputRef`, `RelationRequest`, `Excerpt`, `SELF`) and `SaveRequest.primary_inputs` and `SaveRequest.relations` (ADR-P04), 1.3 added `SpanDraft`, `CitePolicy`, `Unknown`, `maybe_unknown` and the trailing fields `Ok.spans`, `Excerpt.span` and `ArtifactKind.cites` (ADR-P13), and 1.4 added `TaskView`, `InstanceRef`, `InstanceStatus` and the trailing field `Agent.concurrency` (ADR-P15). 1.5 added the model interface's names (ADR-P07). 2.0 (26 Nov 2026, decision 34) is a major bump because it changes defaults: `ContextPolicy.masking` is True and `ContextPolicy.summary` is `SummaryPolicy()` (alias `generate`, trigger the high watermark), so an agent that declares a policy to change one number keeps masking and summaries, and `Agent.requires_api` defaults to `">=2.0,<3"`; it also adds the trailing field `Ok.reads`, the versioned inputs a tool body read, which the loop records as the instance's reads. 3.0 (28 Nov 2026, decision 42) is the next major bump, again for changed defaults: `Task.turn_limit` and `Limits.turn_limit` are None by default (no per-Task turn limit; the run budget is the backstop), and `Agent.requires_api` defaults to `">=3.0,<4"`.
 
 ## PostgreSQL and SQLite
 

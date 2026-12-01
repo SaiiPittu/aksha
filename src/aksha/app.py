@@ -151,6 +151,7 @@ from aksha.runtime.tasks.tree import compile_tree
 from aksha.runtime.timers.freshness import lifetimes
 from aksha.runtime.tools.registry import ToolRegistry
 from aksha.runtime.tools.types import ToolDecl
+from aksha.runtime.views import ViewIndex
 from aksha.runtime.web.ports import WebFetch, WebSearch
 from aksha.runtime.web.types import WebError, web_record_id
 from aksha.uploads import UploadIngester, profile_named
@@ -1021,6 +1022,7 @@ def session_agent(
         lifetimes=lifetimes(
             (*agent.sources, *(spec for ext in loaded.extensions for spec in ext.ext.sources))
         ),
+        views=loaded.views,
     )
 
 
@@ -1636,6 +1638,11 @@ def open_session(
 def open_reader(config: RuntimeConfig, clock: Clock | None = None) -> EventStore:
     """A read-only handle on the configured store: never takes the lock, never boots."""
     return open_event_store(config.storage, clock or SystemClock(), writer=False)
+
+
+def session_views(session: Session) -> ViewIndex:
+    """Every loaded agent's view specs (ADR-P33): a kind's own, else its local name's."""
+    return ViewIndex({k: v for a in session.agents.values() for k, v in a.views.items()})
 
 
 def session_capabilities(session: Session, config: RuntimeConfig) -> CapabilityRecord:
