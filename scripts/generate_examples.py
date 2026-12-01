@@ -9,6 +9,7 @@ with the rule-based fake models (``AKSHA_MODE=fake``, the default), the world's 
     .venv/bin/python scripts/generate_examples.py --out DIR  # write somewhere else
     .venv/bin/python scripts/generate_examples.py --only routing  # one conversation
     .venv/bin/python scripts/generate_examples.py --only research-agent
+    .venv/bin/python scripts/generate_examples.py --only patent-agent
 
 Each command's output is copied verbatim, with three substitutions so a rerun gives a
 stable diff: the scratch folder becomes ``<work>``, a random session ID becomes
@@ -305,6 +306,45 @@ def research_agent(base: Path) -> Session:
     s.run("List what it saved, each output with its version", ["show"])
     s.run("Print one output: the competitor matrix, every cell cited",
           ["show", "research_agent.matrix"])  # fmt: skip
+    s.run("Where the run stands, read from the event store", ["status"])
+    s.run("Check the event store's hash chain", ["verify"])
+    return s
+
+
+def patent_agent(base: Path) -> Session:
+    """The patent agent in agent style: the patent conversation, one actor, milestones."""
+    s = make_session(base, "patent-agent")
+    s.run("Copy the synthetic stillroom inputs to a folder of your own",
+          ["example", "stillroom", "inputs"])  # fmt: skip
+    out = s.run(
+        "Ask the agent-style patent agent; one actor reads every candidate and asks, at its "
+        "extraction point, for the detail the C2 note leaves open",
+        ["run", "--agent", "patent_agent", "--input", "inputs", PATENT_REQUEST],
+    )
+    gap = ident(r"waiting for input \(missing detail\) (I-\d+)", out)
+    out = s.run(
+        "Answer the inventor's question; the agent searches and compares the prior art for "
+        "all four candidates, saves the table and asks, at its selection point, which go to "
+        "counsel",
+        ["answer", gap, VENT_ANSWER],
+    )
+    choice = ident(r"waiting for choice \(candidate selection\) (I-\d+)", out)
+    out = s.run(
+        "Choose C1; the runtime saves the selection, the agent fills both forms and the "
+        "packet, and the send waits for its own approval",
+        ["answer", choice, "C1"],
+    )
+    approval = ident(r"waiting for approval (A-\d+)", out)
+    signature = ident(r"--signature (v1:[0-9a-f]{12})", out)
+    s.run(
+        "Approve that exact packet version and recipient; the outbox sends it once, and the "
+        "stop gate passes on finish",
+        ["approve", approval, "--signature", signature],
+    )
+    s.run("Approving again delivers nothing", ["approve", approval, "--signature", signature])
+    s.run("List what it saved, each output with its version", ["show"])
+    s.run("Print one output: C1's recommendation, from the rule table",
+          ["show", "patent_agent.recommendation/C1"])  # fmt: skip
     s.run("Where the run stands, read from the event store", ["status"])
     s.run("Check the event store's hash chain", ["verify"])
     return s
@@ -712,9 +752,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "examples")
     parser.add_argument(
         "--only",
-        choices=("agent-controller", "research-agent", "routing"),
-        help="only rewrite one conversation (agent-controller-, research-agent- or "
-        "routing-conversation.md)",
+        choices=("agent-controller", "research-agent", "patent-agent", "routing"),
+        help="only rewrite one conversation (agent-controller-, research-agent-, "
+        "patent-agent- or routing-conversation.md)",
     )
     parser.add_argument(
         "--summaries",
@@ -776,6 +816,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         if args.only == "research-agent":
             print(f"wrote {out / 'research-agent-conversation.md'}")
+            return 0
+        if args.only in (None, "patent-agent"):
+            (out / "patent-agent-conversation.md").write_text(
+                patent_agent(base).transcript(
+                    "Patent agent in agent style: an example conversation",
+                    "The request, answers and approval of [patent-conversation.md]"
+                    "(patent-conversation.md), run by `patent_agent`, the patent agent in "
+                    "agent style ([docs/architecture/controllers.md]"
+                    "(../docs/architecture/controllers.md)), on its own store. One actor, "
+                    "`main`, takes every turn and chooses each step; it asks at two named "
+                    "person points (the missing detail, then the choice of candidates, whose "
+                    "options code builds and whose answer the runtime saves); the send waits "
+                    "for its approval; the stop gate checks the portfolio, each extraction, "
+                    "the deep work, the audit, the table, the selection, the forms, the packet "
+                    "and the handoff when it calls `finish`. A real offline run with its fake "
+                    "model.",
+                    SETUP,
+                )
+            )
+        if args.only == "patent-agent":
+            print(f"wrote {out / 'patent-agent-conversation.md'}")
             return 0
         agents = research_and_patent(base)
         split = next(i for i, st in enumerate(agents.steps) if "patent" in st.shown.split()[:4])

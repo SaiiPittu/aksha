@@ -27,7 +27,7 @@ from aksha.runtime.errors import AkshaError
 from aksha.runtime.tasks.types import Task
 from aksha.runtime.tools.arguments import schema_refusal
 from aksha.runtime.tools.checks import tool_refusals
-from aksha.runtime.tools.loader_added import LOADER_ADDED_DECLS
+from aksha.runtime.tools.loader_added import loader_added_decls
 from aksha.runtime.tools.types import Err, ToolDecl, ToolUse, ToolView
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ class ToolRegistry:
         self._agent = agent
         self._extensions = tuple(extensions)
         self._listed = MappingProxyType(dict(listed))
-        decls = {**listed, **LOADER_ADDED_DECLS}
+        decls = {**listed, **loader_added_decls(agent)}
         self._decls: Mapping[str, ToolDecl] = MappingProxyType(dict(sorted(decls.items())))
         self._schemas = {name: thaw(d.spec.schema) for name, d in self._decls.items()}
         self._validators = {name: Draft202012Validator(s) for name, s in self._schemas.items()}
@@ -110,9 +110,11 @@ class ToolRegistry:
     def offered(self, task: Task, narrowing: frozenset[str] | None = None) -> tuple[ToolView, ...]:
         """What the model is shown on ``task`` this turn, in name order.
 
-        The Task's list plus ``finish`` (and ``ask`` with a declared interrupt). A stop-policy
-        narrowing (ADR-P16 ``Prep.tools``) removes tools and never adds one; only tools of
-        the ``reserved`` effect class (``finish``, ``ask``) are never narrowed away.
+        The Task's list plus ``finish`` (and ``ask`` with a declared interrupt; an agent
+        with several named person points is shown the ``ask`` that names one, ADR-P32 T10).
+        A stop-policy narrowing (ADR-P16 ``Prep.tools``) removes tools and never adds one;
+        only tools of the ``reserved`` effect class (``finish``, ``ask``) are never
+        narrowed away.
         """
         names = set(task.tools) | {"finish"}
         if task.interrupt is not None:

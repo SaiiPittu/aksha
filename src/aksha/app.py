@@ -1932,11 +1932,12 @@ def eval_agents() -> AgentRegistry:
 
     The registration hook for the real agents: each adapter in ``aksha/evals/agents/``
     registers here. ``research`` and ``patent`` run the shipped agents on the runtime with
-    their fake models (:class:`_RuntimeAdapter`), and ``research_agent`` the research agent
-    in agent style (ADR-P32 stage 13); ``scripted`` is the runner's own test
+    their fake models (:class:`_RuntimeAdapter`), and ``research_agent`` and
+    ``patent_agent`` the two in agent style (ADR-P32 stages 13 and 14); ``scripted`` is the
+    runner's own test
     agent. A case naming an agent that is not registered is refused ``agent_not_registered``.
     """
-    from aksha.evals.agents.patent import PatentUnderTest
+    from aksha.evals.agents.patent import PatentAgentUnderTest, PatentUnderTest
     from aksha.evals.agents.research import ResearchAgentUnderTest, ResearchUnderTest
 
     registry = AgentRegistry()
@@ -1969,6 +1970,15 @@ def eval_agents() -> AgentRegistry:
         mode="fake",
         description="the patent agent on the runtime, rule-based fake model, mock counsel mail",
         armed=patent.for_arm,
+    )
+    patent_agent = _RuntimeAdapter(PatentAgentUnderTest)
+    registry.register(
+        "patent_agent",
+        patent_agent,
+        mode="fake",
+        description="the patent agent in agent style on the runtime, rule-based fake model, "
+        "mock counsel mail",
+        armed=patent_agent.for_arm,
     )
     return registry
 

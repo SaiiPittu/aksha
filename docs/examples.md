@@ -6,7 +6,7 @@ Everything in [examples/](../examples/) comes from real offline runs on the synt
 make venv
 .venv/bin/python scripts/generate_examples.py              # rewrite examples/ (about 3 minutes)
 .venv/bin/python scripts/generate_examples.py --summaries  # only the readable summaries, from the saved JSON
-.venv/bin/python scripts/generate_examples.py --only agent-controller  # only that conversation (or --only research-agent, --only routing)
+.venv/bin/python scripts/generate_examples.py --only agent-controller  # only that conversation (or --only research-agent, --only patent-agent, --only routing)
 ```
 
 The script replaces three things that change from run to run: the scratch folder becomes `<work>`, a random session ID becomes `S-<session>`, and the demo's timings become `(n s)`. Dates the agents compute against today, such as the days since a public disclosure, still move.
@@ -20,6 +20,7 @@ The script replaces three things that change from run to run: the scratch folder
 | [examples/routing-conversation.md](../examples/routing-conversation.md) | Requests with no `--agent`. An unclear one raises a route question, answered with `aksha answer I-... --agent patent`. A clear one is routed to the research agent with no question. Every run line names its agent. |
 | [examples/agent-controller-conversation.md](../examples/agent-controller-conversation.md) | `aksha run --agent notes_triage --input ...`, the example agent under the agent controller ([controllers](architecture/controllers.md)). It saves a triage with each title cited and asks which candidate matters most; `aksha answer` names C3; it saves a counsel note on C3 with every point cited, and the send waits on its own approval. After `aksha approve` the mock mailbox holds one delivery. |
 | [examples/research-agent-conversation.md](../examples/research-agent-conversation.md) | `aksha run --agent research_agent --input ...`, the research agent in agent style ([controllers](architecture/controllers.md)): the same request and answers as the research conversation. One actor takes every turn, the stop gate checks the five milestones on `finish`, and the outputs are the workflow agent's, span IDs aside. |
+| [examples/patent-agent-conversation.md](../examples/patent-agent-conversation.md) | `aksha run --agent patent_agent --input ...`, the patent agent in agent style ([controllers](architecture/controllers.md)): the request, answers and approval of the patent conversation, on a store of its own. One actor takes every turn and asks at two named person points: the detail the C2 note leaves open, then which candidates go to counsel (options built by code, the selection saved by the runtime). The send waits on its approval; the stop gate checks eleven milestones on `finish`, and the outputs are the workflow agent's, span IDs aside. |
 | [examples/change-and-recovery.md](../examples/change-and-recovery.md) | `aksha demo`, quoted act by act, with what each act means for the venture. |
 
 ## The outputs

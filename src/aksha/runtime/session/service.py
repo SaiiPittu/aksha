@@ -919,17 +919,27 @@ class Session:
         workflow = approval_authority(tools, definition)
 
         def authority(entry: OutboxEntry, view: LogView, /) -> str | None:
-            # A run under another controller re-checks with the view its approval was
-            # signed with (the controller's approval_view); a workflow run, as before.
+            # The re-check uses the tools and the definition hash of the agent whose run
+            # the entry is (two agents may declare an approval tool of the same name, as a
+            # workflow agent and its agent-style sibling do). A run under another controller
+            # re-checks with the view its approval was signed with (the controller's
+            # approval_view); a workflow run, as before.
             if entry.approval_id is None:
                 return workflow(entry, view)
             agent = self._agent_of_run(view, entry.run)
-            if agent is None or agent.task_tree is not None:
+            if agent is None:
                 return workflow(entry, view)
+
+            def own_hash(_: OutboxEntry) -> str:
+                return agent.definition_hash
+
+            if agent.task_tree is not None:
+                mine = {name: ApprovalTool(spec) for name, spec in agent.approval_specs().items()}
+                return approval_authority(mine, own_hash)(entry, view)
             found = approvals(view).get(entry.approval_id)
             instance = None if found is None else found.instance
             own = self._approval_tools(agent, entry.run, instance)
-            return approval_authority(own, definition)(entry, view)
+            return approval_authority(own, own_hash)(entry, view)
 
         return OutboxWorker(self.store, owner, self.clock, self.systems, authority=authority)
 

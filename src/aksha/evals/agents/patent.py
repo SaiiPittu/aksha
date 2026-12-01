@@ -118,7 +118,7 @@ class PatentUnderTest(RuntimeUnderTest):
         """Every candidate's outputs, the families, the priorities and the packet."""
 
         def content(kind: str, key: str | None) -> Mapping[str, Any]:
-            found = current(view, f"{AGENT}.{kind}", key, blobs=blobs)
+            found = current(view, f"{self.agent}.{kind}", key, blobs=blobs)
             return {} if found is None else found.content
 
         candidates = [str(c) for c in content("portfolio", None).get("candidates", ())]
@@ -160,6 +160,10 @@ class PatentUnderTest(RuntimeUnderTest):
             packet = content("packet", cand)
             if packet:
                 episode.save("packet", cand, packet)
+        self.portfolio(view, episode)
+
+    def portfolio(self, view: LogView, episode: Episode) -> None:
+        """The supervisor's outputs, when the candidates ran under it (:func:`_portfolio`)."""
         _portfolio(view, episode)
 
     def _extraction(
@@ -385,3 +389,159 @@ def _portfolio(view: LogView, episode: Episode) -> None:
                   and e.instance == "table"), None)  # fmt: skip
     episode.save("portfolio", "goal", {"turns": turns_read, "evaluations": evaluations,
                                        "done_seq": done, "table_entered_seq": after})  # fmt: skip
+
+
+class PatentAgentUnderTest(PatentUnderTest):
+    """The patent agent in agent style (``aksha.agents.patent_agent``, ADR-P32 stage 14).
+
+    The same episode, the same scripted answers, the same approval binding and the same
+    bundle export as the workflow agent: only the agent that runs differs, so a case graded
+    under both compares the two controllers on one job. The portfolio outputs come from
+    :func:`_agent_portfolio`: there is no supervisor Task under the agent controller.
+    """
+
+    name = "patent_agent"
+    agent = "patent_agent"
+
+    def portfolio(self, view: LogView, episode: Episode) -> None:
+        """The decisions ``main`` made through ``commit_round``, when it decided any."""
+        _agent_portfolio(view, episode)
+
+
+DEEP_KINDS = frozenset({"prior_art", "comparison", "recommendation"})
+"""The kinds the deep tier saves (the workflow ``deep`` Task's children)."""
+DECIDING_TOOLS = frozenset({"commit_round", "read_board"})
+"""The tools ``main`` decides the deep tier with: the board read and the commit."""
+
+
+def _turn_of(step: str) -> str:
+    """``R-0001/main/t05`` for a model step or any call of its turn."""
+    parts = step.split("/")
+    return "/".join(parts[:3])
+
+
+def _agent_portfolio(view: LogView, episode: Episode) -> None:
+    """The portfolio outputs of the agent-style patent agent, from the runtime's facts.
+
+    The same four outputs as :func:`_portfolio`, mapped onto one actor, ``main``, because
+    the agent controller has no supervisor Task and no Task below it:
+
+    * ``review``: the kit's batched review over the saved directives, round and cards.
+    * ``supervisor``: ``main``'s deciding turns, those that called ``read_board`` or
+      ``commit_round``: what their requests rendered, the tools they called, the largest
+      request and the tools ``main`` is offered (every tool of the definition).
+    * ``cost``: ``main``'s model turns by tier. A deciding turn is the supervisor's; any
+      other turn is the tier of the first save ``main`` made at or after it (an extraction:
+      triage; a prior-art record, comparison or recommendation: deep; anything else:
+      other), so a turn spent reading counts toward what it was read for.
+    * ``goal``: the kit's goal evaluated on the log as each turn read it, and before each
+      turn that committed a round (the supervisor's decisions); ``done_seq`` is
+      the first turn from which the goal and every deep-tier milestone pass for good, the
+      point where the workflow supervisor's Task, its children included, would be done;
+      ``table_entered_seq`` the first save of the table.
+    """
+    from aksha.agents.patent_agent.agent import AGENT as DEFINITION
+    from aksha.agents.patent_agent.tools import SPEC
+    from aksha.runtime.controllers.agent import MAIN, AgentController
+
+    run = next((e.run for e in view.events if e.type == "run.started"
+                and e.payload.get("cause") == "request" and e.run), None)  # fmt: skip
+    if run is None:
+        return
+    controller = AgentController(DEFINITION)
+    mv = controller.check_view(view, InstanceRef(run, MAIN))
+    if not supervised(mv, SPEC):
+        return
+    episode.save("portfolio", "review", review(mv, SPEC))
+    prefix = f"{DEFINITION.name}."
+    turns: list[str] = []
+    started: dict[str, Mapping[str, Any]] = {}
+    tools: dict[str, list[str]] = {}
+    saves: list[tuple[str, str, str | None]] = []  # turn, local kind, key
+    seq_of: dict[str, int] = {}
+    for e in view.events:
+        if e.run != run or e.instance != MAIN or not e.step:
+            continue
+        turn = _turn_of(e.step)
+        p = e.payload
+        if e.type == "step.started" and p.get("kind") == "model":
+            started[turn] = p
+            seq_of.setdefault(turn, e.seq)
+        elif e.type == "step.completed" and p.get("kind") == "model":
+            turns.append(turn)
+        elif e.type == "step.completed" and p.get("kind") == "tool":
+            tools.setdefault(turn, []).append(str(p.get("tool") or p.get("name")))
+        elif e.type == "artifact.saved" and str(p.get("kind", "")).startswith(prefix):
+            key = p.get("key")
+            saves.append((turn, str(p["kind"])[len(prefix) :], None if key is None else str(key)))
+    deciding = [t for t in turns if DECIDING_TOOLS & set(tools.get(t, ()))]
+    tier: dict[str, str] = {}
+    for t in turns:
+        if t in deciding:
+            tier[t] = "supervisor"
+            continue
+        later = next((k for at, k, _ in saves if _turn_index(at) >= _turn_index(t)), None)
+        tier[t] = ("triage" if later == "extraction" else "deep" if later in DEEP_KINDS
+                   else "other")  # fmt: skip
+    counted = {"supervisor": 0, "triage": 0, "deep": 0, "other": 0}
+    for t in turns:
+        counted[tier[t]] += 1
+    called: dict[str, int] = {}
+    for t in deciding:
+        for name in tools.get(t, ()):
+            called[name] = called.get(name, 0) + 1
+    episode.save("portfolio", "supervisor", {
+        "turns": len(deciding),
+        "rendered": [str(r.get("ref")) for t in deciding for r in started[t].get("rendered", ())],
+        "tool_calls": called,
+        "max_context_chars": max((int(started[t].get("context_chars", 0)) for t in deciding),
+                                 default=0),
+        "tools_offered": sorted(controller.task(InstanceRef(run, MAIN)).tools),
+    })  # fmt: skip
+    episode.save("portfolio", "cost", {
+        "model_turns": counted, "items": len(items(mv, SPEC) or ()),
+        "triage_items": len({k for _, kind, k in saves if kind == "extraction"}),
+        "deep_items": len({k for _, kind, k in saves if kind in DEEP_KINDS}),
+    })  # fmt: skip
+    check = goal(SPEC)
+
+    def at(seq: int) -> Any:
+        return controller.check_view(view.upto(seq), InstanceRef(run, MAIN))
+
+    def deep_done(seq: int) -> bool:
+        gate = controller.stop_gate(view.upto(seq), run)
+        return check(at(seq)).ok and not any(
+            i.item.partition("[")[0] in DEEP_KINDS or i.item == "audit" for i in gate.failing
+        )
+
+    turns_read = []
+    for t in [t for t in deciding if "commit_round" in tools.get(t, ())]:
+        seen = check(at(seq_of[t] - 1))
+        turns_read.append({"seq": seq_of[t], "reason": "decide", "goal_ok": seen.ok,
+                           "goal": seen.message, "clears": seen.clears})  # fmt: skip
+    evaluations = []
+    for t in turns:
+        seen = check(at(seq_of[t] - 1))
+        evaluations.append(
+            {
+                "seq": seq_of[t],
+                "ok": seen.ok,
+                "on": "turn",
+                "code": "" if seen.ok else "check_failed",
+                "message": seen.message,
+            }
+        )
+    done: int | None = None
+    for mark in reversed([seq_of[t] - 1 for t in turns] + [view.events[-1].seq]):
+        if not deep_done(mark):  # from the end back: the first mark that passes for good
+            break
+        done = mark
+    table = next((e.seq for e in view.events if e.type == "artifact.saved"
+                  and e.payload.get("kind") == f"{prefix}table"), None)  # fmt: skip
+    episode.save("portfolio", "goal", {"turns": turns_read, "evaluations": evaluations,
+                                       "done_seq": done, "table_entered_seq": table})  # fmt: skip
+
+
+def _turn_index(turn: str) -> int:
+    found = re.search(r"/t(\d+)$", turn)
+    return int(found.group(1)) if found else 0
