@@ -234,7 +234,7 @@ def test_cli_key_check_list_and_refusals(capsys: pytest.CaptureFixture[str]) -> 
     assert "stillroom: 0 drifts" in capsys.readouterr().out
     assert main(["eval", "--root", str(FIXTURES), "list"]) == 0
     assert main(["--user", "o1", "eval", "list"]) == 0  # the bundled worlds and suites
-    assert "agents: patent, research, scripted" in capsys.readouterr().out
+    assert "agents: patent, research, research_agent, scripted" in capsys.readouterr().out
     assert main(["eval", "--root", str(FIXTURES), "run", "no-such-suite"]) == 65
     assert main(["eval", "frobnicate"]) == 64
 

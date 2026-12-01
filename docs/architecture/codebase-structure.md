@@ -465,7 +465,7 @@ src/aksha/
 │       ├── board.py                         the work board, the audit, the goal, the recitation, the review; pure
 │       └── commit.py                        commit_round: notes, plan and directives in one step, refused past a bound
 ├── agents/                                  AGENTS: one folder per agent
-│   ├── __init__.py                          imports aksha.runtime.api and named extensions
+│   ├── __init__.py                          imports aksha.runtime.api, named extensions and another agent's package (hashed in)
 │   ├── research/                            the research agent (scenarios 1, 11, 12)
 │   │   ├── __init__.py                      what it does, where each part lives
 │   │   ├── agent.py                         AGENT: kinds, cite policies, relations, the Task tree
@@ -484,6 +484,13 @@ src/aksha/
 │   │   ├── agent.py                         AGENT: kinds with cite policies, the milestones, send_counsel_note
 │   │   ├── checks.py                        milestone checks over saved outputs; pure
 │   │   ├── fakes.py                         NotesTriagePolicy: the offline rule-based model, a test double
+│   │   └── prompts/                         the instructions
+│   ├── research_agent/                      the research agent in agent style (ADR-P32 stage 13): milestones over research's modules
+│   │   ├── __init__.py                      what it is
+│   │   ├── agent.py                         AGENT: research's kinds, tools and checks as milestones; CONTEXT
+│   │   ├── checks.py                        discover_done over the selling pages read (T8); pure
+│   │   ├── tools.py                         read_artifact: its own saves as recorded reads, so a save may cite them
+│   │   ├── fakes.py                         ResearchAgentModel: research's offline rules, phase by phase in one conversation
 │   │   └── prompts/                         the instructions
 │   └── patent/                              the patent-disclosure agent (example)
 │       ├── __init__.py                      what it does and never does

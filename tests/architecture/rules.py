@@ -79,7 +79,8 @@ def check_dependency_rule(root: Path) -> list[Violation]:
     1. ``aksha.runtime`` imports only itself, the standard library and ``jsonschema``.
     2. ``aksha.adapters.<family>`` imports the runtime and its own family only.
     3. ``aksha.extensions.<name>`` imports ``aksha.runtime.api`` and itself only.
-    4. ``aksha.agents.<name>`` imports ``aksha.runtime.api``, extensions and itself only.
+    4. ``aksha.agents.<name>`` imports ``aksha.runtime.api``, extensions, itself and another
+       agent's package (the loader allows one level and hashes it in, ADR-P32 stage 13).
     5. ``aksha.interfaces`` imports the runtime, ``aksha.evals``, ``aksha.app`` and itself,
        never an adapter, an agent or an extension directly.
     6. ``aksha.evals`` imports the runtime and itself; ``aksha.evals.agents`` (the adapters
@@ -135,6 +136,8 @@ def _refusal(me: str, target: str) -> str | None:
             return None
         if target == "aksha.agents" or (own and _within(target, own)):
             return None
+        if _within(target, "aksha.agents"):
+            return None  # another agent's package: the loader hashes it in (stage 13)
         return "agents import aksha.runtime.api and named extensions only"
     if _within(me, "aksha.data"):
         return "data imports nothing of aksha"

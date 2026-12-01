@@ -9,7 +9,10 @@ refuses:
    ``import aksha.adapters...``, ``from aksha import runtime`` (read as ``aksha.runtime``),
    ``from aksha.app import ...`` and ``importlib.import_module("aksha....")`` with a literal
    name. An agent may also import ``aksha.extensions.<name>`` for each extension it names;
-   the loader allows those once it knows the names (:attr:`SourceFinding.target`).
+   the loader allows those once it knows the names (:attr:`SourceFinding.target`). An
+   agent may also import another agent's package (``aksha.agents.<name>``): the loader
+   allows it when that package is an agent folder that imports no other agent, and hashes
+   its files into the importing agent's definition (``loader.py``, ADR-P32 stage 13).
 2. A class shaped like a stop policy (decision 10: the set is closed).
 3. An import of a network module (``socket``, ``ssl``, ``urllib.request``, ``http.client``,
    ``requests``, ``httpx`` and the like): a tool body reaches the network only through
@@ -31,6 +34,7 @@ from pathlib import Path
 
 _API = "aksha.runtime.api"
 _EXTENSIONS = "aksha.extensions"
+_AGENTS = "aksha.agents"
 _DYNAMIC_IMPORTS = frozenset({"import_module", "__import__"})
 _STOP_POLICY_BASES = frozenset({"StopPolicy", "Director"})
 _STOP_POLICY_METHODS = frozenset({"prepare", "judge"})
@@ -54,6 +58,12 @@ class SourceFinding:
     def named_extension(self) -> str | None:
         """``echo`` when the finding is an import of ``aksha.extensions.echo`` (or inside it)."""
         if self.target is None or not self.target.startswith(_EXTENSIONS + "."):
+            return None
+        return self.target.split(".")[2]
+
+    def named_agent(self) -> str | None:
+        """``other`` for an import of ``aksha.agents.other`` (or inside it)."""
+        if self.target is None or not self.target.startswith(_AGENTS + "."):
             return None
         return self.target.split(".")[2]
 

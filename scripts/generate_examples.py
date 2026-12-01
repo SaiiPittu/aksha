@@ -8,6 +8,7 @@ with the rule-based fake models (``AKSHA_MODE=fake``, the default), the world's 
     .venv/bin/python scripts/generate_examples.py            # rewrite examples/
     .venv/bin/python scripts/generate_examples.py --out DIR  # write somewhere else
     .venv/bin/python scripts/generate_examples.py --only routing  # one conversation
+    .venv/bin/python scripts/generate_examples.py --only research-agent
 
 Each command's output is copied verbatim, with three substitutions so a rerun gives a
 stable diff: the scratch folder becomes ``<work>``, a random session ID becomes
@@ -281,6 +282,29 @@ def agent_controller(base: Path) -> Session:
                         clean(ledger.read_text(encoding="utf-8"), s.work), 0))  # fmt: skip
     s.run("The counsel note: each point cited to its note, the priority to the answer",
           ["show", "notes_triage.counsel_note"])  # fmt: skip
+    s.run("Where the run stands, read from the event store", ["status"])
+    s.run("Check the event store's hash chain", ["verify"])
+    return s
+
+
+def research_agent(base: Path) -> Session:
+    """The research agent in agent style: the research conversation, one actor, milestones."""
+    s = make_session(base, "research-agent")
+    s.run("Copy the synthetic stillroom inputs to a folder of your own",
+          ["example", "stillroom", "inputs"])  # fmt: skip
+    out = s.run(
+        "Ask the agent-style research agent; it asks the same two questions as the workflow "
+        "agent, because both change which competitors and reviews count",
+        ["run", "--agent", "research_agent", "--input", "inputs", RESEARCH_REQUEST],
+    )
+    q = ident(r"waiting for input \(question\) (I-\d+)", out)
+    s.run(
+        "Answer both questions; one actor works the job and the stop gate passes on finish",
+        ["answer", q, "--answer", "segment=offices", "--answer", "geography=EU"],
+    )
+    s.run("List what it saved, each output with its version", ["show"])
+    s.run("Print one output: the competitor matrix, every cell cited",
+          ["show", "research_agent.matrix"])  # fmt: skip
     s.run("Where the run stands, read from the event store", ["status"])
     s.run("Check the event store's hash chain", ["verify"])
     return s
@@ -688,8 +712,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "examples")
     parser.add_argument(
         "--only",
-        choices=("agent-controller", "routing"),
-        help="only rewrite one conversation (agent-controller- or routing-conversation.md)",
+        choices=("agent-controller", "research-agent", "routing"),
+        help="only rewrite one conversation (agent-controller-, research-agent- or "
+        "routing-conversation.md)",
     )
     parser.add_argument(
         "--summaries",
@@ -717,21 +742,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.only == "routing":
             print(f"wrote {out / 'routing-conversation.md'}")
             return 0
-        (out / "agent-controller-conversation.md").write_text(
-            agent_controller(base).transcript(
-                "Agent controller: an example conversation",
-                "The shipped example agent `notes_triage` runs under the agent controller "
-                "([docs/architecture/controllers.md](../docs/architecture/controllers.md)): "
-                "the model chooses each step, and the runtime keeps every guarantee. It reads "
-                "the stillroom invention notes, saves a triage with each title cited, asks the "
-                "person which candidate matters most, saves a counsel note on that candidate "
-                "with every point cited, and sends it to the mock counsel mailbox only after a "
-                "person approves that exact send. A real offline run with its fake model.",
-                SETUP,
+        if args.only in (None, "agent-controller"):
+            (out / "agent-controller-conversation.md").write_text(
+                agent_controller(base).transcript(
+                    "Agent controller: an example conversation",
+                    "The shipped example agent `notes_triage` runs under the agent controller "
+                    "([docs/architecture/controllers.md](../docs/architecture/controllers.md)): "
+                    "the model chooses each step, and the runtime keeps every guarantee. It reads "
+                    "the stillroom invention notes, saves a triage with each title cited, asks the "
+                    "person which candidate matters most, saves a counsel note on that candidate "
+                    "with every point cited, and sends it to the mock counsel mailbox only after a "
+                    "person approves that exact send. A real offline run with its fake model.",
+                    SETUP,
+                )
             )
-        )
         if args.only == "agent-controller":
             print(f"wrote {out / 'agent-controller-conversation.md'}")
+            return 0
+        if args.only in (None, "research-agent"):
+            (out / "research-agent-conversation.md").write_text(
+                research_agent(base).transcript(
+                    "Research agent in agent style: an example conversation",
+                    "The same request and answers as [research-conversation.md]"
+                    "(research-conversation.md), run by `research_agent`, the research agent "
+                    "in agent style ([docs/architecture/controllers.md]"
+                    "(../docs/architecture/controllers.md)). One actor, `main`, takes every "
+                    "turn and chooses each step; the stop gate checks the scope, the "
+                    "competitors, a profile per company, the needs and the report when it "
+                    "calls `finish`. Its outputs are the workflow agent's, span IDs aside. A "
+                    "real offline run with its fake model.",
+                    SETUP,
+                )
+            )
+        if args.only == "research-agent":
+            print(f"wrote {out / 'research-agent-conversation.md'}")
             return 0
         agents = research_and_patent(base)
         split = next(i for i, st in enumerate(agents.steps) if "patent" in st.shown.split()[:4])

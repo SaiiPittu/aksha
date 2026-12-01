@@ -101,11 +101,11 @@ class ResearchUnderTest(RuntimeUnderTest):
         spans = span_index(view)
 
         def content(kind: str) -> Mapping[str, Any]:
-            found = current(view, f"{AGENT}.{kind}", None, blobs=blobs)
+            found = current(view, f"{self.agent}.{kind}", None, blobs=blobs)
             return {} if found is None else found.content
 
         def profile(key: str) -> Mapping[str, Any]:
-            found = current(view, f"{AGENT}.profile", key, blobs=blobs)
+            found = current(view, f"{self.agent}.profile", key, blobs=blobs)
             return {} if found is None else found.content
 
         rows = {str(r.get("key")): r for r in content("matrix").get("rows", ())}
@@ -302,3 +302,15 @@ def _price(
         "terms": entry.get("terms"),
         "citation": _cite(spans, entry.get("cite")),
     }
+
+
+class ResearchAgentUnderTest(ResearchUnderTest):
+    """The research agent in agent style (``aksha.agents.research_agent``, ADR-P32 stage 13).
+
+    The same episode, the same scripted answers and the same bundle export as the workflow
+    agent: only the agent that runs differs, so a case graded under both compares the two
+    controllers on one job.
+    """
+
+    name = "research_agent"
+    agent = "research_agent"

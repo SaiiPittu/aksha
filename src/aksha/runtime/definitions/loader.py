@@ -15,6 +15,7 @@ catalogue as it was.
 
 from __future__ import annotations
 
+import importlib.util
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -31,7 +32,13 @@ from aksha.runtime.definitions.contributions import (
     own_and_contributed,
 )
 from aksha.runtime.definitions.errors import LoadError, LoadRefusal, Refusals
-from aksha.runtime.definitions.hashing import FileHashes, definition_hash, file_hashes
+from aksha.runtime.definitions.hashing import (
+    FileHashes,
+    SharedAgent,
+    definition_hash,
+    file_hashes,
+    import_pins,
+)
 from aksha.runtime.definitions.imports import ImportPin, external_imports, pin_imports
 from aksha.runtime.definitions.modules import SourceFinding, import_value, scan_sources
 from aksha.runtime.definitions.names import qualify
@@ -91,6 +98,8 @@ class LoadedDefinition:
     model_aliases: Mapping[str, ModelAlias]
     definition_hash: str
     file_hashes: FileHashes
+    shared: tuple[SharedAgent, ...] = ()
+    """The other agents' packages this agent imports, each hashed into its definition."""
 
 
 def with_context_policy(loaded: LoadedDefinition, policy: ContextPolicy) -> LoadedDefinition:
@@ -106,7 +115,8 @@ def with_context_policy(loaded: LoadedDefinition, policy: ContextPolicy) -> Load
                              context_hash=policy_hash(policy),
                              invalidation=agent.invalidation,
                              invalidation_keys=agent.invalidation_keys,
-                             controller=agent.controller)  # fmt: skip
+                             controller=agent.controller,
+                             shared=loaded.shared)  # fmt: skip
     return replace(loaded, agent=agent, definition_hash=new_hash)
 
 
@@ -161,10 +171,11 @@ def load_agents(
     """
     refusals: list[LoadRefusal] = []
     found: list[tuple[Agent, str, Path, tuple[LoadedExtension, ...]]] = []
+    shared_of: dict[str, tuple[SharedAgent, ...]] = {}
     seen: set[str] = set()
     for folder in sorted(paths, key=lambda p: (p.name, str(p))):
         module = f"{folder.name}/agent.py"
-        agent, problems = _import_agent(folder, module)
+        agent, problems, shared_of[module] = _import_agent(folder, module)
         refusals += problems
         if agent is None:
             continue
@@ -200,7 +211,7 @@ def load_agents(
     refusals += _collection_refusals(found)
     if refusals:
         raise LoadError(tuple(refusals))
-    definitions = tuple(_definition(a, m, f, exts) for a, m, f, exts in found)
+    definitions = tuple(_definition(a, m, f, exts, shared_of[m]) for a, m, f, exts in found)
     if catalogue is not None:
         _register_event_types([e for d in definitions for e in d.extensions], catalogue)
     return definitions
@@ -323,27 +334,86 @@ def _load_extension(
     ), out.items
 
 
-def _import_agent(folder: Path, module: str) -> tuple[Agent | None, list[LoadRefusal]]:
+def _import_agent(
+    folder: Path, module: str
+) -> tuple[Agent | None, list[LoadRefusal], tuple[SharedAgent, ...]]:
     out = Refusals(module)
     findings = scan_sources(folder)
+    shared, refused, handled = _shared_agents(folder, findings)
+    out.items += refused
     try:
         value = import_value(folder, f"_aksha_agent_{folder.name}", "agent", "AGENT")
     except Exception as exc:  # any error in the agent's own code is a refusal
         out.items += _scan(folder, findings)
         out.add("agent.py", "agent_import_failed", f"{type(exc).__name__}: {exc}")
-        return None, out.items
+        return None, out.items, shared
     named = set(value.extensions) if isinstance(value, Agent) else set()
-    kept = [f for f in findings if f.named_extension() not in named]
+    allowed = handled | {folder.name}
+    kept = [
+        f for f in findings if f.named_extension() not in named and f.named_agent() not in allowed
+    ]
     out.items += _scan(folder, kept)
     _, unpinned = pin_imports(external_imports(folder), folder)
     out.items += _scan(folder, unpinned)
     if not isinstance(value, Agent):
         out.add("AGENT", "no_agent_value", "agent.py must define AGENT = Agent(...)")
-        return None, out.items
+        return None, out.items, shared
     if value.name != folder.name:
         out.add("name", "agent_name_mismatch", f"named {value.name!r}, folder {folder.name!r}")
-        return None, out.items
-    return value, out.items
+        return None, out.items, shared
+    return value, out.items, shared
+
+
+def _agent_package(name: str) -> Path | None:
+    """The folder ``aksha.agents.<name>`` imports from, when it is an agent folder."""
+    try:
+        spec = importlib.util.find_spec(f"aksha.agents.{name}")
+    except (ImportError, ValueError):
+        return None
+    locations = list(spec.submodule_search_locations or ()) if spec is not None else []
+    if len(locations) != 1:
+        return None
+    found = Path(locations[0])
+    return found if (found / "agent.py").is_file() else None
+
+
+def _shared_agents(
+    folder: Path, findings: Sequence[SourceFinding]
+) -> tuple[tuple[SharedAgent, ...], list[LoadRefusal], set[str]]:
+    """The other agents' packages ``folder`` imports, refusals, and the names judged here.
+
+    The names are those of both the allowed and the refused packages: their imports are
+    judged here, not by the source scan.
+
+    An agent may build on another agent's modules (a sibling folder that runs the same work
+    under another controller, ADR-P32 stage 13). The imported package must be an agent
+    folder, and it may import no other agent, so its own files are all the hash must add.
+    Its files and pins enter the importing agent's definition hash (``SharedAgent``), so an
+    edit there moves this agent's hash too. An import that resolves to no agent folder
+    stays refused ``import_outside_api`` by the source scan. The imported folder's own
+    imports are checked when it loads as an agent; here only its agent imports are read.
+    """
+    shared: list[SharedAgent] = []
+    refusals: list[LoadRefusal] = []
+    handled: set[str] = set()
+    names = sorted({n for f in findings if (n := f.named_agent()) and n != folder.name})
+    for name in names:
+        base = _agent_package(name)
+        if base is None or base.resolve() == folder.resolve():
+            continue
+        handled.add(name)
+        chained = sorted({n for f in scan_sources(base) if (n := f.named_agent()) and n != name})
+        if chained:
+            out = Refusals(f"{folder.name}/agent.py")
+            message = (
+                f"imports agent {name!r}, which imports agent(s) {chained}; an agent builds "
+                "on one level of another agent's modules"
+            )
+            out.add("imports", "agent_import_chained", message)
+            refusals += out.items
+            continue
+        shared.append(SharedAgent(name, base, file_hashes(base), import_pins(base)))
+    return tuple(shared), refusals, handled
 
 
 def _inside(folder: Path, rel: str) -> bool:
@@ -369,7 +439,11 @@ def _file_refusals(agent: Agent, folder: Path, module: str) -> list[LoadRefusal]
 
 
 def _definition(
-    agent: Agent, module: str, folder: Path, exts: tuple[LoadedExtension, ...]
+    agent: Agent,
+    module: str,
+    folder: Path,
+    exts: tuple[LoadedExtension, ...],
+    shared: tuple[SharedAgent, ...] = (),
 ) -> LoadedDefinition:
     out = Refusals(module)
     kinds, relations, projections = own_and_contributed(agent, exts, out)
@@ -397,6 +471,8 @@ def _definition(
             invalidation=agent.invalidation,
             invalidation_keys=agent.invalidation_keys,
             controller=agent.controller,
+            shared=shared,
         ),
         file_hashes=file_hashes(folder),
+        shared=shared,
     )

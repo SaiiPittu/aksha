@@ -1048,6 +1048,22 @@ def world_hinted(adapters: Mapping[str, object], hints: Mapping[str, Any]) -> di
     return out
 
 
+def agent_hints(
+    loaded: LoadedDefinition | None, name: str, hints: Mapping[str, Mapping[str, Any]]
+) -> Mapping[str, Any]:
+    """A world's hints for agent ``name``: its own, else those of an agent it builds on.
+
+    An agent that imports another agent's package (``LoadedDefinition.shared``, such as
+    an agent-style sibling of a workflow agent, ADR-P32 stage 13) does the same work, so a
+    world that names only the agent it builds on tells it the same searches.
+    """
+    shared = () if loaded is None else tuple(s.name for s in loaded.shared)
+    for candidate in (name, *shared):
+        if candidate in hints:
+            return hints[candidate]
+    return {}
+
+
 def with_world_hints(bound: SessionAgent, hints: Mapping[str, Any]) -> SessionAgent:
     """``bound`` with its offline adapters given a world's ``hints`` (:func:`world_hinted`)."""
     if not hints or bound.table.mode != "fake":
@@ -1582,7 +1598,10 @@ def open_session(
     world = web_world(config)
     if world is not None:  # an offline model is told the world's hints for its agent
         hints = world_hints(world)
-        agents = tuple(with_world_hints(a, hints.get(a.agent.name, {})) for a in agents)
+        by_name = {d.agent.name: d for d in loaded}
+        agents = tuple(
+            with_world_hints(a, agent_hints(by_name.get(a.name), a.name, hints)) for a in agents
+        )
     if config.record is not None:
         agents = tuple(recorded_agent(a, JsonlSink(config.record)) for a in agents)
     given = {**configured_systems(config, loaded), **(systems or {})}
@@ -1896,7 +1915,7 @@ class _RuntimeAdapter:
         if web is not None:
             proxy = episode_web(web)
             tier = ExecutionTier(search=proxy, web=proxy, inputs_environment=note)
-            bound = with_world_hints(bound, web.hints.get(bound.agent.name, {}))
+            bound = with_world_hints(bound, agent_hints(self.loaded, bound.name, web.hints))
         return Session(store, clock, (bound,), blobs=FilesystemBlobStore(folder / "blobs"),
                        systems=cast(Mapping[str, SystemOfRecord], systems),
                        sources=sources, reader=reader, tier=tier)  # fmt: skip
@@ -1913,11 +1932,12 @@ def eval_agents() -> AgentRegistry:
 
     The registration hook for the real agents: each adapter in ``aksha/evals/agents/``
     registers here. ``research`` and ``patent`` run the shipped agents on the runtime with
-    their fake models (:class:`_RuntimeAdapter`); ``scripted`` is the runner's own test
+    their fake models (:class:`_RuntimeAdapter`), and ``research_agent`` the research agent
+    in agent style (ADR-P32 stage 13); ``scripted`` is the runner's own test
     agent. A case naming an agent that is not registered is refused ``agent_not_registered``.
     """
     from aksha.evals.agents.patent import PatentUnderTest
-    from aksha.evals.agents.research import ResearchUnderTest
+    from aksha.evals.agents.research import ResearchAgentUnderTest, ResearchUnderTest
 
     registry = AgentRegistry()
     registry.register(
@@ -1933,6 +1953,14 @@ def eval_agents() -> AgentRegistry:
         mode="fake",
         description="the research agent on the runtime, rule-based fake model",
         armed=research.for_arm,
+    )
+    research_agent = _RuntimeAdapter(ResearchAgentUnderTest)
+    registry.register(
+        "research_agent",
+        research_agent,
+        mode="fake",
+        description="the research agent in agent style on the runtime, rule-based fake model",
+        armed=research_agent.for_arm,
     )
     patent = _RuntimeAdapter(PatentUnderTest)
     registry.register(

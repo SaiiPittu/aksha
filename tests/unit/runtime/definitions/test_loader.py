@@ -481,3 +481,88 @@ def _version(dist: str) -> str:
     import importlib.metadata
 
     return importlib.metadata.version(dist)
+
+
+# --- Another agent's package (ADR-P32 stage 13) ----------------------------------------
+
+SIBLING = "from aksha.agents.notes_triage import checks as sibling\n"
+
+
+def test_an_agent_may_import_another_agents_package_and_hashes_its_files(
+    plugins: Plugins, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The imported folder's files are part of the definition: an edit there moves the hash."""
+    import shutil
+
+    from aksha.runtime.definitions import loader
+    from aksha.runtime.definitions.hashing import file_hashes
+
+    base = load_agents([plugins.toy], [plugins.extensions])[0].definition_hash
+    copy = tmp_path / "shared" / "notes_triage"
+    real = loader._agent_package("notes_triage")
+    assert real is not None and (real / "agent.py").is_file()
+    shutil.copytree(real, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(loader, "_agent_package", lambda name: copy if name == "notes_triage"
+                        else None)  # fmt: skip
+    (plugins.toy / "uses.py").write_text(SIBLING)
+    (loaded,) = load_agents([plugins.toy], [plugins.extensions])
+    (shared,) = loaded.shared
+    assert (shared.name, shared.folder, shared.file_hashes) == (
+        "notes_triage", copy, file_hashes(copy),
+    )  # fmt: skip
+    assert loaded.definition_hash != base
+    edited = copy / "checks.py"
+    edited.write_text(edited.read_text(encoding="utf-8") + "\n# an edit\n", encoding="utf-8")
+    assert load_agents([plugins.toy], [plugins.extensions])[0].definition_hash not in (
+        base, loaded.definition_hash,
+    )  # fmt: skip
+
+
+def test_a_definition_that_imports_no_agent_hashes_as_before(plugins: Plugins) -> None:
+    """``shared`` enters the hash only when there is some, so every earlier hash stays equal."""
+    from aksha.runtime.context.policy import policy_hash
+    from aksha.runtime.definitions.hashing import SharedAgent, definition_hash
+
+    (loaded,) = load_agents([plugins.toy], [plugins.extensions])
+    assert loaded.shared == ()
+
+    def rehash(*shared: SharedAgent) -> str:
+        a = loaded.agent
+        return definition_hash(loaded.folder, loaded.extensions, API_VERSION,
+                               tools_hash=loaded.registry.canonical_hash(),
+                               context_hash=policy_hash(a.context_policy),
+                               invalidation=a.invalidation, invalidation_keys=a.invalidation_keys,
+                               controller=a.controller, shared=shared)  # fmt: skip
+
+    assert rehash() == loaded.definition_hash
+    one = SharedAgent("other", plugins.toy, (("checks.py", "a" * 64),))
+    assert rehash(one) != loaded.definition_hash
+    assert rehash(SharedAgent("other", plugins.toy, (("checks.py", "b" * 64),))) != rehash(one)
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["import aksha.agents\n", "from aksha.agents.no_such_agent import checks\n"],
+)
+def test_an_import_of_no_agent_folder_stays_refused(plugins: Plugins, source: str) -> None:
+    (plugins.toy / "leak.py").write_text(source)
+    with pytest.raises(LoadError) as err:
+        load_agents([plugins.toy], [plugins.extensions])
+    assert _refusal_codes(err) == ["import_outside_api"]
+
+
+def test_an_agent_that_builds_on_another_agent_cannot_be_built_on(
+    plugins: Plugins, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One level only: the imported folder's own files must be all the hash has to add."""
+    from aksha.runtime.definitions import loader
+
+    base = tmp_path / "shared" / "middle"
+    base.mkdir(parents=True)
+    (base / "agent.py").write_text(SIBLING)
+    monkeypatch.setattr(loader, "_agent_package", lambda name: base if name == "middle" else None)
+    (plugins.toy / "uses.py").write_text("from aksha.agents.middle import agent\n")
+    with pytest.raises(LoadError) as err:
+        load_agents([plugins.toy], [plugins.extensions])
+    assert _refusal_codes(err) == ["agent_import_chained"]
+    assert "notes_triage" in err.value.refusals[0].message
