@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Inlines, useDoc } from "../inline"
+import { ScrollFrame } from "../ScrollFrame"
 import type { TableBlock } from "../types"
 
 /** Cells take inline runs. At 520 px of container width or more it is a table that scrolls
@@ -17,7 +18,7 @@ export function Table({ b }: { b: TableBlock }) {
   )
   return (
     <div className="my-3">
-      <div className={cn("overflow-x-auto rounded-lg border", b.narrow === "cards" && "@max-[520px]:hidden")}>
+      <ScrollFrame columns={b.columns.length} label={b.caption ?? `Table of ${first?.label ?? "rows"}`} className={cn(b.narrow === "cards" && "@max-[520px]:hidden")}>
         <table className="w-full border-collapse text-left text-[12.5px]">
           {b.caption && <caption className="sr-only">{b.caption}</caption>}
           <thead>
@@ -36,7 +37,7 @@ export function Table({ b }: { b: TableBlock }) {
               <tr key={i} className="border-b align-top last:border-b-0">
                 {b.columns.map((c, j) => (
                   <td key={c.id} className={cn("px-2.5 py-2", j === 0 && "sticky left-0 z-[1] bg-background font-medium")}>
-                    <div className={cn("min-w-[6rem] leading-5", j === 0 ? "max-w-[11rem]" : "max-w-[17rem]")}>
+                    <div data-slot="cell" className={cn("min-w-[6rem] leading-5 [overflow-wrap:anywhere]", j === 0 ? "max-w-[11rem]" : "max-w-[17rem]")}>
                       {r.cells[c.id]?.length ? <Inlines runs={r.cells[c.id]} className="leading-5" /> : <span className="text-muted-foreground">–</span>}
                     </div>
                   </td>
@@ -46,7 +47,7 @@ export function Table({ b }: { b: TableBlock }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollFrame>
       {b.narrow === "cards" && first && (
         <ul className="hidden space-y-2 @max-[520px]:block" aria-label={b.caption ?? "Rows"}>
           {b.rows.map((r, i) => (

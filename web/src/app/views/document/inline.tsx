@@ -33,10 +33,13 @@ export const toneBorder: Record<Tone, string> = {
 }
 
 export function Pill({ text, tone = "muted", icon, className }: { text: string; tone?: Tone; icon?: string; className?: string }) {
+  // A short state stays on one line; a long one (an unknown's question) wraps, never cut off.
+  const long = text.length > 32
   return (
-    <span className={cn("inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-full px-2 align-middle text-[11.5px] leading-none font-medium whitespace-nowrap", toneClass[tone], className)}>
+    <span className={cn("inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-2 align-middle text-[11.5px] font-medium",
+      long ? "rounded-xl py-0.5 leading-4 [overflow-wrap:anywhere]" : "h-5 leading-none whitespace-nowrap", toneClass[tone], className)}>
       {icon && <span aria-hidden className="text-[10px]">{icon}</span>}
-      <span className="truncate">{text}</span>
+      <span className={long ? undefined : "truncate"}>{text}</span>
     </span>
   )
 }

@@ -76,6 +76,17 @@ describe("blocks", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Open research.profile/noctra@v1" })[0])
     expect(openRef).toHaveBeenCalledWith("research.profile/noctra@v1")
   })
+  it("table: a wide table scrolls in its own focusable frame and says so", () => {
+    const sw = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(1370)
+    const cw = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(505)
+    show([{ type: "table", narrow: "cards", columns: ["company", "power", "privacy", "battery"].map((id) => ({ id, label: id })),
+      rows: [{ cells: { company: [{ type: "text", text: "Noctra" }], power: [{ type: "text", text: "Battery powered" }] } }] }])
+    const frame = screen.getByRole("region", { name: "Table of company, scrolls sideways" })
+    expect(frame).toHaveAttribute("tabindex", "0")
+    expect(frame.className).toContain("overflow-x-auto")
+    expect(screen.getByText("Scroll sideways to see all 4 columns →")).toBeInTheDocument()
+    sw.mockRestore(); cw.mockRestore()
+  })
   it("cards: a titled item per record", () => {
     show([{ type: "cards", layout: "gallery", items: [{ title: [{ type: "text", text: "Kelvra Systems" }], body: [{ type: "paragraph", text: [{ type: "text", text: "PoE" }] }] }] }])
     expect(screen.getByRole("heading", { level: 3, name: "Kelvra Systems" })).toBeInTheDocument()

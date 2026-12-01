@@ -2,6 +2,7 @@ import { Star } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BlockList } from "../BlockView"
 import { Pill } from "../inline"
+import { ScrollFrame } from "../ScrollFrame"
 import { GRID_STATE, enumLabel } from "../labels"
 import type { StateGridBlock } from "../types"
 
@@ -21,7 +22,7 @@ export function StateGrid({ b }: { b: StateGridBlock }) {
   }))
   return (
     <div className="my-3">
-      <div className="overflow-x-auto rounded-lg border @max-[520px]:hidden">
+      <ScrollFrame columns={b.cols.length + 1} label="Elements against families" className="@max-[520px]:hidden">
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
             <tr className="border-b bg-muted/40">
@@ -49,7 +50,7 @@ export function StateGrid({ b }: { b: StateGridBlock }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollFrame>
       <ul className="hidden space-y-2 @max-[520px]:block">
         {b.rows.map((r) => (
           <li key={r.id} className="rounded-lg border px-3 py-2 text-[13px]">
