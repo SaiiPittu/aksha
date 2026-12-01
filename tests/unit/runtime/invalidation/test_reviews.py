@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from aksha.runtime.artifacts.types import InputRef, WriterId
+from aksha.runtime.canonical import sha256_hex, thaw
 from aksha.runtime.invalidation.commands import (
     CARD_HASH_MISMATCH,
     REVIEW_NOT_OPEN,
@@ -24,7 +26,10 @@ from aksha.runtime.invalidation.effects import (
     effect_refusal,
 )
 from aksha.runtime.invalidation.plan import rebuild_plan, writer_has_rebuild
-from aksha.runtime.invalidation.reviews import open_reviews
+from aksha.runtime.invalidation.redline import MAX_HUNKS
+from aksha.runtime.invalidation.reviews import card_hash, open_reviews
+from aksha.runtime.invalidation.types import Hunk
+from aksha.runtime.invalidation.view import invalidation_view
 from aksha.runtime.outbox.types import OutboxEntry
 from tests.support.invalidation import OWNER, Bench, FakeSource, record, ref
 
@@ -209,6 +214,56 @@ def test_reviewed_equal_revision_still_reviewed(stale: Bench) -> None:
     raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
     assert raised.payload["hunks"] == ()
     assert raised.payload["changed_reads"][0]["state"] == "moved"
+
+
+def test_a_review_card_carries_its_true_total_and_whether_it_was_cut(stale: Bench) -> None:
+    """The card shows at most 40 hunks; its payload says how many there are in all."""
+    rebuild_form(stale, ["a", "b"])
+    many = {"forms": 2, **{f"field{i:02d}": i for i in range(50)}}
+    stale.save("R-0002", "p.packet/C1", many, reads=[a("p.form/C1@v2")],
+               writer=PACKER, review="I-0001")  # fmt: skip
+    raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
+    assert len(raised.payload["hunks"]) == MAX_HUNKS
+    assert (raised.payload["hunks_total"], raised.payload["truncated"]) == (51, True)
+    assert raised.payload["ref_bumps"] == 0
+
+
+def test_a_review_card_that_fits_is_not_truncated(stale: Bench) -> None:
+    rebuild_form(stale, ["a", "b"])
+    propose(stale)
+    raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
+    assert len(raised.payload["hunks"]) == 1
+    assert (raised.payload["hunks_total"], raised.payload["truncated"]) == (1, False)
+
+
+def _card_before_b3(payload: Any) -> str:
+    """The card hash as main computed it before ADR-P05 B3: the five fields, no counts."""
+    fields = ("old", "revision", "changed_reads", "via", "hunks")
+    return "sha256:" + sha256_hex({f: thaw(payload[f]) for f in fields})
+
+
+def test_a_card_that_fits_hashes_exactly_as_before(stale: Bench) -> None:
+    rebuild_form(stale, ["a", "b"])
+    propose(stale)
+    raised = [e for e in stale.events() if e.type == "interrupt.raised"][-1]
+    assert not raised.payload["truncated"]
+    assert raised.payload["card_hash"] == _card_before_b3(raised.payload)
+
+
+def test_a_cut_card_hash_covers_its_total_and_its_ref_bumps(stale: Bench) -> None:
+    rebuild_form(stale, ["a", "b"])
+    many = {"forms": 2, **{f"field{i:02d}": i for i in range(50)}}
+    stale.save("R-0002", "p.packet/C1", many, reads=[a("p.form/C1@v2")],
+               writer=PACKER, review="I-0001")  # fmt: skip
+    p = [e for e in stale.events() if e.type == "interrupt.raised"][-1].payload
+    assert p["truncated"] and p["card_hash"] != _card_before_b3(p)
+    shown = tuple(Hunk(h["path"], h["old"], h["new"]) for h in p["hunks"])
+    reads = open_reviews(stale.view())["p.packet/C1@v1"]
+    changed = invalidation_view(stale.view()).state(reads.old).changed_reads()
+    args = (reads.old, reads.revision, changed, tuple(p["via"]), shown)
+    assert card_hash(*args, total=p["hunks_total"], ref_bumps=p["ref_bumps"]) == p["card_hash"]
+    assert card_hash(*args, total=p["hunks_total"] + 1, ref_bumps=0) != p["card_hash"]
+    assert card_hash(*args, total=p["hunks_total"], ref_bumps=1) != p["card_hash"]
 
 
 def test_effects_refused_on_dirty_targets_and_the_outbox_authority(stale: Bench) -> None:

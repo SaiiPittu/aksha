@@ -4,10 +4,10 @@ A rebuilt human-reviewed version is never made current by its writer. The writer
 pending revision through the artifact store's one save path, and in the same step result
 (U2) :func:`review_raised` adds the ``interrupt.raised{kind: review}`` that shows a person the
 revision beside the old version: the reads that changed, the lineage chain back to the
-change, a field-level redline and the card's hash. Readers keep seeing the old version
-(``versions.current``) until the person accepts. A revision equal in content still gets
-its review, led by the changed reads, because the person decided on evidence that changed
-(D5, P05-2).
+change, a field-level redline (capped, with its true total: amendment B3) and the card's
+hash. Readers keep seeing the old version (``versions.current``) until the person accepts.
+A revision equal in content still gets its review, led by the changed reads, because the
+person decided on evidence that changed (D5, P05-2).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from collections.abc import Mapping
 
 from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion
 from aksha.runtime.events.envelope import NewEvent
-from aksha.runtime.invalidation.redline import redline
+from aksha.runtime.invalidation.redline import review_redline
 from aksha.runtime.invalidation.reviews import REVIEW, card_hash
 from aksha.runtime.invalidation.types import DiffReview, VersionState
 
@@ -37,11 +37,13 @@ def diff_review(
     if not old_state.human_reviewed:
         raise ValueError(f"{old.ref} is machine-only; it regenerates with no review")
     changed = old_state.changed_reads()
-    hunks = redline(kind, old.content, revision.content)
-    card = card_hash(old.ref, revision.ref, changed, old_state.via, hunks)
+    shown = review_redline(kind, old.content, revision.content)
+    card = card_hash(old.ref, revision.ref, changed, old_state.via, shown.hunks,
+                     total=shown.total, ref_bumps=shown.ref_bumps)  # fmt: skip
     return DiffReview(
-        interrupt_id, old.ref, revision.ref, changed, old_state.via, hunks, card, run, instance
-    )
+        interrupt_id, old.ref, revision.ref, changed, old_state.via, shown.hunks, card, run,
+        instance, hunks_total=shown.total, ref_bumps=shown.ref_bumps,
+    )  # fmt: skip
 
 
 def review_raised(review: DiffReview, *, step: str | None = None) -> NewEvent:
@@ -55,6 +57,9 @@ def review_raised(review: DiffReview, *, step: str | None = None) -> NewEvent:
         "changed_reads": [r.as_json() for r in review.changed_reads],
         "via": list(review.via),
         "hunks": [h.as_json() for h in review.hunks],
+        "hunks_total": review.hunks_total,
+        "truncated": review.truncated,
+        "ref_bumps": review.ref_bumps,
     }
     return NewEvent(
         "interrupt.raised", payload, run=review.run, instance=review.instance, step=step

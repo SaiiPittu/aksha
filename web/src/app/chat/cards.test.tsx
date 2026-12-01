@@ -7,7 +7,7 @@ import { InterruptCard } from "./Interrupts"
 import { Composer } from "./Composer"
 import { foldMessages, initialStore } from "@/features/session/reducer"
 import { sessionCommands } from "@/features/session/commands"
-import type { UploadedFile } from "@/features/session/types"
+import type { Interrupt, UploadedFile } from "@/features/session/types"
 import { stream } from "@/features/session/__fixtures__/load"
 import { mockFetch, apiError, json } from "@/test/utils"
 
@@ -153,5 +153,45 @@ describe("session commands", () => {
     expect(calls.at(-1)!.body).toMatchObject({ text: "Hello", agent: "research" })
     const id = path.split("/")[4]
     expect(onNewSession).toHaveBeenCalledWith(id, expect.objectContaining({ type: "optimistic-message", text: "Hello" }))
+  })
+})
+
+describe("review card", () => {
+  /** The packet review of the demo's rebuild, as its payload folds: 34 of 57 changes listed. */
+  const capped = (): Interrupt => {
+    const hunks = Array.from({ length: 34 }, (_, n) => ({ path: `/sections/4/f${n}`, old: n, new: n + 1 }))
+    return foldMessages(initialStore("S-ui-0001"), [{
+      kind: "event", seq: 1, owner: "local", at: "2026-12-01T00:00:00Z", type: "interrupt.raised", run: "R-0002", instance: "packet[C1]",
+      payload: { interrupt: "I-0005", kind: "review", old: "patent.packet/C1@v1", revision: "patent.packet/C1@v2", card_hash: "sha256:abc",
+        hunks, hunks_total: 57, truncated: true, ref_bumps: 23, via: [] },
+    } as never]).state.interrupts["I-0005"]
+  }
+
+  it("says how many of the changes it shows, and opens the full diff", async () => {
+    const r = capped()
+    expect(r.review).toMatchObject({ changes: 34, total: 57, truncated: true, refBumps: 23 })
+    const { calls } = mockFetch({
+      "GET /api/v1/artifacts/patent.packet%2FC1%40v2/diff": json({ before: { next_action: "a" }, after: { next_action: "b" }, changes: [] }),
+      "GET /api/v1/artifacts/patent.packet/C1@v2/diff": json({ before: { next_action: "a" }, after: { next_action: "b" }, changes: [] }),
+    })
+    const onOpenView = vi.fn()
+    wrap(<InterruptCard i={r} onOpenView={onOpenView} onAct={vi.fn()} />)
+    expect(screen.getByText("Showing 34 of 57 changes")).toBeInTheDocument()
+    expect(screen.getByText(/23 references move to a newer version/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Open full diff" }))
+    await waitFor(() => expect(onOpenView).toHaveBeenCalled())
+    expect(calls.some((c) => c.path.endsWith("/diff"))).toBe(true)
+    expect(onOpenView.mock.calls[0][0]).toMatchObject({
+      kind: "diff", ref: "patent.packet/C1@v2", diff: { before: expect.stringContaining("\"a\""), after: expect.stringContaining("\"b\"") },
+    })
+  })
+
+  it("lists every change when they all fit", () => {
+    const r = capped()
+    const whole: Interrupt = { ...r, review: { ...r.review!, changes: 3, total: 3, truncated: false, refBumps: 0 } }
+    wrap(<InterruptCard i={whole} onOpenView={() => {}} onAct={vi.fn()} />)
+    expect(screen.queryByText(/Showing/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Open full diff" })).not.toBeInTheDocument()
+    expect(screen.getByText("changed cells")).toBeInTheDocument()
   })
 })

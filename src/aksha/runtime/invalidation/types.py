@@ -186,11 +186,30 @@ class Hunk:
 
 
 @dataclass(frozen=True)
+class Redline:
+    """What a review card shows of a change, and what it leaves out (amendment B3).
+
+    ``hunks`` are the hunks shown, changes of meaning first; ``total`` counts every hunk;
+    ``ref_bumps`` counts the version bumps of refs left out and summarised as one count.
+    """
+
+    hunks: tuple[Hunk, ...]
+    total: int
+    ref_bumps: int = 0
+
+    @property
+    def truncated(self) -> bool:
+        """Whether the card shows fewer hunks than there are."""
+        return len(self.hunks) < self.total
+
+
+@dataclass(frozen=True)
 class DiffReview:
     """A diff review: the payload of ``interrupt.raised{kind: review}`` (D1).
 
     ``card_hash`` covers everything the person sees; an acceptance naming another hash is
-    refused.
+    refused. ``hunks_total`` counts every hunk of the change, of which ``hunks`` shows at
+    most the cap, and ``ref_bumps`` the version bumps of refs left out (amendment B3).
     """
 
     interrupt_id: str
@@ -202,6 +221,13 @@ class DiffReview:
     card_hash: str
     run: str | None = None
     instance: str | None = None
+    hunks_total: int = 0
+    ref_bumps: int = 0
+
+    @property
+    def truncated(self) -> bool:
+        """Whether the card shows fewer hunks than the change has."""
+        return len(self.hunks) < self.hunks_total
 
 
 @dataclass(frozen=True)

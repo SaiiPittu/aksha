@@ -51,7 +51,10 @@ class ArtifactKind:
     a JSON Schema mapping or a dataclass. ``derived`` is a pure function over other kinds.
     ``canon_exclude`` lists JSON pointers left out of the canonical form, ``list_keys``
     maps an array's pointer to the field its items are sorted by, and ``canonicalize`` is
-    a pure function applied before both (ADR-P04 D5). ``cites`` lists the cite policies of
+    a pure function applied before both (ADR-P04 D5). A ``list_keys`` pointer is a
+    pattern (``*``, or any index, stands for every index: ``/sections/*/cells``) and may
+    name several fields (``"element,family"``); a review's redline matches the list's
+    items by the same key (ADR-P05 B3). ``cites`` lists the cite policies of
     its grounded fields (ADR-P13 D4): each matched field cites its evidence or, where the
     policy allows, holds an explicit unknown. ``max_age_s`` is its freshness lifetime
     (ADR-P25 D3): each save schedules a recheck of the version saved, and once it fires the

@@ -744,9 +744,12 @@ function raised(st: SessionStore, e: WireEvent, p: Record<string, unknown>): Ses
           after: hunks.map((h) => `${str(h.path) ?? ""}: ${fmt(h.new)}`).join("\n"),
         },
       }
+      // The card lists at most 40 changes; a review raised before ADR-P05 B3 has no total.
+      const total = typeof p.hunks_total === "number" ? p.hunks_total : hunks.length
+      const refBumps = typeof p.ref_bumps === "number" ? p.ref_bumps : 0
       next = {
         id, runId: run, kind, state: "open", title: `Review the rebuilt ${slot}`,
-        review: { artifact: slot, from, to, changes: hunks.length, view, cardHash: str(p.card_hash), old, revision },
+        review: { artifact: slot, from, to, changes: hunks.length, total, truncated: p.truncated === true || total > hunks.length, refBumps, view, cardHash: str(p.card_hash), old, revision },
       }
       break
     }

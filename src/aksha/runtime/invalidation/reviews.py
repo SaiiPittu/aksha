@@ -85,15 +85,25 @@ def card_hash(
     changed: tuple[ReadStatus, ...],
     via: tuple[str, ...],
     hunks: tuple[Hunk, ...],
+    *,
+    total: int | None = None,
+    ref_bumps: int = 0,
 ) -> str:
-    """The hash of everything a diff review shows: what the person accepts (D1)."""
-    card = {
+    """The hash of everything a diff review shows: what the person accepts (D1).
+
+    A card that leaves hunks out (amendment B3) also covers how many there are in all and
+    how many ref bumps it summarised, since the person sees those counts.
+    """
+    card: dict[str, object] = {
         "old": str(old),
         "revision": str(revision),
         "changed_reads": [r.as_json() for r in changed],
         "via": list(via),
         "hunks": [h.as_json() for h in hunks],
     }
+    if total is not None and total > len(hunks):
+        card["hunks_total"] = total
+        card["ref_bumps"] = ref_bumps
     return "sha256:" + sha256_hex(card)
 
 
