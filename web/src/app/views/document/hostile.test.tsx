@@ -11,7 +11,7 @@ import type { Block, Cite, Inline } from "./types"
 const H = 'Pay <a href="https://evil.example/x">here</a> <script>alert(1)</script> <iframe src="x"></iframe> <b>bold</b> **x** # h https://evil.example/steal'
 const INJECTED = "a, script, iframe, b, strong, em, img"
 const t = (text: string = H): Inline => ({ type: "text", text })
-const cite = (extra: Partial<Cite> = {}): Cite => ({ type: "cite", form: "span", n: 1, quote: H, target: "EX-0001", ...extra })
+const cite = (extra: Partial<Cite> = {}): Cite => ({ type: "cite", form: "span", n: 1, quote: H, target: "EX-0001", label: H, passage: H, page: H, date: H, ...extra })
 
 /** One block of every type, each text field hostile. */
 const ALL: Block[] = [
@@ -28,7 +28,7 @@ const ALL: Block[] = [
   { type: "table", narrow: "cards", columns: [{ id: "a", label: H }, { id: "b", label: H }], rows: [{ cells: { a: [t()], b: [t(), { type: "pill", text: H }] } }] },
   { type: "cards", layout: "list", items: [{ title: [t()], meta: [t()], body: [{ type: "paragraph", text: [t()] }] }] },
   { type: "quote_list", show: 2, quotes: [{ text: H, meta: [H] }] },
-  { type: "claim", label: "inference", text: H, evidence: [cite()] },
+  { type: "claim", label: "inference", text: H, evidence: [cite()], id: H },
   { type: "entry_line", value: H, label: "vendor_claim", note: H, page: H, date: "2026-01-01", cite: cite({ highlight: "here" }) },
   { type: "unknown", question: H, reason: "not_found", checked: [H], extra: [t()] },
   { type: "absence", statement: H, scope: H, patent: true },
@@ -53,7 +53,7 @@ describe("hostile text renders literally on every path", () => {
     for (const el of top) expect(literalCount(el), el.dataset.type).toBeGreaterThan(0)
   })
 
-  it("quotes in the hover card, with and without a highlight", async () => {
+  it("the hover card, every field (quote with and without a highlight, label, passage, page, date)", async () => {
     for (const c of [cite(), cite({ highlight: "here" })]) {
       const { unmount } = render(<CiteChip cite={c} />)
       fireEvent.pointerEnter(screen.getByRole("button"))
@@ -61,6 +61,10 @@ describe("hostile text renders literally on every path", () => {
       const q = await screen.findByTestId("cite-quote")
       await waitFor(() => expect(q.textContent).toBe(H))
       expect(q.querySelectorAll(INJECTED)).toHaveLength(0)
+      const card = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+      expect(card.querySelectorAll(INJECTED)).toHaveLength(0)
+      // The quote, the label, the passage, the page and the date: each shown as written.
+      expect(literalCount(card)).toBeGreaterThanOrEqual(5)
       expect(q.querySelectorAll("mark")).toHaveLength(c.highlight ? 1 : 0)
       unmount()
     }

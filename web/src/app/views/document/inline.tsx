@@ -110,6 +110,7 @@ export function RefLink({ refText, label }: { refText: string; label?: string })
     <button type="button" data-opens-view="" onClick={(e) => { e.stopPropagation(); openRef?.(refText) }}
       className={cn("inline max-w-full text-left text-status-run underline decoration-status-run/30 underline-offset-2 hover:decoration-status-run", label ? "text-[12.5px] break-words" : "font-mono text-[12px] break-all")}>
       {label ?? refText}
+      {label && <span className="sr-only"> ({refText})</span>}
     </button>
   )
 }

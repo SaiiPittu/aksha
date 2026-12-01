@@ -102,9 +102,10 @@ function header(content: unknown, meta: ArtifactMeta, suffix: string): Block {
   const named = isStr(c.name) ? c.name : isStr(c.form) && suffix === "form" ? c.form : undefined
   const base = named ?? TITLES[suffix] ?? humanize(suffix)
   const candidate = isStr(c.candidate) ? c.candidate : undefined
-  const tag = key ? key.replace(/~.*$/, "") : candidate
+  const tag = candidate ?? (key ? key.replace(/~.*$/, "") : undefined)
   const title = named || !tag ? base : `${base} · ${tag}`
-  const subtitle = named && key ? key : isStr(c.title) && !named ? c.title : undefined
+  const ownKey = isStr(c.key) ? c.key : key
+  const subtitle = named ? [candidate && `Candidate ${candidate}`, ownKey].filter(Boolean).join(" · ") || undefined : isStr(c.title) ? c.title : undefined
   return {
     type: "doc_header", title, subtitle, kind: meta.kind, ref: meta.ref,
     version: meta.version ? `v${meta.version}` : undefined, versions: meta.versions,
@@ -179,7 +180,6 @@ function topLevel(c: Obj, ctx: Ctx): Block[] {
     if (done.has(k)) continue
     const v = c[k], p = at("", k)
     if (ctx.consumed.has(p)) continue
-    if (k === "closest_families" && Array.isArray(c.cells) && gridOf(c.cells)) continue
     const label = k === "cite" ? "Source" : humanize(k)
     const empty = Array.isArray(v) && !v.length
     if (compact(v) && TAIL.includes(k)) { tail.push({ label, value: inl(v, p, ctx) }); continue }
@@ -295,8 +295,8 @@ const para = (text: string, tone?: "muted"): Block => ({ type: "paragraph", text
 function conflictCallout(x: unknown, p: string, ctx: Ctx): Block {
   if (isObj(x) && Array.isArray(x.values)) {
     const what = isStr(x.field) ? humanize(x.field) : "Value"
-    const open = x.status === "open" || x.status == null
-    return { type: "callout", tone: "warn", title: `${what} conflict${open ? ", left open" : ""}`, body: [
+    const state = x.status == null || x.status === "open" ? "left open" : isStr(x.status) ? enumLabel(x.status).text.toLowerCase() : String(x.status)
+    return { type: "callout", tone: "warn", title: `${what} conflict, ${state}`, body: [
       { type: "list", items: x.values.map((v, i) => inl(v, at(at(p, "values"), i), ctx)) },
       ...(isStr(x.per) ? [para(`Per ${x.per}. Both values are kept as listed; neither is converted or averaged.`, "muted")] : []),
       ...objectBlocks(Object.fromEntries(Object.entries(x).filter(([k]) => !["values", "field", "per", "status"].includes(k))), p, ctx, 2),
@@ -504,6 +504,7 @@ function inl(v: unknown, p: string, ctx: Ctx): Inline[] {
     const price = priceText(s)
     const runs: Inline[] = price ? [{ type: "text", text: price }] : [...strRuns(value ?? "")]
     if (price && priceMeta(s)) runs.push({ type: "text", text: `· ${priceMeta(s)}`, muted: true })
+    if (price && value !== undefined && value !== String(s.number)) runs.push({ type: "text", text: `(value ${value})`, muted: true })
     if (isStr(s.normalised) && s.normalised !== value) runs.push({ type: "text", text: `(${s.normalised})`, muted: true })
     if (isStr(s.basis)) runs.push({ type: "text", text: s.basis === "answer" ? "· from your answer" : `· from the ${s.basis}`, muted: true })
     if (isStr(s.label) && s.label !== "fact") { const l = enumLabel(s.label); runs.push({ type: "pill", text: l.text, tone: l.tone, icon: l.icon }) }
@@ -513,13 +514,14 @@ function inl(v: unknown, p: string, ctx: Ctx): Inline[] {
   const fq = fileQuoteOf(v)
   if (fq) {
     const rest = Object.entries(fq).filter(([k, x]) => k !== "file" && k !== "quote" && k !== "n" && x !== fq.quote && isScalar(x))
-    return [{ type: "text", text: fq.quote as string }, citeOf({ file: fq.file, quote: fq.quote, ...(isStr(fq.record_id) ? { record_id: fq.record_id } : {}) }, p, ctx), ...rest.filter(([k]) => k !== "record_id").map(([k, x]) => ({ type: "text", text: `· ${humanize(k)} ${x}`, muted: true } as Inline))]
+    return [...(typeof fq.n === "number" ? [{ type: "text", text: `${fq.n}.`, muted: true } as Inline] : []), { type: "text", text: fq.quote as string }, citeOf({ file: fq.file, quote: fq.quote, ...(isStr(fq.record_id) ? { record_id: fq.record_id } : {}) }, p, ctx), ...rest.filter(([k]) => k !== "record_id").map(([k, x]) => ({ type: "text", text: `· ${humanize(k)} ${x}`, muted: true } as Inline))]
   }
   const pg = pageOf(v)
   if (pg) {
     const where = String(pg.url ?? pg.record).replace(/^https?:\/\//, "").replace(/^web\//, "")
     const d = pg.published ?? pg.date
-    return [{ type: "text", text: where }, ...(isStr(d) ? [{ type: "date", iso: d } as Inline] : [{ type: "text", text: "undated", muted: true } as Inline]),
+    const record = isStr(pg.url) && isStr(pg.record) && recordWhere(pg.record) !== where ? [{ type: "text", text: `(record ${pg.record})`, muted: true } as Inline] : []
+    return [{ type: "text", text: where }, ...record, ...(isStr(d) ? [{ type: "date", iso: d } as Inline] : [{ type: "text", text: "undated", muted: true } as Inline]),
       ...(isStr(pg.version) ? strRuns(pg.version) : [])]
   }
   // A small flat object: "Label value · Label value".
@@ -547,8 +549,9 @@ function valueBlocks(key: string, v: unknown, p: string, ctx: Ctx, depth: number
     if (isObj(v.absence) && Object.keys(v).length === 1) return [absenceBlock(v.absence, ctx)]
     if (isStr(v.statement) && isObj(v.scope)) {
       if (key === "absence") return [absenceBlock(v, ctx)]
-      const scope = Object.values(v.scope).filter(isStr).join(", ")
-      return [{ type: "paragraph", text: [{ type: "text", text: `✓ ${v.statement}${typeof v.count === "number" ? ` (${v.count})` : ""}` }, ...(scope ? [{ type: "text", text: `· checked with ${scope}`, muted: true } as Inline] : [])] }]
+      const scope = Object.values(v.scope).flatMap((x) => (isStr(x) ? [x] : Array.isArray(x) ? x.filter(isStr).map(recordWhere) : [])).join(", ")
+      const n = typeof v.count === "number" ? (typeof v.of === "number" ? ` (${v.count} of ${v.of})` : ` (${v.count})`) : ""
+      return [{ type: "paragraph", text: [{ type: "text", text: `✓ ${v.statement}${n}` }, ...(scope ? [{ type: "text", text: `· checked with ${scope}`, muted: true } as Inline] : [])] }]
     }
     if (Object.keys(v).length === 1 && isObj(Object.values(v)[0])) {
       const [k, x] = Object.entries(v)[0]
@@ -570,7 +573,6 @@ function objectBlocks(o: Obj, p: string, ctx: Ctx, depth: number): Block[] {
     const q = at(p, k)
     if (ctx.consumed.has(q)) continue
     if (k === "counts" && isObj(x) && countsProgress(x)) { parts.unshift(countsProgress(x)!); continue }
-    if (k === "closest_families" && Array.isArray(o.cells) && gridOf(o.cells)) continue
     if (compact(x)) { rows.push({ label: k === "cite" ? "Source" : humanize(k), value: inl(x, q, ctx) }); continue }
     ctx.siblings = o
     const kids = valueBlocks(k, x, q, ctx, depth)
@@ -582,7 +584,8 @@ function objectBlocks(o: Obj, p: string, ctx: Ctx, depth: number): Block[] {
 }
 
 /** A record a search looked in, by host and path: "record:web/a.example/p@sha256:…" → "a.example/p". */
-export const recordWhere = (r: string) => r.replace(/^record:/, "").replace(/^web\//, "").replace(/^https?:\/\//, "").replace(/@sha256:.*$/, "")
+export const recordWhere = (r: string) =>
+  r.replace(/^record:/, "").replace(/^web\//, "").replace(/^https?:\/\//, "").replace(/@sha256:([0-9a-f]{8})[0-9a-f]*$/, " @$1")
 
 /** The status, when the reason does not already say it ("not_checked" twice reads once). */
 const statusRuns = (u: UnknownShape): Inline[] => (u.status && u.status !== u.reason ? [{ type: "text", text: enumLabel(u.status).text.toLowerCase(), muted: true }] : [])
@@ -597,14 +600,15 @@ function unknownBlock(u: UnknownShape, p: string, ctx: Ctx): Block {
 
 function entry(s: Obj, p: string, ctx: Ctx): EntryLineBlock {
   const cite = isObj(s.cite) ? s.cite : undefined
-  const value = priceText(s) ?? (s.value != null ? String(s.value) : isStr(s.statement) ? s.statement : isStr(cite?.quote) ? (cite!.quote as string) : "")
+  const raw = s.value != null ? String(s.value) : undefined
+  const value = priceText(s) ? `${priceText(s)}${raw !== undefined && raw !== String(s.number) ? ` (value ${raw})` : ""}` : (raw ?? (isStr(s.statement) ? s.statement : isStr(cite?.quote) ? (cite!.quote as string) : ""))
   const page = isStr(s.page) ? s.page : isStr(s.record) ? s.record : undefined
   const date = isStr(s.date) ? s.date : isStr(s.published) ? s.published : undefined
   const fromArtifact = cite && isStr(cite.artifact) ? cite.artifact : undefined
   return {
     type: "entry_line", value: value || (fromArtifact ? `See ${fromArtifact}` : ""), label: isStr(s.label) ? s.label : undefined, date, page,
     cite: cite ? citeOf(cite, at(p, "cite"), ctx, priceText(s) ? String(s.number) : value, sourceMeta(s)) : undefined, from_artifact: fromArtifact,
-    note: [priceMeta(s), isStr(s.passage) && s.passage !== "text" ? `${s.passage} passage` : undefined, isStr(s.basis) ? (s.basis === "answer" ? "from your answer" : `from the ${s.basis}`) : undefined,
+    note: [isStr(s.kind) ? enumLabel(s.kind).text : undefined, priceMeta(s), isStr(s.passage) && s.passage !== "text" ? `${s.passage} passage` : undefined, isStr(s.basis) ? (s.basis === "answer" ? "from your answer" : `from the ${s.basis}`) : undefined,
       ...Object.entries(s).filter(([k, x]) => !SOURCED_KEYS.has(k) && isScalar(x)).map(([k, x]) => `${humanize(k)} ${x}`)].filter(Boolean).join(" · ") || undefined,
   }
 }
@@ -642,7 +646,8 @@ function arrayBlocks(key: string, raw: unknown[], p: string, ctx: Ctx, depth: nu
       const { title, ...rest } = x as Obj
       const keys = Object.keys(rest)
       // A part that only repeats a note already shown is left out.
-      if (keys.length === 1 && isStr(rest[keys[0]]) && ctx.shown.has((rest[keys[0]] as string).trim())) return []
+      if (keys.length === 1 && isStr(rest[keys[0]]) && ctx.shown.has((rest[keys[0]] as string).trim()))
+        return [{ type: "section", title: title as string, collapsed: true, children: [para("Same text as the note above.", "muted")] } as Block]
       let kids = keys.length === 1 && isStr(rest[keys[0]]) ? [para(rest[keys[0]] as string)] : valueBlocks(key, rest, q, ctx, 0)
       // "Contributors" holding `contributors`: one heading is enough.
       if (kids[0]?.type === "heading" && kids[0].text === title) kids = kids.slice(1)
@@ -760,8 +765,10 @@ function records(arr: Obj[], p: string, ctx: Ctx, depth: number): Block[] {
   // `file` and `quote` on every row are its source: a chip on the first column, not two columns.
   const sourced = arr.every((r) => isStr(r.file) && isStr(r.quote))
   const hidden = new Set(["record_id", ...(sourced ? ["file", "quote"] : [])])
+  // A column the content declares but no row fills still shows, empty.
+  if (p === "/rows") for (const name of ctx.columns ?? []) if (!flat.some((c) => c.id === name || c.id.endsWith(`.${name}`))) flat.push({ id: `declared.${name}`, label: humanize(name), get: () => [undefined, p] })
   const cols = flat.filter((c) => !(c.id === "key" && nameKey && nameKey !== "key") && !hidden.has(c.id))
-  if (tabular && cols.length <= 9) {
+  if (tabular && cols.length <= 12) {
     const table: TableBlock = {
       type: "table", narrow: "cards",
       columns: cols.map((c, i) => ({ id: c.id, label: c.label, sticky: i === 0 })),

@@ -1,29 +1,53 @@
-// The guarantee: the generic expander never drops a field. Every leaf of the content is either
-// rendered in the document (as written, or through one of the transforms listed below) or
-// reachable through a Raw JSON hint whose pointer covers it. The document's text is every
-// string the blocks carry; the hostile-text test checks those strings render as text.
+// The guarantee: the generic expander never drops a field. Each leaf of the content is checked
+// at its own field: the leaf alone is changed to a unique sentinel of the same type and shape
+// (a number to an unused number, a string to one carrying a unique token, a date to an unused
+// date, a ref to one keyed by the token, a boolean flipped), the content is expanded again, and
+// the sentinel must appear in that document (a flipped boolean must change it). A value that
+// happens to match some other field ("2" in "v2", "no" in "not") can no longer pass.
+//
+// What counts as appearing: every string the document's blocks carry. Each renderer puts those
+// strings in the DOM as text: on the page, in a hover card (a cite's quote, label, passage,
+// page and date), or in an accessible name (a file chip shows the basename and names the file;
+// a labelled ref link carries its ref as screen-reader text; a row's open button names its
+// ref). A value only in an attribute nobody sees (a title) would not count, and no block
+// keeps one there. The renderers are checked to put those strings in as text by
+// hostile.test.tsx. A leaf may instead be covered by a Raw JSON hint whose pointer covers it.
+//
+// The sentinels follow the transforms the document applies, listed in sentinel(): an enum
+// value is humanized (its token survives), a date shows as written, a ref by its key, a file
+// by its basename, a long hash by its first characters, a record by its host and path with
+// the hash shortened.
 
 import { describe, expect, it } from "vitest"
 import { ArtifactDetail } from "@/api/schemas"
 import { fixtures } from "@/test/fixtures/artifacts"
 import { artifactMeta } from "../load"
-import { expandGeneric } from "./generic"
-import { enumLabel, GRID_STATE, humanize } from "./labels"
+import { expandGeneric, REF_RE } from "./generic"
 import type { ArtifactMeta, Block } from "./types"
 
-type Leaf = { pointer: string; key: string; value: string | number | boolean }
+type Value = string | number | boolean
+type Leaf = { pointer: string; value: Value }
 
 const esc = (k: string) => k.replace(/~/g, "~0").replace(/\//g, "~1")
+const unesc = (k: string) => k.replace(/~1/g, "/").replace(/~0/g, "~")
 
-export function leaves(v: unknown, p = "", key = ""): Leaf[] {
-  if (Array.isArray(v)) return v.flatMap((x, i) => leaves(x, `${p}/${i}`, key))
-  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => leaves(x, `${p}/${esc(k)}`, k))
-  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return [{ pointer: p, key, value: v }]
+export function leaves(v: unknown, p = ""): Leaf[] {
+  if (Array.isArray(v)) return v.flatMap((x, i) => leaves(x, `${p}/${i}`))
+  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => leaves(x, `${p}/${esc(k)}`))
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return [{ pointer: p, value: v }]
   return [] // null renders as "Not filled"; it carries no value to lose
 }
 
-/** Every string the blocks carry, lower-cased: what the reader can see or open. A boolean a
- *  block carries is a flag its renderer shows in words ("Required", "Optional"): kept as key=value. */
+function setAt(root: unknown, pointer: string, value: Value): unknown {
+  const copy = structuredClone(root)
+  const parts = pointer.split("/").slice(1).map(unesc)
+  let o = copy as Record<string, unknown>
+  for (const k of parts.slice(0, -1)) o = o[k] as Record<string, unknown>
+  o[parts.at(-1)!] = value
+  return copy
+}
+
+/** Every string the blocks carry, lower-cased; a boolean a block carries is kept as key=value. */
 function docText(blocks: Block[]): string {
   const out: string[] = []
   const walk = (x: unknown) => {
@@ -50,45 +74,48 @@ const hints = (blocks: Block[]): string[] => {
   return out
 }
 
-/** The allowed transforms: each gives the forms a value may take in the document. */
-const TRANSFORMS: { name: string; forms: (s: string) => string[] }[] = [
-  { name: "as written", forms: (s) => [s] },
-  { name: "humanized (enum values, field names)", forms: (s) => [humanize(s)] },
-  { name: "enum label", forms: (s) => [enumLabel(s).text, GRID_STATE[s]?.text].filter(Boolean) as string[] },
-  { name: "split clauses (every part shown)", forms: (s) => (s.split(/;\s+/).length >= 3 ? [s.split(/;\s+/).join("\n")] : []) },
-  { name: "short hash", forms: (s) => (/^sha256:[0-9a-f]{16,}$/.test(s) ? [s.slice(0, 19)] : []) },
-  { name: "page or record shown by host and path", forms: (s) => [s.replace(/^https?:\/\//, "").replace(/^record:/, "").replace(/^web\//, "").replace(/@sha256:.*$/, "")] },
-]
+/** A unique lower-case token per leaf: "xq" plus letters. */
+const token = (i: number) => {
+  let s = "", n = i + 26 * 26
+  while (n > 0) { s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26) }
+  return `xq${s}`
+}
+const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/
+const FILE = /^input\/[^\s]+\.[A-Za-z0-9]{1,5}$/
+const ENUM = /^[a-z]+(?:_[a-z]+)+$/
+const SHA = /^sha256:[0-9a-f]{16,}$/
 
-/** Booleans that read as words rather than Yes or No. */
-const FLAG_WORDS: Record<string, [string, string]> = { hidden: ["hidden on the page", "shown on the page"] }
-
-function rendered(leaf: Leaf, text: string): boolean {
-  if (typeof leaf.value === "boolean") {
-    const words = FLAG_WORDS[leaf.key]
-    return text.includes(`${leaf.key.toLowerCase()}=${leaf.value}`)
-      || (!!words && text.includes(words[leaf.value ? 0 : 1]))
-      || (text.includes(leaf.value ? "yes" : "no") && text.includes(humanize(leaf.key).toLowerCase()))
+/** The leaf changed to a sentinel of the same shape, and the text that must then appear. */
+export function sentinel(v: Value, i: number): { value: Value; expect: string } | { flip: true; value: boolean } {
+  if (typeof v === "boolean") return { flip: true, value: !v }
+  if (typeof v === "number") { const n = 8_100_000 + i; return { value: n, expect: String(n) } }
+  const t = token(i)
+  if (REF_RE.test(v)) { const [slot, ver] = v.split("@"); const kind = slot.split("/")[0]; return { value: `${kind}/${t}@${ver}`, expect: t } }
+  if (FILE.test(v)) return { value: v.replace(/(\.[A-Za-z0-9]{1,5})$/, `.${t}$1`), expect: t }
+  if (DATE.test(v)) {
+    const d = new Date(Date.UTC(1200, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)
+    return { value: d, expect: d }
   }
-  if (typeof leaf.value === "number") return new RegExp(`(^|[^0-9.])${String(leaf.value).replace(".", "\\.")}([^0-9]|$)`).test(text)
-  const s = leaf.value.trim()
-  if (!s) return true
-  return TRANSFORMS.some((t) => t.forms(s).some((f) => {
-    if (t.name.startsWith("split")) return f.split("\n").every((part) => text.includes(part.toLowerCase()))
-    return f.length > 0 && text.includes(f.toLowerCase())
-  }))
+  // A record with a content hash shows the hash shortened to 8 characters: the token goes in the path.
+  if (/@sha256:[0-9a-f]+$/.test(v)) return { value: v.replace("@sha256:", `.${t}@sha256:`), expect: t }
+  if (SHA.test(v)) { const hex = i.toString(16).padStart(12, "0"); return { value: `sha256:${hex}${"0".repeat(52)}`, expect: `sha256:${hex}` } }
+  if (ENUM.test(v)) return { value: `zq_${t}`, expect: t }
+  return { value: `${v} ${t}`, expect: t }
 }
 
 export function coverage(content: unknown, meta: ArtifactMeta) {
-  const blocks = expandGeneric(content, meta)
-  const text = docText(blocks), hinted = hints(blocks)
+  const base = docText(expandGeneric(content, meta))
   const all = leaves(content)
   const result = { total: all.length, rendered: 0, hinted: 0, missing: [] as string[] }
-  for (const l of all) {
-    if (rendered(l, text)) result.rendered++
-    else if (hinted.some((h) => l.pointer === h || l.pointer.startsWith(`${h}/`))) result.hinted++
+  all.forEach((l, i) => {
+    const s = sentinel(l.value, i)
+    const blocks = expandGeneric(setAt(content, l.pointer, s.value), meta)
+    const text = docText(blocks)
+    const shown = "flip" in s ? text !== base : text.includes(s.expect.toLowerCase())
+    if (shown) result.rendered++
+    else if (hints(blocks).some((h) => l.pointer === h || l.pointer.startsWith(`${h}/`))) result.hinted++
     else result.missing.push(`${l.pointer} = ${JSON.stringify(l.value).slice(0, 80)}`)
-  }
+  })
   return result
 }
 
@@ -100,7 +127,7 @@ const EDGE: [string, unknown][] = [
   ["patent.extraction", { disclosure: { status: "needs_counsel_confirmation", question: "Was it public?", public: "unclear", event_type: "conference poster", date: "2026-02-02" } }],
 ]
 
-describe("the generic expander never drops a field", () => {
+describe("the generic expander never drops a field, each leaf checked at its own field", () => {
   const totals = { total: 0, rendered: 0, hinted: 0 }
   for (const f of fixtures) {
     it(`every leaf of ${f.name} is rendered or hinted`, () => {
@@ -115,8 +142,17 @@ describe("the generic expander never drops a field", () => {
       expect(coverage(content, { kind }).missing).toEqual([])
     })
   }
+  it("a value matched elsewhere does not pass: a dropped field is found", () => {
+    // "2" also appears in "v2" and "2026"; only the sentinel check tells the rank was dropped.
+    const content = { rank: 2, note_ref: "patent.thing/C2@v2", date: "2026-02-02" }
+    const c = coverage(content, { kind: "patent.thing" })
+    expect(c.missing).toEqual([])
+    const leaf = leaves(content).find((l) => l.pointer === "/rank")!
+    expect(sentinel(leaf.value, 0)).toEqual({ value: 8_100_000, expect: "8100000" })
+  })
   it("reports the totals", () => {
     console.info(`leaf coverage: ${totals.total} leaves, ${totals.rendered} rendered, ${totals.hinted} hinted`)
-    expect(totals.total).toBeGreaterThan(3000)
+    expect(totals.total).toBe(4980)
+    expect(totals.rendered + totals.hinted).toBe(totals.total)
   })
 })
