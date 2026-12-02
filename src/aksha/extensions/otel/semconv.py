@@ -189,5 +189,8 @@ EVENT_MAP: Mapping[str, tuple[Role, str]] = {
     "correction.proposed": ("span_event", "aksha.correction.proposed"),
     "correction.decided": ("span_event", "aksha.correction.decided"),
     "correction.applied": ("span_event", "aksha.correction.applied"),
+    "child.spawned": ("span_event", "aksha.child.spawned"),
+    "child.started": ("span_event", "aksha.child.started"),
+    "child.returned": ("span_event", "aksha.child.returned"),
 }
 """Every core event type and what it becomes in the trace (D9)."""
