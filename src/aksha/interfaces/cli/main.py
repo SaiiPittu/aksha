@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import shutil
 import sys
@@ -280,7 +281,12 @@ def _mutate(ctx: Context, build: Callable[[str], n.NamedCommand], target: Target
         if ctx.after_accept is not None:
             ctx.after_accept()
         if run is None and session_id is not None:
-            data = client.read(f"/sessions/{session_id}")
+            try:
+                data = client.read(f"/sessions/{session_id}")
+            except KeyboardInterrupt:
+                ctx.say(f"stopped waiting (interrupted); the command was committed: "
+                        f"aksha status --session {session_id} shows where it stands")  # fmt: skip
+                return wire.EXIT_OK
             if data["run"] is None:
                 return _report_session(ctx, _session_from_json(data))
             run = str(data["run"]["run"])
@@ -1273,7 +1279,7 @@ def client_wait_s(env: Mapping[str, str]) -> float | None:
         value = float(raw)
     except ValueError:
         value = 0.0
-    if not value > 0:
+    if not (value > 0 and math.isfinite(value)):
         raise ValueError("AKSHA_CLIENT_WAIT_S is seconds above 0")
     return value
 

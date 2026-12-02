@@ -97,6 +97,7 @@ from __future__ import annotations
 import base64
 import contextvars
 import json
+import math
 import os
 import re
 import threading
@@ -232,7 +233,7 @@ def timeout_s(alias: str, model_class: str, env: Mapping[str, str]) -> float:
         value = float(raw)
     except ValueError:
         value = 0.0
-    if not value > 0:
+    if not (value > 0 and math.isfinite(value)):  # an infinite wait overflows Event.wait
         raise PermanentModelError(LIVE_CONFIG_MISSING, "AKSHA_LIVE_TIMEOUT_S is seconds above 0")
     return value
 

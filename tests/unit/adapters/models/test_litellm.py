@@ -134,6 +134,7 @@ def test_timeout_and_reasoning_effort_are_settings_per_alias_then_class(
     fast = LiteLLMExtractionModel("page_facts", ENV, lib)
     assert fast._timeout_s == 90.0 and fast._effort is None  # fast classes default to 90 s
     for bad in ({"AKSHA_LIVE_TIMEOUT_S": "0"}, {"AKSHA_LIVE_TIMEOUT_S": "soon"},
+                {"AKSHA_LIVE_TIMEOUT_S": "inf"},  # Event.wait(inf) would overflow on each call
                 {"AKSHA_LIVE_REASONING_EFFORT": "max"}):  # fmt: skip
         with pytest.raises(PermanentModelError) as e:
             LiteLLMGenerationModel("generate", {**ENV, **bad}, lib)

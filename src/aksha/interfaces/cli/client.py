@@ -105,7 +105,7 @@ class Client:
     owner: str
     token: str | None = field(default=None, repr=False)
     wait_s: float | None = None
-    """How long to wait for a run or a receipt in all; None waits until it comes."""
+    """How long each wait (a receipt, a read, a run) lasts; None waits until it comes."""
 
     def _call(self, method: str, path: str, body: Mapping[str, Any] | None,
               timeout: float) -> dict[str, Any]:  # fmt: skip
@@ -146,8 +146,17 @@ class Client:
         """Send one command; a refusal comes back as its receipt, not as an error.
 
         No answer in :data:`COMMIT_TIMEOUT_S` (or the server's 504) is not a failure: the
-        command may commit later, so its receipt is polled (module doc).
+        command may commit later, so its receipt is polled (module doc). Ctrl-C while the
+        command or its receipt is awaited is :class:`NotCommitted`: the ID stays pending.
         """
+        try:
+            return self._dispatch(command)
+        except KeyboardInterrupt:
+            if command.command_id is None:
+                raise
+            raise NotCommitted(not_committed(command.command_id, "(interrupted)")) from None
+
+    def _dispatch(self, command: NamedCommand) -> CommandReceipt:
         try:
             data = self._call("POST", "/commands", wire.command_to_json(command),
                               COMMIT_TIMEOUT_S)  # fmt: skip
@@ -178,11 +187,7 @@ class Client:
             except RequestTimedOut:
                 pass
             if time.monotonic() > deadline:
-                raise NotCommitted(
-                    f"the server has not committed command {command_id} after {wait:g} s; "
-                    "it may still be queued: run the same command line again to get its "
-                    "receipt (it reuses the command ID, so it never commits twice)"
-                )
+                raise NotCommitted(not_committed(command_id, f"after {wait:g} s"))
             time.sleep(pause)
             pause = min(pause * 2, POLL_MAX_S)
 
@@ -228,6 +233,15 @@ class Client:
                 raise StillRunning(still_running(run, f"after {bound:g} s"))
             time.sleep(pause)
             pause = min(pause * 2, POLL_MAX_S)
+
+
+def not_committed(command_id: str, when: str) -> str:
+    """What the CLI says when it stops waiting for a command's receipt."""
+    return (
+        f"stopped waiting {when}: the server has not committed command {command_id}; "
+        "it may still be queued: run the same command line again to get its receipt "
+        "(it reuses the command ID, so it never commits twice)"
+    )
 
 
 def still_running(run: str, when: str) -> str:

@@ -257,8 +257,8 @@ def open_blob_store(config: StorageConfig) -> BlobStore:
 # ``AKSHA_APPROVED_ENVIRONMENTS``  environment keys an operator granted   none
 #                          a first build (ADR-P28 D4), ``,``-separated
 # ``AKSHA_SERVER_URL``     the server a CLI command talks to               the server file
-# ``AKSHA_CLIENT_WAIT_S``  how long a CLI command waits on a server for    until the run
-#                          its run to yield, in seconds                   yields
+# ``AKSHA_CLIENT_WAIT_S``  how long each wait of a CLI command on a       until the run
+#                          server lasts (receipt, read, run), in seconds  yields
 # ``AKSHA_SOURCES``        ``<source>=<folder>`` pairs (``os.pathsep``)    each spec's ``root``
 # ``AKSHA_REENTRY``        re-entry setting a request run records:         ``fresh``
 #                          ``fresh`` or ``resume`` (decision 36)
