@@ -10,7 +10,7 @@ import pytest
 
 from aksha.runtime.artifacts.errors import SaveRefused
 from aksha.runtime.artifacts.hashing import entry_hash
-from aksha.runtime.artifacts.lineage import recorded_reads
+from aksha.runtime.artifacts.lineage import read_generation, recorded_reads
 from aksha.runtime.artifacts.types import (
     SELF,
     ArtifactRef,
@@ -119,6 +119,64 @@ def test_a_replaced_read_is_refused(world: World) -> None:
     e = _refused("read_invalidated", world.save, "summary", None, {"s": "x"},
                  writer=COMPARE, instance="compare")  # fmt: skip
     assert "notes.line/n1@v2" in e.message
+
+
+def test_a_replaced_read_says_which_version_to_read(world: World) -> None:
+    world.save("line", "n1", {"text": "a"})
+    world.read("compare", InputRef("artifact", "notes.line/n1", "v1"))
+    world.save("line", "n1", {"text": "b"})
+    e = _refused("read_invalidated", world.save, "summary", None, {"s": "x"},
+                 writer=COMPARE, instance="compare")  # fmt: skip
+    assert e.message.endswith("read the current version, notes.line/n1@v2, then save again")
+
+
+def test_reading_the_newer_version_supersedes_the_older_read(world: World) -> None:
+    """ADR-P32 T5: an instance that read v1 and then v2 builds on v2; v1 leaves the lineage.
+
+    One instance holding both reads is the agent controller's ``main`` over a whole run;
+    the save was refused ``read_invalidated`` however often v2 was read before this rule.
+    """
+    v1, v2 = (InputRef("artifact", "notes.line/n1", f"v{n}") for n in (1, 2))
+    world.save("line", "n1", {"text": "a"})
+    world.read("compare", v1, page(1))
+    world.save("line", "n1", {"text": "b"})
+    world.read("compare", v2)
+    saved = world.save("summary", None, {"s": "x"}, writer=COMPARE, instance="compare")
+    assert saved.version.reads == (v2, page(1))
+    # Both reads stay recorded facts: only the save's lineage drops the superseded one.
+    assert recorded_reads(world.view(), RUN, "compare") == {v1, v2, page(1)}
+
+
+def test_a_primary_input_whose_read_was_superseded_is_refused(world: World) -> None:
+    v1, v2 = (InputRef("artifact", "notes.line/n1", f"v{n}") for n in (1, 2))
+    world.save("line", "n1", {"text": "a"})
+    world.read("compare", v1)
+    world.save("line", "n1", {"text": "b"})
+    world.read("compare", v2)
+    e = _refused("read_invalidated", world.save, "summary", None, {"s": "x"},
+                 writer=COMPARE, instance="compare", primary_inputs=(v1,))  # fmt: skip
+    assert e.path == "/primary_inputs/0"
+    world.save("summary", None, {"s": "x"}, writer=COMPARE, instance="compare",
+               primary_inputs=(v2,))  # fmt: skip
+
+
+def test_read_generation_supersedes_only_by_a_later_read_of_a_newer_version() -> None:
+    def art(n: int, path: str | None = None) -> InputRef:
+        hashed = None if path is None else f"sha256:{n}"
+        return InputRef("artifact", "notes.line/n1", f"v{n}", path=path, entry_hash=hashed)
+
+    other = InputRef("artifact", "notes.line/n2", "v1")
+    assert read_generation((art(1), other, art(2))) == {other, art(2)}
+    # A later read of an older version supersedes nothing: both stay, and v1 is checked.
+    assert read_generation((art(2), art(1))) == {art(2), art(1)}
+    # A whole read covers every path; a read at one path covers that path only.
+    assert read_generation((art(1, "/a"), art(2))) == {art(2)}
+    assert read_generation((art(1), art(2, "/a"))) == {art(1), art(2, "/a")}
+    assert read_generation((art(1, "/a"), art(1, "/b"), art(2, "/a"))) == {
+        art(1, "/b"), art(2, "/a")}  # fmt: skip
+    # Record reads are never superseded (no source versions yet, ADR-P05).
+    r1, r2 = InputRef("record", "notes/a", "h1"), InputRef("record", "notes/a", "h2")
+    assert read_generation((r1, r2)) == {r1, r2}
 
 
 def test_a_path_scoped_read_stays_current_when_its_entry_is_unchanged(world: World) -> None:
