@@ -4,9 +4,10 @@ One fixed order, all before any event is written: extensions first, then agents,
 sorted order. For an extension: find its folder, scan its sources, import its
 ``EXTENSION``, check its name and ``requires_api``, namespace its contributions, check its
 event types. For an agent: scan, import its ``AGENT``, check its name, load the extensions
-it names, run ``validate_agent``, check its prompt files, view specs (ADR-P33) and source
-roots; then, across agents, a name shared by an agent and an extension, and the kinds one
-agent reads from another. Any refusal raises ``LoadError`` with all of them, and nothing starts.
+it names, run ``validate_agent``, check its prompt files, view specs (ADR-P33), source
+roots and the subagents its ``agent.py`` exports (``SUBAGENTS``, ADR-P32 stage 9);
+then, across agents, a name shared by an agent and an extension, and the kinds one agent
+reads from another. Any refusal raises ``LoadError`` with all of them, and nothing starts.
 
 Only when every definition loads are the extensions' event types registered in the
 catalogue passed in (``Catalogue.register_extension``), so a refused load leaves the
@@ -16,6 +17,7 @@ catalogue as it was.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -42,6 +44,7 @@ from aksha.runtime.definitions.hashing import (
 from aksha.runtime.definitions.imports import ImportPin, external_imports, pin_imports
 from aksha.runtime.definitions.modules import SourceFinding, import_value, scan_sources
 from aksha.runtime.definitions.names import qualify
+from aksha.runtime.definitions.subagents import SUBAGENTS, Subagent, read_subagents
 from aksha.runtime.definitions.tree_checks import walk_tasks
 from aksha.runtime.definitions.types import Agent, Extension, Projection
 from aksha.runtime.definitions.validate import (
@@ -55,9 +58,9 @@ from aksha.runtime.definitions.views import view_specs, views_folder_refusals
 from aksha.runtime.events.catalogue import Catalogue, EventTypeSpec
 from aksha.runtime.models.types import ModelAlias
 from aksha.runtime.tools.checks import spec_refusals
-from aksha.runtime.tools.loader_added import LOADER_ADDED_TOOLS
+from aksha.runtime.tools.loader_added import LOADER_ADDED_DECLS, LOADER_ADDED_TOOLS
 from aksha.runtime.tools.registry import ToolRegistry
-from aksha.runtime.tools.types import ToolDecl
+from aksha.runtime.tools.types import ToolDecl, ToolSpec, ToolUse
 from aksha.runtime.views import ViewSpec
 
 
@@ -107,6 +110,9 @@ class LoadedDefinition:
     views: Mapping[str, ViewSpec] = field(default_factory=dict)
     """The view specs of its own and its extensions' kinds, by full kind name (ADR-P33 V1).
     Read from ``views/``, which the definition hash leaves out."""
+    subagents: tuple[Subagent, ...] = ()
+    """The subagents its ``agent.py`` exports as ``SUBAGENTS`` (ADR-P32 stage 9), checked.
+    Hashed through the folder's files and the registry's ``spawn_subagent``."""
 
 
 def with_context_policy(loaded: LoadedDefinition, policy: ContextPolicy) -> LoadedDefinition:
@@ -179,10 +185,12 @@ def load_agents(
     refusals: list[LoadRefusal] = []
     found: list[tuple[Agent, str, Path, tuple[LoadedExtension, ...]]] = []
     shared_of: dict[str, tuple[SharedAgent, ...]] = {}
+    subagents_of: dict[str, tuple[Subagent, ...]] = {}
     seen: set[str] = set()
     for folder in sorted(paths, key=lambda p: (p.name, str(p))):
         module = f"{folder.name}/agent.py"
         agent, problems, shared_of[module] = _import_agent(folder, module)
+        declared = _exported(folder, SUBAGENTS) if agent is not None else None
         refusals += problems
         if agent is None:
             continue
@@ -204,6 +212,10 @@ def load_agents(
         for s in shared_of[module]:
             problems += views_folder_refusals(s.folder, module)
         problems += merge_refusals(agent, module, exts)
+        subagents_of[module], refused = read_subagents(
+            declared, agent, module=module, folder=folder, specs=_listed_specs(agent, exts)
+        )
+        problems += refused
         refusals += problems
         if not problems:
             found.append((agent, module, folder, exts))
@@ -222,7 +234,9 @@ def load_agents(
     refusals += _collection_refusals(found)
     if refusals:
         raise LoadError(tuple(refusals))
-    definitions = tuple(_definition(a, m, f, exts, shared_of[m]) for a, m, f, exts in found)
+    definitions = tuple(
+        _definition(a, m, f, exts, shared_of[m], subagents_of[m]) for a, m, f, exts in found
+    )
     if catalogue is not None:
         _register_event_types([e for d in definitions for e in d.extensions], catalogue)
     return definitions
@@ -380,6 +394,29 @@ def _import_agent(
     return value, out.items, shared
 
 
+def _exported(folder: Path, attr: str) -> object | None:
+    """``attr`` of the ``agent.py`` :func:`_import_agent` just imported, or None.
+
+    Read from the module already imported, so the folder's code runs once per load.
+    """
+    module = sys.modules.get(f"_aksha_agent_{folder.name}.agent")
+    return getattr(module, attr, None)
+
+
+def _listed_specs(agent: Agent, exts: Sequence[LoadedExtension]) -> Mapping[str, ToolSpec]:
+    """The spec of every tool ``agent`` lists, by the name a Task uses it under."""
+    contributed = {n: d for e in exts for n, d in e.tools.items()}
+    out: dict[str, ToolSpec] = {}
+    for entry in agent.tools:
+        if isinstance(entry, ToolDecl):
+            out[entry.spec.name] = entry.spec
+        elif isinstance(entry, ToolUse):
+            decl = contributed.get(entry.tool) or LOADER_ADDED_DECLS.get(entry.tool)
+            if decl is not None:
+                out[entry.tool] = decl.spec
+    return out
+
+
 def _agent_package(name: str) -> Path | None:
     """The folder ``aksha.agents.<name>`` imports from, when it is an agent folder."""
     try:
@@ -467,11 +504,12 @@ def _definition(
     folder: Path,
     exts: tuple[LoadedExtension, ...],
     shared: tuple[SharedAgent, ...] = (),
+    subagents: tuple[Subagent, ...] = (),
 ) -> LoadedDefinition:
     out = Refusals(module)
     kinds, relations, projections = own_and_contributed(agent, exts, out)
     assert not out.items, "merge refusals are checked before a definition is built"
-    registry = ToolRegistry.build(agent, exts)
+    registry = ToolRegistry.build(agent, exts, subagents)
     return LoadedDefinition(
         agent=agent,
         module=module,
@@ -504,4 +542,5 @@ def _definition(
                 **_views(agent, folder, shared, module)[0],
             }
         ),
+        subagents=subagents,
     )

@@ -242,7 +242,7 @@ def run_position(
     gate = GateInput(
         call=call,
         agent=setup.agent,
-        task=setup.task(ref),
+        task=setup.task(ref, view),
         ceiling=setup.permissions(),
         narrowing=narrowing,
         meter=held_back_for(
@@ -393,7 +393,7 @@ def _dispatched(
             msg = "this loop was given no artifact store"
             return _shown(ToolOutcome(Err(STORE_UNAVAILABLE, msg)), cap)
         controller = setup.control()
-        task = controller.task(ref)
+        task = controller.task(ref, view)
         writes = frozenset(controller.full_kind(w) for w in task.writes)
         runtime_only = controller.answer_kinds()
         for asked in outcome.saves:
@@ -508,7 +508,7 @@ def _asked(
     point = args.get("point")
     declared = setup.control().declared_choice(ref, None if point is None else str(point))
     if declared is None:  # the gate offers ask only with a declared interrupt
-        if setup.task(ref).interrupt is None:
+        if setup.task(ref, setup.view()).interrupt is None:
             return _shown(ToolOutcome(Err("not_in_task", "this Task declares no interrupt")), cap)
         message = f"no person point named {point!r}: ask at one the milestones declare"
         return _shown(ToolOutcome(Err(POINT_UNKNOWN, message)), cap)

@@ -75,8 +75,8 @@ class WorkflowController:
             entering = run_state(view.log, view.tree, run).status(actor) in ENTERED_FROM
         return Levels(RunPolicy(run), group, entering)
 
-    def task(self, actor: InstanceRef) -> Task:
-        """The declared Task of ``actor``."""
+    def task(self, actor: InstanceRef, log: LogView | None = None) -> Task:
+        """The declared Task of ``actor``; the tree names every actor, so ``log`` is unread."""
         return self.tree.node(actor.task_path).task
 
     def writer(self, actor: InstanceRef, kind: str) -> WriterId:

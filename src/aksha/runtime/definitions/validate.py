@@ -38,7 +38,7 @@ from aksha.runtime.models.checks import alias_problems
 from aksha.runtime.models.types import MODEL_CLASSES
 from aksha.runtime.tasks.tree import MAX_CONCURRENCY
 from aksha.runtime.tools.checks import tool_refusals
-from aksha.runtime.tools.loader_added import LOADER_ADDED_TOOLS
+from aksha.runtime.tools.loader_added import LOADER_ADDED_TOOLS, RESERVED_TOOL_NAMES
 from aksha.runtime.tools.types import ToolDecl, ToolUse
 
 if TYPE_CHECKING:
@@ -188,7 +188,7 @@ def _tools(
         entry: object = listed  # an agent module is not type-checked
         if isinstance(entry, ToolDecl):
             name = entry.spec.name
-            if not is_local_name(name) or name in LOADER_ADDED_TOOLS:
+            if not is_local_name(name) or name in RESERVED_TOOL_NAMES:
                 out.add("tools", "name_invalid", f"own tool {name!r} needs a local, free name")
             decls[name] = entry
         elif isinstance(entry, ToolUse):

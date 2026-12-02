@@ -1033,7 +1033,7 @@ def _controller(loaded: LoadedDefinition, agent: Agent) -> AgentController | Non
     if agent.controller == "workflow":
         return None
     try:
-        return AgentController(agent)
+        return AgentController(agent, subagents=loaded.subagents)
     except ControllerRefused as e:
         raise BindRefused((BindRefusal("*", e.code, f"{loaded.module}: {e}"),)) from None
 

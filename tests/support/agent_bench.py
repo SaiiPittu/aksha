@@ -74,14 +74,18 @@ def step(turn: int, call: int | None = None) -> str:
 
 
 class AgentBench:
-    """One owner's SQLite store, the loaded toy_agent and the loop's setup over them."""
+    """One owner's SQLite store, the loaded toy_agent and the loop's setup over them.
+
+    ``folder`` may hold another agent-style toy with a ``publish`` tool (``toy_children``):
+    the run is started under the loaded agent's own name.
+    """
 
     def __init__(self, path: Path, folder: Path, model: Any | None = None) -> None:
         self.path = path
         self.folder = folder
         self.clock = FakeClock(START)
         (self.loaded,) = load_agents([folder], [])
-        self.controller = AgentController(self.loaded.agent)
+        self.controller = AgentController(self.loaded.agent, subagents=self.loaded.subagents)
         self.model = model if model is not None else toy_fake(folder)
         self.board = Ledger("toy.board")
         self.store: EventStore = open_store(path, self.clock, writer=True)
@@ -124,7 +128,8 @@ class AgentBench:
     def start(self, *, budget: Mapping[str, int] | None = None) -> None:
         """``run.started`` for the toy_agent, then the notes' keys as the source lists them."""
         payload: dict[str, Any] = {
-            "agent": AGENT, "cause": "request", "definition_hash": self.loaded.definition_hash,
+            "agent": self.agent.name, "cause": "request",
+            "definition_hash": self.loaded.definition_hash,
             "budget": dict(budget) if budget is not None else self.agent.budget.as_payload(),
         }  # fmt: skip
         self.store.append(OWNER, "U1", (NewEvent("run.started", payload, run=RUN),))
@@ -144,7 +149,7 @@ class AgentBench:
         """Recovery's resume of the owner's in-flight runs, through the loop's driver."""
         return resume_owner(
             self.store, OWNER, LoopDriver(self.setup), clock=self.clock,
-            loaded={AGENT: self.loaded.definition_hash or ""}, outbox=self.worker,
+            loaded={self.agent.name: self.loaded.definition_hash or ""}, outbox=self.worker,
         )  # fmt: skip
 
     def answer_tone(self, tone: str = "plain") -> None:

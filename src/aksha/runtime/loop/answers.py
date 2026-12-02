@@ -59,14 +59,14 @@ def save_from_answer(
     fix what the person's answer produced, so the instance ends blocked and says why, and
     the plan never tries that answer again (``tasks.choices.answer_save_plan``).
     """
-    task = setup.task(ref)
+    view = setup.view()  # read first: the controller scopes a subagent's Task by its spawn
+    task = setup.task(ref, view)
     if task.interrupt is None or task.interrupt.saves is None:
         return None
     step = answer_step(ref, turn)
     recorded = executor.recorded(step)
     if recorded is not None:
         return _refusal(recorded.outcome, recorded.code, recorded.value)
-    view = setup.view()
     tv = setup.control().check_view(view, ref)
     plan = answer_save_plan(tv)
     if plan is None:

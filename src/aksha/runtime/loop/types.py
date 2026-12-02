@@ -193,9 +193,13 @@ class LoopSetup:
         """The owner's log as it stands now."""
         return load_view(self.store, self.owner)
 
-    def task(self, ref: InstanceRef) -> Task:
-        """What ``ref`` may do, as the controller scopes it: under a workflow, its Task."""
-        return self.control().task(ref)
+    def task(self, ref: InstanceRef, log: LogView | None = None) -> Task:
+        """What ``ref`` may do, as the controller scopes it: under a workflow, its Task.
+
+        ``log`` is the view the caller holds; the agent controller reads a subagent's
+        spawn from it (ADR-P32 stage 9). ``main`` and every workflow Task need none.
+        """
+        return self.control().task(ref, log)
 
     def permissions(self) -> Permissions:
         """The run ceiling: the declared one, or the agent's whole list."""

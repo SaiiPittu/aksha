@@ -22,6 +22,10 @@ must cite their evidence, and the kind's content schema, so a model can fill the
 right on its first call; where a kind cites, it also spells out how a cite is written
 (:func:`citation_contract`). The parameters schema stays the one the gate validates (ADR-P10
 D3); the store checks the content against the kind's schema.
+
+A fourth reserved tool, ``spawn_subagent`` (:data:`SPAWN_TOOL`), is added only to the
+registry of a definition that declares subagents (ADR-P32 stage 9), so every other
+registry and tools hash is unchanged.
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ from aksha.runtime.grounding.verify import UNKNOWN_EXAMPLE
 from aksha.runtime.tools.types import Ok, ToolContext, ToolDecl, ToolOutcome, ToolSpec, ToolView
 
 if TYPE_CHECKING:
+    from aksha.runtime.definitions.subagents import Subagent
     from aksha.runtime.definitions.types import Agent
 
 LOADER_ADDED_TOOLS: frozenset[str] = frozenset({"finish", "ask", "save_artifact"})
@@ -59,6 +64,17 @@ IMPLICIT_TOOLS: frozenset[str] = frozenset({"finish", "ask"})
 
 RUNTIME_OWNER = "runtime"
 """The owner of the loader-added tools, and the only declarer of a ``reserved`` tool."""
+
+SPAWN_TOOL = "spawn_subagent"
+"""The reserved tool the loader adds only to a definition that declares subagents.
+
+Not in :data:`LOADER_ADDED_TOOLS`: every other registry is built without it, so no other
+tools hash moves (ADR-P32 stage 9). No agent may declare a tool of this name
+(:data:`RESERVED_TOOL_NAMES`), and it is in no agent's tool list, so the policy gate
+refuses a call of it (``not_allowed``) until the spawn step is built."""
+
+RESERVED_TOOL_NAMES: frozenset[str] = LOADER_ADDED_TOOLS | {SPAWN_TOOL}
+"""Every name the runtime keeps for its own tools: no agent declares a tool of one."""
 
 
 def _end(value: Any) -> End:
@@ -200,13 +216,52 @@ def ask_points(agent: Agent) -> tuple[str, ...]:
     return named if len(named) > 1 else ()
 
 
-def loader_added_decls(agent: Agent) -> Mapping[str, ToolDecl]:
-    """The three loader-added tools for ``agent``: ``ask`` names its point when it has several.
+def spawn_decl(subagents: Sequence[Subagent]) -> ToolDecl:
+    """``spawn_subagent`` for a definition that declares ``subagents`` (ADR-P32 stage 9).
+
+    Reserved and bodiless: the runtime handles it. ``subagent`` is one of the declared
+    names, checked by the registry's schema; ``task`` is the model-written first message,
+    which only a subagent that ``takes_input`` reads.
+    """
+    names = [s.name for s in subagents]
+    spec = ToolSpec(
+        name=SPAWN_TOOL,
+        owner=RUNTIME_OWNER,
+        effect="reserved",
+        description=(
+            "Start a subagent on one piece of the work. It runs before you continue, with "
+            "only its own tools, and its result comes back to you as a message. Subagents: "
+            f"{', '.join(names)}."
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "subagent": {"enum": names},
+                "task": {"type": "string", "minLength": 1},
+            },
+            "required": ["subagent"],
+            "additionalProperties": False,
+        },
+    )
+    return ToolDecl(spec, body=None)
+
+
+def loader_added_decls(agent: Agent, subagents: Sequence[Subagent] = ()) -> Mapping[str, ToolDecl]:
+    """The loader-added tools for ``agent``: ``ask`` names its point when it has several.
 
     With named points (:func:`ask_points`) the ``ask`` schema gains a required ``point``,
     one of the asking milestones' names, so the registry refuses any other before the
-    runtime raises anything; with one point or none it is the shared ``ask``.
+    runtime raises anything; with one point or none it is the shared ``ask``. With
+    ``subagents`` the reserved ``spawn_subagent`` (:func:`spawn_decl`) is added too; with
+    none it is not, so every other registry and its hash stay as they were.
     """
+    decls = _with_points(agent)
+    if not subagents:
+        return decls
+    return MappingProxyType({**decls, SPAWN_TOOL: spawn_decl(subagents)})
+
+
+def _with_points(agent: Agent) -> Mapping[str, ToolDecl]:
     points = ask_points(agent)
     if not points:
         return LOADER_ADDED_DECLS
