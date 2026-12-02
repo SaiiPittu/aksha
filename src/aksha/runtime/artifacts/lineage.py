@@ -5,8 +5,18 @@ ADR-P04 D6: lineage is captured, never declared. A read enters lineage only as a
 a Task instance (``via="context"``) or a tool returns one to it (``via="tool"``), in the
 step's result transaction (U2). No tool body and no model writes it: a tool returns
 values, and the runtime records what they were. A save then takes every read the
-instance recorded, never a subset; ``derived_from`` edges are exactly those reads, so
-``test_lineage_equals_recorded_reads`` holds by construction.
+instance recorded, never a subset, by generation; ``derived_from`` edges are exactly the
+reads of the current generation (``lineage_reads``), so ``test_lineage_equals_recorded_reads``
+holds by construction for an instance none of whose reads a later one superseded.
+
+Reads have a generation per input (ADR-P32 T5, the part built so far). A later read of a
+newer version of the same artifact supersedes the instance's earlier reads of that
+artifact, so a save builds on only the latest version the instance read of each artifact
+(``lineage_reads``). An instance that read ``v1``, saw ``v2`` replace it and read ``v2``
+builds on ``v2``; one that never re-read it still holds ``v1``, and the store refuses its
+save ``read_invalidated``. The agent controller needs this: its one actor, ``main``, holds
+every read of the whole run, so without it a version read early would stay in the lineage
+of every later save.
 
 ADR-P04's ``ReadRecorder`` Protocol becomes these two functions: the record is a fact
 in the event store and the read set is a projection over it, so there is nothing outside
@@ -15,7 +25,7 @@ the runtime to plug in.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Literal
 
 from aksha.runtime.artifacts.ports import BlobStore
@@ -59,6 +69,56 @@ def recorded_reads(view: LogView, run: str, instance: str) -> frozenset[InputRef
     regenerates its work in place starts a new generation of reads, so the versions it
     read before the change are not lineage of what it saves now.
     """
+    return frozenset(_recorded_in_order(view, run, instance))
+
+
+def lineage_reads(
+    view: LogView, run: str, instance: str, pending: Iterable[InputRef] = ()
+) -> frozenset[InputRef]:
+    """What a save by ``instance`` builds on, by generation (``read_generation``).
+
+    Its recorded reads in log order, then the step's ``pending`` ones, less those a later
+    read superseded.
+    """
+    return read_generation((*_recorded_in_order(view, run, instance), *pending))
+
+
+def read_generation(reads: Sequence[InputRef]) -> frozenset[InputRef]:
+    """``reads``, in the order they were made, less those a later read superseded.
+
+    A read of an artifact version is superseded by a later read of a newer version of the
+    same artifact, whole or at the same path: the instance has seen what replaced it
+    (ADR-P32 T5). A later read of an older version supersedes nothing, and no other input
+    is ever superseded: record, query and statement reads stay as recorded until source
+    versions exist (ADR-P05).
+
+    The order is the order of first reads: ``reads_to_record`` records a read the instance
+    already holds only once, so reading ``v1``, then ``v2``, then ``v1`` again logs ``v1``
+    then ``v2``, and a save builds on ``v2``. Every shipped read tool returns only current
+    versions, so this cannot arise today; a tool that reads a named older version would
+    need ``reads_to_record`` to record a read again when it is not the latest of its id.
+    """
+    whole: dict[str, int] = {}  # artifact id -> newest version read whole after this read
+    at_path: dict[tuple[str, str], int] = {}  # (id, path) -> newest version read at the path
+    kept: list[InputRef] = []
+    for read in reversed(reads):
+        if read.kind != "artifact":
+            kept.append(read)
+            continue
+        number = ArtifactRef.from_input(read).version
+        later = max(whole.get(read.id, 0), at_path.get((read.id, read.path or ""), 0))
+        if later <= number:
+            kept.append(read)
+        if read.path is None:
+            whole[read.id] = max(whole.get(read.id, 0), number)
+        else:
+            key = (read.id, read.path)
+            at_path[key] = max(at_path.get(key, 0), number)
+    return frozenset(kept)
+
+
+def _recorded_in_order(view: LogView, run: str, instance: str) -> tuple[InputRef, ...]:
+    """The instance's reads since its last rebuild re-entry, in the order recorded."""
     since = 0
     for e in view.events:
         if (
@@ -68,7 +128,7 @@ def recorded_reads(view: LogView, run: str, instance: str) -> frozenset[InputRef
             and e.payload.get("cause") == "rebuild"
         ):
             since = e.seq
-    return frozenset(
+    return tuple(
         InputRef.from_json(e.payload["input"])
         for e in view.events
         if e.type == "read.recorded" and e.run == run and e.instance == instance and e.seq > since

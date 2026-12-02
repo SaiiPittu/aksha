@@ -15,9 +15,11 @@ recorded result instead of saving twice. The checks, in order, each refusing wit
    chain's encoding (``not_canonical_content``) and matches the kind's schema
    (``schema``). The schema half runs after check 5, so a bare ``0`` in a
    cited field is refused ``ungrounded_value``, which says what to do, not ``schema``.
-3. Lineage inputs: every read the instance recorded, never a subset (D6). Every primary
-   input and every relation end and evidence source must be one of them
-   (``read_not_seen``).
+3. Lineage inputs: every read the instance recorded, never a subset (D6), by generation:
+   a read of an artifact version is superseded by the instance's later read of a newer
+   version of that artifact (``lineage.read_generation``, ADR-P32 T5). Every primary input
+   and every relation end and evidence source must be one of them (``read_not_seen``; a
+   primary input whose read a newer one superseded is ``read_invalidated``).
 4. Every read current (``read_invalidated``): an artifact read of a version this agent
    wrote must be its slot's current version (the latest that is not a pending revision,
    ADR-P05 D1), or, for a path-scoped read (S3), the current version's entry at that path
@@ -26,7 +28,9 @@ recorded result instead of saving twice. The checks, in order, each refusing wit
    that the same writer superseded in this run before saving (a version saved with
    ``supersedes``: an instance that recalled a memory record and then replaced it, ADR-P09
    D4, M5) stays current too: the writer saw both versions. A plain revision in the same
-   run is not exempt.
+   run is not exempt. A read the instance superseded by reading the newer version is not
+   in the lineage (check 3), so only the latest version it read of each artifact is
+   checked; the refusal names the current version to read before saving again.
 5. Grounding (ADR-P13 D2, D4, D5): every citation in the content verified, and every field
    a kind's ``CitePolicy`` names cited or, where allowed, an explicit unknown, with the
    verifier's code (``unknown_span``, ``span_not_seen``, ``stale_source``,
@@ -133,6 +137,27 @@ def _strings(value: Any) -> Iterable[str]:
     elif isinstance(value, list | tuple):
         for v in value:
             yield from _strings(v)
+
+
+def _not_in_reads(item: InputRef, reads: frozenset[InputRef], at: str) -> SaveRefused:
+    """``read_not_seen`` for an end or source the save's reads do not hold.
+
+    When the instance read a newer version of the same artifact, the version named may have
+    been read and then superseded (``lineage.read_generation``), so the refusal names the
+    newer version to use, not "never read here".
+    """
+    if item.kind == "artifact":
+        named = ArtifactRef.from_input(item)
+        read = [ArtifactRef.from_input(r).version for r in reads if r.kind == "artifact"
+                and r.id == item.id]  # fmt: skip
+        if read and max(read) > named.version:
+            newer = ArtifactRef(named.kind, named.key, max(read))
+            return SaveRefused(
+                "read_not_seen", at,
+                f"{item} is not among the reads this save builds on: a newer version of it, "
+                f"{newer}, was read here since; name that version",
+            )  # fmt: skip
+    return SaveRefused("read_not_seen", at, f"{item} was never read here")
 
 
 def _whole(read: InputRef) -> InputRef:
@@ -268,12 +293,21 @@ class ArtifactStore:
             lambda n: self.current(view, _resolve_name(n, writer.agent), None),
         )  # fmt: skip
         hashed = _content_hash(content)
-        reads = frozenset(_lineage.recorded_reads(view, run, instance)) | frozenset(pending_reads)
+        pending = tuple(pending_reads)
+        reads = _lineage.lineage_reads(view, run, instance, pending)
+        made = _lineage.recorded_reads(view, run, instance) | frozenset(pending)
         for i, primary in enumerate(request.primary_inputs):
-            if primary not in reads:
+            if primary in reads:
+                continue
+            if primary in made:
                 raise SaveRefused(
-                    "read_not_seen", f"/primary_inputs/{i}", f"{primary} was never read here"
-                )
+                    "read_invalidated", f"/primary_inputs/{i}",
+                    f"{primary} was read, and a newer version of it was read since: "
+                    "name the version read last",
+                )  # fmt: skip
+            raise SaveRefused(
+                "read_not_seen", f"/primary_inputs/{i}", f"{primary} was never read here"
+            )
         self._check_current(view, reads, writer, run)
         ev = save_evidence(
             view, run=run, instance=instance, reads=reads, artifact=lambda r: self._content(view, r)
@@ -418,9 +452,17 @@ class ArtifactStore:
                         continue
                 except KeyError:
                     pass
+            if ref.version > newest.ref.version:
+                raise SaveRefused(
+                    "read_invalidated", "",
+                    f"{read} was read, and it is a pending revision under review; the current "
+                    f"version is {newest.ref}",
+                )  # fmt: skip
             raise SaveRefused(
-                "read_invalidated", "", f"{read} was read, and {newest.ref} has replaced it"
-            )
+                "read_invalidated", "",
+                f"{read} was read, and {newest.ref} has replaced it: read the current "
+                f"version, {newest.ref}, then save again",
+            )  # fmt: skip
 
     def _check_relation(
         self,
@@ -496,7 +538,7 @@ class ArtifactStore:
         else:
             raise SaveRefused("relation_end_invalid", at, f"a {end.kind} input is no relation end")
         if _whole(end) not in {_whole(r) for r in reads}:
-            raise SaveRefused("read_not_seen", at, f"{end} was never read here")
+            raise _not_in_reads(end, reads, at)
         return _whole(end)
 
     def _check_excerpt(
@@ -504,7 +546,7 @@ class ArtifactStore:
     ) -> None:
         source = _whole(excerpt.source)
         if source not in {_whole(r) for r in reads}:
-            raise SaveRefused("read_not_seen", f"{at}/source", f"{source} was never read here")
+            raise _not_in_reads(source, reads, f"{at}/source")
         if not excerpt.quote.strip():
             raise SaveRefused("citation_invalid", f"{at}/quote", "an excerpt quotes something")
         if source.kind != "artifact":

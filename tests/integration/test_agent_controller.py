@@ -14,6 +14,9 @@ enforces it is removed:
    arguments: other arguments ask again and run nothing.
 4. A crash mid-run resumes to the same result without repeating an effect.
 5. Replay re-derives every recorded decision from its log prefix.
+6. A save builds on the latest version ``main`` read of each artifact: reading ``v2``
+   after ``v1`` supersedes the ``v1`` read, and a save that never re-read ``v2`` is still
+   refused ``read_invalidated`` (ADR-P32 T5).
 
 Every run is also held to the invariant of (1) by :func:`_never_complete_with_a_failing_gate`.
 """
@@ -21,7 +24,7 @@ Every run is also held to the invariant of (1) by :func:`_never_complete_with_a_
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -53,11 +56,15 @@ from tests.support.steps import Crash
 def make(tmp_path: Path) -> Iterator[Any]:
     benches: list[AgentBench] = []
 
-    def build(model: Any | None = None, *, start: bool = True, reads: bool = False) -> AgentBench:
+    def build(
+        model: Any | None = None, *, start: bool = True, reads: bool = False, recall: bool = False
+    ) -> AgentBench:
         n = len(benches)
         folder = copy_toy_agent(tmp_path / f"plugins-{n}")
         if reads:
             _add_look_tool(folder)
+        if recall:
+            _add_recall_tool(folder)
         b = AgentBench(tmp_path / f"aksha-{n}.sqlite", folder, model)
         if start:
             b.start()
@@ -93,6 +100,31 @@ def _add_look_tool(folder: Path) -> None:
     tools = 'tools=(ToolDecl(PUBLISH, _never), ToolUse("save_artifact")),'
     assert tools in text
     text = text.replace(tools, tools[:-2] + ", ToolDecl(LOOK, _look)),", 1)
+    path.write_text(text, encoding="utf-8")
+
+
+RECALL_TOOL = """
+
+def _recall(ctx: Any, args: Mapping[str, Any]) -> ToolOutcome:
+    \"\"\"The current version of each line saved: its content, and each a recorded read.\"\"\"
+    found = ctx.artifacts.latest("toy_agent.line")
+    shown = [{"ref": str(v.ref), "content": v.content} for v in found]
+    return ToolOutcome(Ok({"versions": shown}, reads=tuple(v.ref.as_input() for v in found)))
+
+RECALL = ToolSpec("recall", "toy_agent", "read", "Read the lines saved so far.",
+                  {"type": "object", "properties": {}}, reads_kinds=frozenset({"line"}))
+"""
+
+
+def _add_recall_tool(folder: Path) -> None:
+    """Give the copied toy an artifact read tool, ``recall``, that returns each line's
+    current version as a recorded read (the shape of an agent's own ``read_artifact``)."""
+    path = folder / "agent.py"
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("\nAGENT = Agent(", RECALL_TOOL + "\nAGENT = Agent(", 1)
+    tools = 'tools=(ToolDecl(PUBLISH, _never), ToolUse("save_artifact")),'
+    assert tools in text
+    text = text.replace(tools, tools[:-2] + ", ToolDecl(RECALL, _recall)),", 1)
     path.write_text(text, encoding="utf-8")
 
 
@@ -767,6 +799,67 @@ def test_rederivation_catches_a_controller_that_decides_differently(
                         lambda self, log, run, i: real(self, log, run, i) + 1)  # fmt: skip
     changed = [r.walk for r in rederive_decisions(b.setup, RUN) if not r.same]
     assert changed  # every CONTINUE records a turn number the planted count moves
+
+
+# --- 6. a save builds on the latest version read of each artifact ------------------------
+
+
+def _revise_then_summarise(*, reread: bool) -> list[GenerationResult]:
+    """The live run's shape: save line n1, read it, save it again, maybe read it again,
+    then save the summary that builds on it; then only talk."""
+    turns = [
+        _reply(_call("save_artifact", 1, kind="line", key="n1", content={"line": "draft"})),
+        _reply(_call("recall", 1)),
+        _reply(_call("save_artifact", 2, kind="line", key="n1", content={"line": "final"})),
+        *([_reply(_call("recall", 2))] if reread else []),
+        _reply(_call("save_artifact", 3, kind="summary", content={"text": "final"})),
+    ]
+    return turns + [GenerationResult("Working.", (), "text")] * (N + 2)
+
+
+def _summary_save(b: AgentBench, turn: int) -> Mapping[str, Any]:
+    return b.completed(step(turn, 1))
+
+
+def test_reading_the_new_version_supersedes_the_old_read_and_the_save_succeeds(
+    make: Any,
+) -> None:
+    """``main`` read v1, saved v2 over it and read v2: the summary builds on v2 alone.
+
+    Under the agent controller one actor holds every read of the run, so before the
+    per-input read generation the v1 read stayed in every later save's lineage and each
+    save was refused ``read_invalidated`` however often v2 was read (live run, 2 Dec 2026).
+    """
+    b = make(Recorder(_revise_then_summarise(reread=True)), start=False, recall=True)
+    _big(b)
+    b.drive()
+    assert _summary_save(b, 5)["outcome"] == "ok"
+    (summary,) = [e.payload for e in b.events("artifact.saved")
+                  if e.payload["kind"] == "toy_agent.summary"]  # fmt: skip
+    lines = [r for r in summary["reads"] if r["id"] == "toy_agent.line/n1"]
+    assert [r["version"] for r in lines] == ["v2"]
+    # Both reads stay recorded facts; only the lineage of the save drops the superseded one.
+    recorded = [e.payload["input"]["version"] for e in b.events("read.recorded")
+                if e.payload["input"]["id"] == "toy_agent.line/n1"]  # fmt: skip
+    assert recorded == ["v1", "v2"]
+    found = rederive_decisions(b.setup, RUN)
+    assert found and [r.walk for r in found if not r.same] == []
+
+
+def test_a_save_that_never_read_the_new_version_is_still_refused(make: Any) -> None:
+    """Without the read of v2, ``main``'s latest read of line n1 is v1, which v2 replaced."""
+    b = make(Recorder(_revise_then_summarise(reread=False)), start=False, recall=True)
+    _big(b)
+    b.drive()
+    refused = _summary_save(b, 4)
+    assert (refused["outcome"], refused["code"]) == ("error", "read_invalidated")
+    text = refused["value"]["view"]["text"]
+    assert "toy_agent.line/n1@v1 was read, and toy_agent.line/n1@v2 has replaced it" in text
+    assert "read the current version, toy_agent.line/n1@v2, then save again" in text
+    assert not [e for e in b.events("artifact.saved")
+                if e.payload["kind"] == "toy_agent.summary"]  # fmt: skip
+    found = rederive_decisions(b.setup, RUN)
+    assert found and [r.walk for r in found if not r.same] == []
 
 
 # --- the sentinel tree and the refusals -------------------------------------------------

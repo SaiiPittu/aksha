@@ -279,3 +279,7 @@ Three design reviews in the three stress reviews walked the Research Agent (the 
 Verdict after the amendments: fits for all three once S1 to S4 land. S1 and S2 are small and help the first milestone's Research Agent; S3 and S4 are post-the first milestone, first in the coding agent's build order.
 
 Open for the maintainer: S3 as an amendment here rather than its own ADR (lean: here, because it is one field and one rule in this ADR's types).
+
+## Amendment (2 Dec 2026): reads have a generation per input
+
+D6's "every read, never a subset" now means every read of the instance's current generation. An instance's read of an artifact version is superseded by its later read of a newer version of the same artifact (whole, or at the same path), so a save builds on the latest version the instance read of each artifact and check 4 checks only that one (`artifacts.lineage.read_generation`). The superseded read stays a `read.recorded` fact. This is the part of ADR-P32's decision T5 that the agent controller needed first: its one actor holds every read of a run, and a version read early stayed in every later save's lineage. The ADR-P32 amendment of 2 Dec 2026 has the detail and the tests. Record, query and statement reads are not superseded until source versions exist (ADR-P05).
