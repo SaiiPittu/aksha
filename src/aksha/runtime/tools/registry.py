@@ -32,6 +32,7 @@ from aksha.runtime.tools.types import Err, ToolDecl, ToolUse, ToolView
 
 if TYPE_CHECKING:
     from aksha.runtime.definitions.loader import LoadedExtension
+    from aksha.runtime.definitions.subagents import Subagent
 
 
 class UnknownTool(AkshaError):
@@ -48,18 +49,28 @@ class ToolRegistry:
         agent: Agent,
         listed: Mapping[str, ToolDecl],
         extensions: Sequence[LoadedExtension],
+        subagents: Sequence[Subagent] = (),
     ) -> None:
-        """Hold ``listed`` (the agent's own and extension tools) plus the reserved tools."""
+        """Hold ``listed`` (the agent's own and extension tools) plus the reserved tools.
+
+        ``subagents`` (ADR-P32 stage 9) adds the reserved ``spawn_subagent``; without them
+        the registry, and its hash, are what they were before subagents existed.
+        """
         self._agent = agent
         self._extensions = tuple(extensions)
         self._listed = MappingProxyType(dict(listed))
-        decls = {**listed, **loader_added_decls(agent)}
+        decls = {**listed, **loader_added_decls(agent, subagents)}
         self._decls: Mapping[str, ToolDecl] = MappingProxyType(dict(sorted(decls.items())))
         self._schemas = {name: thaw(d.spec.schema) for name, d in self._decls.items()}
         self._validators = {name: Draft202012Validator(s) for name, s in self._schemas.items()}
 
     @classmethod
-    def build(cls, agent: Agent, extensions: Sequence[LoadedExtension]) -> ToolRegistry:
+    def build(
+        cls,
+        agent: Agent,
+        extensions: Sequence[LoadedExtension],
+        subagents: Sequence[Subagent] = (),
+    ) -> ToolRegistry:
         """The registry of ``agent`` with the extensions it names; ``LoadError`` if unsafe."""
         contributed = {n: d for e in extensions for n, d in e.tools.items()}
         listed: dict[str, ToolDecl] = {}
@@ -68,7 +79,7 @@ class ToolRegistry:
                 listed[entry.spec.name] = entry
             elif isinstance(entry, ToolUse) and entry.tool in contributed:
                 listed[entry.tool] = with_overrides(contributed[entry.tool], entry)
-        registry = cls(agent, listed, extensions)
+        registry = cls(agent, listed, extensions, subagents)
         refusals = registry.validate()
         if refusals:
             raise LoadError(tuple(refusals))

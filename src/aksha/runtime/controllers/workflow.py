@@ -75,8 +75,8 @@ class WorkflowController:
             entering = run_state(view.log, view.tree, run).status(actor) in ENTERED_FROM
         return Levels(RunPolicy(run), group, entering)
 
-    def task(self, actor: InstanceRef) -> Task:
-        """The declared Task of ``actor``."""
+    def task(self, actor: InstanceRef, log: LogView | None = None) -> Task:
+        """The declared Task of ``actor``; the tree names every actor, so ``log`` is unread."""
         return self.tree.node(actor.task_path).task
 
     def writer(self, actor: InstanceRef, kind: str) -> WriterId:
@@ -143,9 +143,11 @@ class WorkflowController:
         """A ``TaskView`` of ``actor`` over the tree."""
         return TaskView(log, self.tree, actor)
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The Task's one interrupt; a Task has no named points, so ``point`` must be absent."""
-        return self.task(actor).interrupt if point is None else None
+        return self.task(actor, log).interrupt if point is None else None
 
     def order_refusal(
         self, log: LogView, actor: InstanceRef, kind: str, key: str | None

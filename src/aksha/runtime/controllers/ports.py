@@ -60,8 +60,12 @@ class Controller(Protocol):
         """
         ...
 
-    def task(self, actor: InstanceRef) -> Task:
-        """What ``actor`` may do: the ``Task`` the gate, the registry and the limits read."""
+    def task(self, actor: InstanceRef, log: LogView | None = None) -> Task:
+        """What ``actor`` may do: the ``Task`` the gate, the registry and the limits read.
+
+        ``log`` is read only for an actor the definition does not name, such as a
+        subagent the agent controller scopes by its recorded spawn (ADR-P32 stage 9).
+        """
         ...
 
     def writer(self, actor: InstanceRef, kind: str) -> WriterId:
@@ -128,10 +132,13 @@ class Controller(Protocol):
         """More offers than one stop evaluation of ``run`` can need: a bound on a bug."""
         ...
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The person point ``actor``'s ``ask`` raises at, by ``point`` name when it has several.
 
         None when ``point`` names no point of ``actor`` (or is missing where one is needed).
+        ``log`` is read as :meth:`task` reads it, for an actor the definition does not name.
         """
         ...
 

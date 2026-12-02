@@ -12,7 +12,7 @@ the log and the definition, writes nothing, and reads no clock, randomness, stor
 | Question | The agent controller's answer |
 |---|---|
 | ``levels`` | ``AgentRunPolicy`` for the run; ``LogPolicy`` (and an open interrupt) for ``main`` |
-| ``task`` | One synthesised ``Task``, ``main``: every listed tool, every milestone's kinds |
+| ``task`` | ``main``: every listed tool, every milestone's kinds; a spawned child: its subagent's |
 | ``writer`` | The milestone that writes the kind: ``WriterId(agent, milestone, key)`` |
 | ``check_view`` | ``MilestoneView``: a ``TaskView`` with no Task-tree questions |
 | ``answer_kinds`` | The kinds the milestones' person points save: only the runtime saves them |
@@ -75,7 +75,17 @@ Limits of this cut, each a later stage of ADR-P32:
    checklist is built (module doc), within one wake. ``no_progress_turns`` is a setting
    of the controller, not a definition field: a new definition field moves the extension
    API version and with it every definition hash, workflow agents' included.
-2. No child logs: no ``spawn_subagent`` or ``run_workflow`` (stages 9 and 18).
+2. Child logs (stage 9) are declared, not run. A definition opts in by exporting
+   ``SUBAGENTS`` from its ``agent.py`` (``definitions.subagents``; no ``Agent`` field, so
+   no API version or other hash moves), and the loader adds the reserved
+   ``spawn_subagent`` to its registry only. :meth:`AgentController.task` synthesises a
+   child's ``Task`` for an instance a recorded ``child.spawned`` names: its subagent's
+   listed tools and kinds, no interrupt (so no ``ask``, T7.2), never ``spawn_subagent``
+   (depth 1) and no person point; its finish runs its gate milestone's check, or none.
+   No ``Task`` lists ``spawn_subagent`` yet and no agent's tool list holds it, so the
+   policy gate refuses every call of it (``not_allowed``); the spawn step, the push of a
+   child and its return are the next pull requests of stage 9. No ``run_workflow``
+   (stage 18).
 3. No invalidation for agent logs (stage 10): an agent definition that opts into
    invalidation (``Agent.invalidation`` other than ``off``) is refused here, and the
    freshness of a milestone's output is not checked by the gate.
@@ -112,7 +122,7 @@ the completion checks and the choice functions take a ``TaskView`` today.
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast
 
@@ -122,8 +132,10 @@ from aksha.runtime.budgets.limits import turns_used
 from aksha.runtime.canonical import canonical_json
 from aksha.runtime.context.assembly import Frame, agent_frame
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
+from aksha.runtime.controllers.children import child
 from aksha.runtime.controllers.types import Ending, Levels
 from aksha.runtime.definitions.names import resolve_kind
+from aksha.runtime.definitions.subagents import Subagent
 from aksha.runtime.definitions.types import Agent, Milestone
 from aksha.runtime.events.envelope import Event, NewEvent
 from aksha.runtime.execution.types import StepId
@@ -428,8 +440,11 @@ class AgentController:
     agent: Agent
     no_progress_turns: int = NO_PROGRESS_TURNS
     """Model turns in a row that may change nothing before ``main`` ends (module doc)."""
+    subagents: tuple[Subagent, ...] = ()
+    """The subagents the definition's ``SUBAGENTS`` declares, as the loader checked them."""
     kind: ClassVar[Literal["agent"]] = "agent"
     _main: Task = field(init=False, repr=False, compare=False)
+    _children: Mapping[str, Task] = field(init=False, repr=False, compare=False)
     _scope: CompiledTree = field(init=False, repr=False, compare=False)
     _owners: Mapping[str, str] = field(init=False, repr=False, compare=False)
     _points: Mapping[str, DeclaredInterrupt] = field(init=False, repr=False, compare=False)
@@ -477,6 +492,8 @@ class AgentController:
             interrupt=None if primary is None else primary.asks,
         )
         object.__setattr__(self, "_main", main)
+        children = {s.name: self._child_task(s) for s in self.subagents}
+        object.__setattr__(self, "_children", MappingProxyType(children))
         object.__setattr__(self, "_points", MappingProxyType(named))
         object.__setattr__(self, "_scope", compile_tree(a.name, (main,)))
         object.__setattr__(self, "_owners", MappingProxyType(owners))
@@ -506,11 +523,48 @@ class AgentController:
         entering = None if not pushed else not _entered(view.log, run, actor.instance)
         return Levels(root, tuple(group), entering)
 
-    def task(self, actor: InstanceRef) -> Task:
-        """``main``'s synthesised Task; there is no other actor in this cut."""
-        if actor.task_path != MAIN or actor.key is not None:
+    def task(self, actor: InstanceRef, log: LogView | None = None) -> Task:
+        """``main``'s synthesised Task, or a spawned child's (module doc, limit 2).
+
+        A child is an instance a recorded ``child.spawned`` in ``log`` names; its Task is
+        its subagent's, under the child's own name. Any other actor, or a child asked
+        about without a log, is refused ``actor_unknown``.
+        """
+        if actor.key is None and actor.task_path == MAIN:
+            return self._main
+        found = None if log is None or actor.key is not None else child(log, actor)
+        template = None if found is None else self._children.get(found.subagent)
+        if template is None:
             raise ControllerRefused("actor_unknown", f"{actor} is not an actor of an agent log")
-        return self._main
+        return replace(template, id=actor.task_path)
+
+    def _child_task(self, sub: Subagent) -> Task:
+        """A subagent's Task: its listed tools and kinds only, no interrupt, its gate.
+
+        No ``interrupt``, so the registry never offers ``ask`` (T7.2) and there is no
+        person point; ``spawn_subagent`` is never listed (the loader refuses it, and depth
+        is 1). A kind a person's answer saves is never writable by a tool (the loader
+        refuses it; the turn leaves the runtime's kinds out of what a save may write).
+        """
+        return Task(sub.name, tools=sub.tools, writes=sub.writes, brief=sub.brief,
+                    done=self._child_gate(sub.gate), interrupt=None)  # fmt: skip
+
+    def _child_gate(self, gate: str | None) -> Check:
+        """The check a child's finish runs: its gate milestone's items, or an ungated pass."""
+        m = None if gate is None else self._declared_milestone(gate)
+
+        def gated(view: Any) -> CheckResult:
+            if m is None:
+                return CheckResult(True, "")
+            items = tuple(self._milestone_items(view.log, view.instance.run, m))
+            failing = [i for i in items if not i.ok]
+            message = "; ".join(f"{i.item}: {i.message}" for i in failing[:FIRST_FAILING])
+            return CheckResult(not failing, message, count=len(failing))
+
+        return gated
+
+    def _declared_milestone(self, name: str) -> Milestone | None:
+        return next((m for m in self.agent.milestones if m.name == name), None)
 
     def writer(self, actor: InstanceRef, kind: str) -> WriterId:
         """The milestone that writes ``kind`` owns its slot; any other kind, the actor."""
@@ -521,13 +575,20 @@ class AgentController:
         """A ``MilestoneView`` of ``actor``, its kinds owned by their milestones."""
         return MilestoneView(log, self._scope, actor, owners=self._owners)
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The person point ``ask`` raises at: by name when ``main`` has several (module doc).
 
         With one point (or none), ``point`` must be absent and the answer is ``main``'s
         ``Task.interrupt``. With several, ``point`` names the milestone; None when it is
-        absent or names no milestone that asks.
+        absent or names no milestone that asks. A child a recorded ``child.spawned`` in
+        ``log`` names has no person point (T7.2): None. Any other actor is refused
+        ``actor_unknown``, as :meth:`task` refuses it.
         """
+        if actor.key is None and actor.task_path != MAIN:
+            self.task(actor, log)  # refuses an actor no recorded spawn names
+            return None  # a child has no person point (T7.2)
         task = self.task(actor)
         if not self._points:
             return task.interrupt if point is None else None
@@ -1065,7 +1126,7 @@ class LogPolicy:
             return None
         ref = self.instance
         if proposed.code != REPLY:
-            allowed = self.controller.task(ref).max_finish_vetoes
+            allowed = self.controller.task(ref, view.log).max_finish_vetoes
             vetoed = finish_veto_limit(view, c, ref, proposed, allowed)
             if vetoed is not None:
                 return vetoed

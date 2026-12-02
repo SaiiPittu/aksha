@@ -100,6 +100,7 @@ src/aksha/
 │   │   ├── validate.py                      validate_agent: the fixed order of value refusals
 │   │   ├── tree_checks.py                   the Task tree walk: tools, reads, writes, needs, depth
 │   │   ├── milestone_checks.py              the controller and its milestones (P32): outputs, checks, after
+│   │   ├── subagents.py                     Subagent, read_subagents: an agent.py's SUBAGENTS and what a child may never hold (P32 stage 9)
 │   │   ├── contract.py                      milestones_of, contract_table: one contract per definition (P32)
 │   │   ├── contributions.py                 contribution names, event type checks, full-name merge
 │   │   ├── loader.py                        discover, load_extensions, load_agents
@@ -115,7 +116,7 @@ src/aksha/
 │   │   ├── checks.py                        the loader refusals of an unsafe registry
 │   │   ├── arguments.py                     schema_refusal (every failing path), JSON pointers
 │   │   ├── bodies.py                        call_body: a raising body is a tool_exception result
-│   │   ├── loader_added.py                  finish, ask (reserved effect) and save_artifact (store)
+│   │   ├── loader_added.py                  finish, ask (reserved effect) and save_artifact (store); spawn_subagent only where SUBAGENTS opts in
 │   │   ├── common.py                        todo and think: common tools any agent may list (T2)
 │   │   └── results.py                       render_result: the capped model view
 │   ├── policy/                              P11 policy gate and permissions

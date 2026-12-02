@@ -93,7 +93,7 @@ def run_turn(
     before = as_of(as_of(setup.view(), step), step.compaction())
     prep = prep_for(stop_view(setup, ref.run, before), ref)
     controller = setup.control()
-    task = controller.task(ref)
+    task = controller.task(ref, before)
     kinds = setup.artifacts.kinds if setup.artifacts is not None else setup.kinds
     runtime_only = controller.answer_kinds()  # only the runtime saves these
     writable = {
