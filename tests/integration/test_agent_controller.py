@@ -53,9 +53,11 @@ from tests.support.steps import Crash
 def make(tmp_path: Path) -> Iterator[Any]:
     benches: list[AgentBench] = []
 
-    def build(model: Any | None = None, *, start: bool = True) -> AgentBench:
+    def build(model: Any | None = None, *, start: bool = True, reads: bool = False) -> AgentBench:
         n = len(benches)
         folder = copy_toy_agent(tmp_path / f"plugins-{n}")
+        if reads:
+            _add_look_tool(folder)
         b = AgentBench(tmp_path / f"aksha-{n}.sqlite", folder, model)
         if start:
             b.start()
@@ -66,6 +68,32 @@ def make(tmp_path: Path) -> Iterator[Any]:
     for b in benches:
         _never_complete_with_a_failing_gate(b)
         b.close()
+
+
+LOOK_TOOL = """
+
+def _look(ctx: Any, args: Mapping[str, Any]) -> ToolOutcome:
+    \"\"\"Read one synthetic record: its text, and the read as lineage.\"\"\"
+    rid = str(args["id"])
+    read = InputRef("record", f"notes/{rid}", "v1")
+    return ToolOutcome(Ok({"text": f"record {rid}"}, reads=(read,)))
+
+
+LOOK = ToolSpec("look", "toy_agent", "read", "Read one record.",
+                {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]})
+"""
+
+
+def _add_look_tool(folder: Path) -> None:
+    """Give the copied toy a read tool, ``look``, whose result records a tool read."""
+    path = folder / "agent.py"
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("    EffectSpec,\n", "    EffectSpec,\n    InputRef,\n", 1)
+    text = text.replace("\nAGENT = Agent(", LOOK_TOOL + "\nAGENT = Agent(", 1)
+    tools = 'tools=(ToolDecl(PUBLISH, _never), ToolUse("save_artifact")),'
+    assert tools in text
+    text = text.replace(tools, tools[:-2] + ", ToolDecl(LOOK, _look)),", 1)
+    path.write_text(text, encoding="utf-8")
 
 
 def _never_complete_with_a_failing_gate(b: AgentBench) -> None:
@@ -352,18 +380,21 @@ def test_a_resumed_turn_rebuilds_the_same_checklist(make: Any) -> None:
 # --- the no-progress limit ----------------------------------------------------------------
 
 
+N = agent_module.NO_PROGRESS_TURNS
+
+
 def _big(b: AgentBench) -> None:
     b.start(budget={"model_turns": 40, "tool_calls": 40, "active_ms": 600_000})
 
 
 def test_the_no_progress_limit_ends_a_model_that_only_talks(make: Any) -> None:
-    """Eight text-only turns in a row change nothing: ``main`` FAIL, the wake blocked."""
+    """N text-only turns in a row change nothing: ``main`` FAIL, the wake blocked."""
     b = make(Recorder([GenerationResult("Still thinking.", (), "text")] * 20), start=False)
     _big(b)
     assert b.drive().outcome == "blocked"
     last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
-    assert last["after_turn"] == agent_module.NO_PROGRESS_TURNS == 8
-    assert (last["limit"], last["counts"]) == ("no_progress", {"allowed": 8, "turns": 8})
+    assert last["after_turn"] == N == 12
+    assert (last["limit"], last["counts"]) == ("no_progress", {"allowed": N, "turns": N})
     assert b.ended()["reason"].startswith("blocked: main (no_progress); unmet: lines[n1]")
     (gate,) = [e.payload for e in b.events("completion_check.evaluated")]
     assert (gate["on"], gate["ok"]) == ("limit", False)
@@ -378,7 +409,7 @@ def test_the_no_progress_limit_counts_tool_turns_that_change_nothing(make: Any) 
     _big(b)
     assert b.drive().outcome == "blocked"
     last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
-    assert (last["after_turn"], last["limit"]) == (6 + 8, "no_progress")
+    assert (last["after_turn"], last["limit"]) == (6 + N, "no_progress")
 
 
 def test_a_save_that_changes_no_milestone_still_starts_the_count_again(make: Any) -> None:
@@ -392,14 +423,14 @@ def test_a_save_that_changes_no_milestone_still_starts_the_count_again(make: Any
     _big(b)
     assert b.drive().outcome == "blocked"
     last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
-    assert (last["after_turn"], last["limit"]) == (9 + 8, "no_progress")
+    assert (last["after_turn"], last["limit"]) == (9 + N, "no_progress")
 
 
 def test_a_milestone_that_turns_met_on_its_own_starts_the_window_again(make: Any) -> None:
     """The limit compares the met or unmet state across the last N turns, not only facts.
 
     The planted check turns met once five model turns are recorded (no save, no ask), so
-    the limit fires only eight turns after that change, at turn 13, not at turn 8.
+    the limit fires only N turns after that change, at turn 5 + N, not at turn N.
     """
     from aksha.runtime.tasks.types import CheckResult
 
@@ -415,7 +446,7 @@ def test_a_milestone_that_turns_met_on_its_own_starts_the_window_again(make: Any
     _big(b)
     assert b.drive().outcome == "blocked"
     last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
-    assert (last["after_turn"], last["limit"]) == (5 + 8, "no_progress")
+    assert (last["after_turn"], last["limit"]) == (5 + N, "no_progress")
 
 
 def test_the_no_progress_limit_is_a_controller_setting(make: Any) -> None:
@@ -454,6 +485,53 @@ def test_the_no_progress_limit_ends_a_finished_job_complete(make: Any) -> None:
     # Every nudge after the work was done said to call finish.
     assert all(agent_module.ALL_MET in str(e.payload.get("reason", ""))
                for e in b.events("stop.decided") if e.payload.get("reply"))  # fmt: skip
+
+
+class Reads(Chatty):
+    """The toy's own fake model, reading the record ``read(turn)`` names at those turns."""
+
+    def __init__(self, inner: Any, read: Any) -> None:
+        super().__init__(inner, set())
+        self.read = read
+
+    def generate(self, request: GenerationRequest) -> GenerationResult:
+        turn = int(request.step_id.rsplit("/t", 1)[1])
+        rid = self.read(turn)
+        if rid is None:
+            return super().generate(request)
+        self.requests.append(request)
+        return _reply(_call("look", turn, id=rid))
+
+
+def test_a_long_stretch_of_new_reads_is_progress(make: Any) -> None:
+    """More reading turns than the limit, each a record not read before, then the work.
+
+    A model on a real provider reads a good deal before its first save (pages, documents,
+    searches across items). New evidence starts the count again, so the run completes.
+    Counting a new read as no progress ends ``main`` ``no_progress`` at turn N.
+    """
+    b = make(start=False, reads=True)
+    reading = N + 2
+    b.model = Reads(toy_fake(b.folder), lambda t: f"r{t}" if t <= reading else None)
+    b.setup = b._setup(b.store)
+    _big(b)
+    _run_to_end(b)
+    assert b.ended()["outcome"] == "complete"
+    reads = [e for e in b.events("read.recorded") if e.payload["via"] == "tool"]
+    assert len({canonical_json(e.payload["input"]) for e in reads}) >= reading
+    assert all("limit" not in e.payload for e in b.events("stop.decided"))
+
+
+def test_reading_the_same_record_again_is_no_progress(make: Any) -> None:
+    """A model re-reading one record brings nothing new: the limit ends ``main`` N turns on."""
+    b = make(start=False, reads=True)
+    b.model = Reads(toy_fake(b.folder), lambda t: "r1")
+    b.setup = b._setup(b.store)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    # Turn 1's read was new; the N re-reads after it were not.
+    assert (last["after_turn"], last["limit"]) == (1 + N, "no_progress")
 
 
 def test_the_no_progress_limit_is_off_for_the_workflow_controller() -> None:

@@ -34,17 +34,20 @@ answers the person in plain text mid-run ("the review is not complete yet"). Tha
 message, not a request to stop: a text-only reply is recorded like any reply (the session
 thread shows its text), it runs no gate and counts no veto, and ``main`` takes another
 turn whose context carries the runtime's nudge, the same to-do list (decision code
-``reply``). Only an explicit ``finish`` reaches the stop gate. Every turn's context ends
-with the pinned milestone checklist (:meth:`AgentController.checklist`): each required
-milestone met or unmet with its check's one-line reason, per key where ``for_each``
-applies, derived from the log as it stood before the turn, so replay and a resumed turn
-rebuild the same bytes, and placed after the turns, so masking and summaries never drop
-it. What stops a model that keeps talking without working is the no-progress limit
-(:meth:`AgentController.no_progress`): ``no_progress_turns`` model turns in a row (eight
-by default) that save nothing, ask nothing, receive nothing from a person and leave every
-milestone's met or unmet state as it was end ``main`` as a limit ends a leaf, DONE when
-the gate passes and FAIL (``no_progress``) otherwise, so the wake ends ``blocked``. The
-run's budget still bounds everything.
+``reply``). Only an explicit ``finish`` reaches the stop gate. Every turn's context
+carries the pinned milestone checklist (:meth:`AgentController.checklist`) after the turns
+and recitations, followed only by the runtime's refusal or nudge when there is one: each
+required milestone met or unmet with its check's one-line reason, per key where
+``for_each`` applies, derived from the log as it stood before the turn, so replay and a
+resumed turn rebuild the same bytes, and masking and summaries never drop it. What stops a
+model that keeps talking without working is the no-progress limit
+(:meth:`AgentController.no_progress`): ``no_progress_turns`` model turns in a row (twelve
+by default) that save nothing, ask nothing, receive nothing from a person, read no
+evidence new to the run (:func:`idle_turns`) and leave every milestone's met or unmet
+state as it was end ``main`` as a limit ends a leaf, DONE when the gate passes and FAIL
+(``no_progress``) otherwise, so the wake ends ``blocked``. A long reading stretch is
+progress; a model re-reading what the run already read, correcting failed calls or
+replying in text is not. The run's budget still bounds everything.
 
 Limits of this cut, each a later stage of ADR-P32:
 
@@ -98,6 +101,7 @@ from typing import Any, ClassVar, Literal, cast
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion, WriterId
 from aksha.runtime.budgets.limits import turns_used
+from aksha.runtime.canonical import canonical_json
 from aksha.runtime.context.assembly import Frame, agent_frame
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import Ending, Levels
@@ -152,8 +156,13 @@ FIRST_FAILING = 5
 NO_PROGRESS = "no_progress"
 """The limit code that ends ``main`` after turns that change nothing (module doc)."""
 
-NO_PROGRESS_TURNS = 8
-"""The default number of model turns in a row that may change nothing."""
+NO_PROGRESS_TURNS = 12
+"""The default number of model turns in a row that may change nothing.
+
+Sized from the recorded live runs on a real model: there, a Task went up to eleven model
+turns without a save, but at most three without new evidence (:func:`idle_turns`), which
+is progress, so a long reading stretch never counts; twelve leaves four times that.
+"""
 
 PROGRESS_EVENTS = frozenset(
     {
@@ -730,19 +739,40 @@ class AgentController:
 def idle_turns(log: LogView, run: str, instance: str) -> tuple[int, ...]:
     """The seqs of ``instance``'s model turns in ``run`` since its last progress fact.
 
-    A model turn is the ``step.completed`` of its model step (``R-0001/main/t07``); the
-    facts in ``PROGRESS_EVENTS`` start the count again. Pure: it reads only ``log``.
+    A model turn is the ``step.completed`` of its model step (``R-0001/main/t07``). The
+    facts in ``PROGRESS_EVENTS`` start the count again, and so does new evidence in front
+    of ``instance`` (:func:`_new_evidence`): a tool read of an input no tool read before in
+    the run (a record or version, or a query not run before), or passages minted or first
+    shown to it (a document paged further). A read of what the run already read is not
+    progress, so a model re-reading the same thing still reaches the limit. Pure: it reads
+    only ``log``.
     """
     prefix = f"{run}/{instance}/t"
     idle: list[int] = []
+    read: set[str] = set()
     for e in log.events:
         if e.run != run:
             continue
-        if e.type in PROGRESS_EVENTS:
+        if e.type in PROGRESS_EVENTS or _new_evidence(e, instance, read):
             idle.clear()
         elif _model_turn(e, prefix, instance):
             idle.append(e.seq)
     return tuple(idle)
+
+
+def _new_evidence(e: Event, instance: str, read: set[str]) -> bool:
+    """Whether ``e`` puts evidence new to the run in front of ``instance`` (``idle_turns``).
+
+    ``read`` holds the canonical inputs the run's tools read so far; this adds to it.
+    """
+    if e.type == "read.recorded" and e.payload.get("via") == "tool":
+        ref = canonical_json(e.payload["input"])
+        new = ref not in read
+        read.add(ref)
+        return new and e.instance == instance
+    if e.type == "excerpts.minted" and e.instance == instance and e.step is not None:
+        return bool(e.payload["spans"]) or bool(e.payload["shown"])
+    return False
 
 
 def _model_turn(e: Event, prefix: str, instance: str) -> bool:

@@ -64,7 +64,7 @@ R-0001 notes_triage waiting
 $ aksha answer I-0001 C3
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
 R-0001 notes_triage waiting
-  waiting for approval A-0001: aksha approve A-0001 --signature v1:7fbae39d44e7de9db8bb9f1f143c49c58f8fde750255d78a4c408f9752da6186
+  waiting for approval A-0001: aksha approve A-0001 --signature v1:d258d72a53e2dab514efbda6fc0ef560fe534998cfc661c34080cde17359224a
     approves: send_counsel_note
     candidate: C3
     note: notes_triage.counsel_note@v1
@@ -75,7 +75,7 @@ R-0001 notes_triage waiting
 ## 4. Approve the exact send shown; the outbox delivers it once and the stop gate passes
 
 ```console
-$ aksha approve A-0001 --signature v1:7fbae39d44e7
+$ aksha approve A-0001 --signature v1:d258d72a53e2
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
 R-0001 notes_triage ended complete
 (exit code 0)
@@ -146,6 +146,6 @@ R-0001 notes_triage ended complete
 
 ```console
 $ aksha verify
-chain ok: 122 events, head sha256:0e350a8c3a7bdfc3af4acec135724d777f489057426a7a57bf25a95b2dddc582
+chain ok: 122 events, head sha256:068905e6ffd95a308ddd0c7d1993044e6ffa1e1eb041a9e051d4889844efae96
 (exit code 0)
 ```

@@ -80,7 +80,7 @@ R-0001 patent_agent waiting
 $ aksha answer I-0002 C1
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
 R-0001 patent_agent waiting
-  waiting for approval A-0001: aksha approve A-0001 --signature v1:f1cd25354dab67977705c4f55fc1d27650b1f2408fa2e46215a4cb5f512180da
+  waiting for approval A-0001: aksha approve A-0001 --signature v1:cbacc91215b668824a36634f446532fae0667586a4aef0cf8420b4677d95a8a6
     approves: send_packet
     packet: patent_agent.packet/C1@v1
     recipient: counsel-primary
@@ -90,7 +90,7 @@ R-0001 patent_agent waiting
 ## 5. Approve that exact packet version and recipient; the outbox sends it once, and the stop gate passes on finish
 
 ```console
-$ aksha approve A-0001 --signature v1:f1cd25354dab
+$ aksha approve A-0001 --signature v1:cbacc91215b6
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
 R-0001 patent_agent ended complete
 (exit code 0)
@@ -99,9 +99,9 @@ R-0001 patent_agent ended complete
 ## 6. Approving again delivers nothing
 
 ```console
-$ aksha approve A-0001 --signature v1:f1cd25354dab
+$ aksha approve A-0001 --signature v1:cbacc91215b6
 mock: counsel_mail is a development mailbox at <work>/mock-counsel/mailbox.json (AKSHA_SYSTEMS); nothing it receives leaves this machine
-refused: already_decided (command c-a7c55ff495ea0626906c53a2, seq 745)
+refused: already_decided (command c-45e4589a5243ee8e0143622e, seq 745)
 (exit code 7)
 ```
 
@@ -179,6 +179,6 @@ R-0001 patent_agent ended complete
 
 ```console
 $ aksha verify
-chain ok: 745 events, head sha256:a599bba8a8f3962cda598eed2443108170f64b556c5e60b9c6f8824529b7c5f5
+chain ok: 745 events, head sha256:9acceb45954560279b4985178aacdc2b7b44a800234fb4da57c0f05300663cda
 (exit code 0)
 ```
