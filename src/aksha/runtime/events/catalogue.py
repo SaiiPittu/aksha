@@ -1919,6 +1919,100 @@ CORRECTION_APPLIED = EventTypeSpec(
     dedup_key="capply:{correction}",
 )
 
+# --- Child logs for subagents (ADR-P32 stage 9, T2, T3, T6, T7) ----------------------------
+# One link type for a child, of either controller: the parent's spawn step records
+# ``child.spawned`` with its ``step.completed`` (U2), so a crash never spawns twice; the
+# first push of the child records ``child.started`` and its popping stop decision records
+# ``child.returned`` (U3), as does every end of the wake, ``abandoned``, for a child still
+# open (T2). A returned child is sealed (T3). In this stage a child is an actor of the
+# wake's run, so every key is per run; from stage 8 they move to the log (ADR-P32 stage 9
+# amendment). All three payloads are closed: the shapes stay in recorded logs for good.
+
+_CHILD_NAME = {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+"""A child's name: one instance segment, ``sub_t03_c01`` for a model spawn (call position)."""
+
+CHILD_SPAWNED = EventTypeSpec(
+    name="child.spawned",
+    schema={
+        "type": "object",
+        "properties": {
+            "name": _CHILD_NAME,
+            # The parent actor's instance ID and the run of its wake: with ``turn`` and
+            # ``call`` they locate the spawn without the envelope, for a later log key.
+            "parent": {"type": "string", "minLength": 1},
+            "run": {"type": "string", "pattern": "^R-[0-9]{4,}$"},
+            "subagent": _SNAKE,
+            "controller": {"enum": ["agent"]},
+            "turn": {"type": "integer", "minimum": 1},
+            "call": {"type": "integer", "minimum": 1},
+            # The child's seeded first message: its hash, and who wrote it (T7, provenance).
+            "input_hash": _HASH,
+            "origin": {"enum": ["model", "code"]},
+        },
+        "required": [
+            "name",
+            "parent",
+            "run",
+            "subagent",
+            "controller",
+            "turn",
+            "call",
+            "input_hash",
+            "origin",
+        ],
+        "additionalProperties": False,
+    },
+    writer="execution",
+    boundaries=frozenset({"U2"}),
+    dedup_key="spawn:{run}/{name}",
+)
+CHILD_STARTED = EventTypeSpec(
+    name="child.started",
+    schema={
+        "type": "object",
+        "properties": {"name": _CHILD_NAME},
+        "required": ["name"],
+        "additionalProperties": False,
+    },
+    writer="stop_policy",
+    boundaries=frozenset({"U3"}),
+    dedup_key="cstart:{run}/{name}",
+)
+CHILD_RETURNED = EventTypeSpec(
+    name="child.returned",
+    schema={
+        "type": "object",
+        "properties": {
+            "name": _CHILD_NAME,
+            # No ``open``: a child never outlives its wake (T2), so every return is final.
+            "outcome": {"enum": ["done", "failed", "needs_input", "abandoned"]},
+            # The versions the child saved, as the parent's one result names them.
+            "refs": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1},
+                "uniqueItems": True,
+            },
+            "summary": {"type": "string"},
+            # The limit or ending that failed or abandoned it (``no_progress``, ``stopped``).
+            "reason": _SNAKE,
+            # T7: a child never asks the person; its question goes back to the parent.
+            "question": {"type": "string", "minLength": 1},
+        },
+        "required": ["name", "outcome", "refs", "summary"],
+        "allOf": [
+            {
+                "if": {"properties": {"outcome": {"const": "needs_input"}}},
+                "then": {"required": ["question"]},
+                "else": {"not": {"required": ["question"]}},
+            }
+        ],
+        "additionalProperties": False,
+    },
+    writer="stop_policy",
+    boundaries=frozenset({"U3"}),
+    dedup_key="creturn:{run}/{name}",
+)
+
 CORE_EVENT_TYPES: tuple[EventTypeSpec, ...] = (
     RUN_STARTED,
     RUN_ENDED,
@@ -1982,6 +2076,9 @@ CORE_EVENT_TYPES: tuple[EventTypeSpec, ...] = (
     CORRECTION_PROPOSED,
     CORRECTION_DECIDED,
     CORRECTION_APPLIED,
+    CHILD_SPAWNED,
+    CHILD_STARTED,
+    CHILD_RETURNED,
 )
 """The runtime core's closed catalogue. Each primitive adds its section when it is built."""
 

@@ -46,7 +46,7 @@ _ALL = (
         "step.completed with the result's facts: read.recorded, excerpts.minted, "
         "excerpts.shown, artifact rows and artifact.saved, relation.saved, citation.bound, "
         "context.compacted, "
-        "an interrupt.raised or an approval request; for an "
+        "an interrupt.raised or an approval request, a spawn's child.spawned; for an "
         "effectful tool call, the outbox.completed or outbox.abandoned it ends with",
     ),
     Boundary(
@@ -54,7 +54,7 @@ _ALL = (
         "stop_decision",
         "stop_policy",
         "completion_check.evaluated, task.entered, budget facts, interrupt.voided, run.ended, "
-        "agent.reply, stop.decided last",
+        "child.started, child.returned, agent.reply, stop.decided last",
     ),
     Boundary(
         "U4",
