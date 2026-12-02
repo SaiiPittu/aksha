@@ -866,7 +866,9 @@ def cmd_score(ctx: Context, args: argparse.Namespace) -> int:
         world = load_world(args.world, args.root or data.root())
         key = load_key(world)
         if args.exported is not None:
-            found = score(exported_view(Path(args.exported), ctx.owner), args.run, world, key)
+            folder = Path(args.exported)
+            found = score(exported_view(folder, ctx.owner), args.run, world, key,
+                          source=f"{folder}/outputs")  # fmt: skip
         else:
             store = open_reader(ctx.config)
             try:

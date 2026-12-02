@@ -296,39 +296,80 @@ def exported_view(folder: Path, owner: str = "local") -> LogView:
         raise EvalError("export_unreadable", f"no events.jsonl in {folder}")
     contents: dict[str, Any] = {}
     for p in sorted((folder / "outputs").rglob("*.json")):
-        shown = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            shown = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as err:
+            raise EvalError("export_unreadable", f"{p}: {err}") from err
         if isinstance(shown, Mapping) and "ref" in shown and "content" in shown:
             contents[str(shown["ref"])] = shown["content"]
     events: list[Event] = []
     rows: list[StoredArtifact] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
-        raw = json.loads(line)
-        e = Event(type=str(raw["type"]), payload=freeze(raw["payload"]),
-                  instance=raw.get("instance"), run=raw.get("run"), step=raw.get("step"),
-                  seq=int(raw["seq"]), owner=str(raw.get("owner", owner)), at="", boot=0,
-                  schema_version=1)  # fmt: skip
+        try:
+            e, raw = _event(line, owner)
+            p = raw["payload"]
+            if e.type == "artifact.saved" and str(p.get("ref")) in contents:
+                row = ArtifactRow(ref=str(p["ref"]), kind=str(p["kind"]), key=p.get("key"),
+                                  version=int(p["version"]), content=contents[str(p["ref"])],
+                                  content_hash=str(p.get("content_hash", "")),
+                                  canonical_hash=str(p.get("canonical_hash", "")))  # fmt: skip
+                rows.append(StoredArtifact(owner=e.owner, event_seq=e.seq, row=row))
+        except (ValueError, KeyError, TypeError) as err:
+            raise EvalError("export_unreadable", f"{path} line {n}: {err!r}") from err
         events.append(e)
-        p = raw["payload"]
-        if e.type == "artifact.saved" and str(p.get("ref")) in contents:
-            row = ArtifactRow(ref=str(p["ref"]), kind=str(p["kind"]), key=p.get("key"),
-                              version=int(p["version"]), content=contents[str(p["ref"])],
-                              content_hash=str(p.get("content_hash", "")),
-                              canonical_hash=str(p.get("canonical_hash", "")))  # fmt: skip
-            rows.append(StoredArtifact(owner=e.owner, event_seq=e.seq, row=row))
     seq = events[-1].seq if events else 0
     return LogView(owner, seq, tuple(events), ArtifactsView(tuple(rows), seq))
 
 
+def _event(line: str, owner: str) -> tuple[Event, Mapping[str, Any]]:
+    """One ``events.jsonl`` line as an :class:`Event`, with the raw record it came from."""
+    raw = json.loads(line)
+    if not isinstance(raw, Mapping) or not isinstance(raw.get("payload"), Mapping):
+        raise ValueError("not an event record with a payload")
+    e = Event(type=str(raw["type"]), payload=freeze(raw["payload"]),
+              instance=raw.get("instance"), run=raw.get("run"), step=raw.get("step"),
+              seq=int(raw["seq"]), owner=str(raw.get("owner", owner)), at="", boot=0,
+              schema_version=1)  # fmt: skip
+    return e, raw
+
+
+def unsaved_outputs(view: LogView, span: RunSpan) -> list[str]:
+    """Refs of the latest version, per ``(kind, key)``, that ``span`` saved with no row.
+
+    An exported folder may lack a version's file; the store always holds its row.
+    """
+    end = span.ended if span.ended is not None else view.seq_read
+    latest: dict[tuple[str, str | None], tuple[int, str]] = {}
+    for e in view.events:
+        if e.type != "artifact.saved" or not span.started <= e.seq <= end:
+            continue
+        p = e.payload
+        slot = (str(p.get("kind")), None if p.get("key") is None else str(p.get("key")))
+        version = int(p.get("version", 0))
+        if slot not in latest or version > latest[slot][0]:
+            latest[slot] = (version, str(p.get("ref")))
+    return sorted(ref for _, ref in latest.values() if view.artifacts.get(ref) is None)
+
+
 def score(
-    view: LogView, run: str, world: World, key: AnswerKey, *, blobs: BlobStore | None = None
+    view: LogView,
+    run: str,
+    world: World,
+    key: AnswerKey,
+    *,
+    blobs: BlobStore | None = None,
+    source: str = "the store",
 ) -> Score:
     """Score ``run`` in ``view`` against ``world``'s ``key`` (module doc). Reads only.
 
     The view is cut at the run's ``run.ended``, so a later run's saves are not credited to
-    it. Refuses ``run_missing`` for a run the log does not hold and ``no_scorer`` for an
-    agent with no eval adapter.
+    it. Refuses ``run_missing`` for a run the log does not hold, ``no_scorer`` for an agent
+    with no eval adapter, and ``outputs_missing`` when the view holds no content for the
+    latest version of an output the run saved (:func:`unsaved_outputs`; ``source`` names
+    where the content was looked for), so a folder exported without its outputs is never
+    scored as misses, nor against an older version.
     """
     span = find_run(view, run)
     if span is None:
@@ -338,6 +379,10 @@ def score(
         known = ", ".join(sorted(EXPORTERS))
         raise EvalError("no_scorer", f"{run} ran {span.agent!r}; a score needs one of {known}")
     cut = view.upto(span.ended) if span.ended is not None else view
+    missing = unsaved_outputs(cut, span)
+    if missing:
+        refs = ", ".join(missing)
+        raise EvalError("outputs_missing", f"{run}: no saved content for {refs} in {source}")
     bundle = Bundle()
     adapter = exporter(_no_session)
     adapter.export(cut, bundle, WorldTexts(world), blobs)

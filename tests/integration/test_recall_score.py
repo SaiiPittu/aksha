@@ -27,6 +27,7 @@ from aksha import data
 from aksha.adapters.clock.fake import FakeClock
 from aksha.adapters.storage.sqlite import open_store
 from aksha.app import DEFAULT_AGENTS, DEFAULT_EXTENSIONS
+from aksha.evals.errors import EvalError
 from aksha.evals.key import load_key
 from aksha.evals.recall import Score, exported_view, find_run, score
 from aksha.evals.world import load_world
@@ -209,3 +210,73 @@ def test_an_exported_store_numbers_its_runs_in_the_order_they_started() -> None:
         (1471, "blocked"),
     ]
     assert find_run(view, "R-0004") is None
+
+
+def _copy_export(src: str, dst: Path) -> Path:
+    """A scratch copy of an ``examples/live`` export: ``events.jsonl`` and ``outputs/``."""
+    shutil.copy(LIVE / src / "events.jsonl", dst / "events.jsonl")
+    shutil.copytree(LIVE / src / "outputs", dst / "outputs")
+    return dst
+
+
+def test_an_export_without_its_outputs_is_refused_not_scored_as_misses(tmp_path: Path) -> None:
+    folder = _copy_export("research-2026-11-28", tmp_path)
+    shutil.rmtree(folder / "outputs")
+    world, key = _key()
+    with pytest.raises(EvalError) as refused:
+        score(exported_view(folder), "R-0001", world, key, source=f"{folder}/outputs")
+    assert refused.value.code == "outputs_missing"
+    assert "research.competitors@v1" in refused.value.message
+    code, out = aksha(tmp_path, "score", "R-0001", "--world", "stillroom",
+                      "--exported", str(folder))  # fmt: skip
+    assert code == wire.EXIT_REFUSED and "outputs_missing" in out, out
+    assert "0/5" not in out
+
+
+def test_an_export_holding_only_an_older_version_is_refused_not_scored_stale(
+    tmp_path: Path,
+) -> None:
+    folder = _copy_export("research-agent-2026-12-02", tmp_path)
+    latest = folder / "outputs" / "research_agent.competitors.json"
+    shown = json.loads(latest.read_text(encoding="utf-8"))
+    assert shown["ref"] == "research_agent.competitors@v2"
+    latest.unlink()
+    shown["ref"] = "research_agent.competitors@v1"
+    (folder / "outputs" / "research_agent.competitors@v1.json").write_text(
+        json.dumps(shown), encoding="utf-8"
+    )
+    world, key = _key()
+    with pytest.raises(EvalError) as refused:
+        score(exported_view(folder), "R-0001", world, key)
+    assert refused.value.code == "outputs_missing"
+    assert "research_agent.competitors@v2" in refused.value.message
+    assert "research_agent.competitors@v1" not in refused.value.message
+
+
+def test_every_run_of_every_shipped_export_has_its_latest_outputs() -> None:
+    world, key = _key()
+    for folder in sorted(p for p in LIVE.iterdir() if (p / "events.jsonl").is_file()):
+        view = exported_view(folder)
+        n = 1
+        while find_run(view, f"R-{n:04d}") is not None:
+            score(view, f"R-{n:04d}", world, key)
+            n += 1
+        assert n > 1, folder
+
+
+@pytest.mark.parametrize(
+    "line", ["{not json", '{"seq": 1, "payload": {}}', '{"type": "run.started", "payload": {}}']
+)
+def test_a_malformed_events_line_is_refused_export_unreadable(tmp_path: Path, line: str) -> None:
+    (tmp_path / "events.jsonl").write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(EvalError) as refused:
+        exported_view(tmp_path)
+    assert refused.value.code == "export_unreadable"
+
+
+def test_a_malformed_output_file_is_refused_export_unreadable(tmp_path: Path) -> None:
+    folder = _copy_export("research-2026-11-28", tmp_path)
+    (folder / "outputs" / "research.competitors.json").write_text("{trunc", encoding="utf-8")
+    with pytest.raises(EvalError) as refused:
+        exported_view(folder)
+    assert refused.value.code == "export_unreadable"
