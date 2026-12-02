@@ -67,6 +67,14 @@ ID, so a restarted process returns recorded results instead of running steps aga
     When the step is reached again (``aksha resume``), the next attempt runs at once and
     nothing is charged for the time between, since no attempt was in flight. Any other
     step records a suspension as an error, as for every failure not in ``retry_on``.
+12. The writer is not held while a step waits (ADR-P19 B21). With a ``yield_point`` (the
+    runtime thread's, in server mode), the calling thread waits on an attempt, on the kill
+    boundary's polls and on a backoff in short slices (``waiting.SERVE_SLICE_MS``) and calls
+    the yield point between them, which commits the commands queued meanwhile on this same
+    thread, each in its own transaction. Nothing about the step changes: its ID, its
+    ``step.started`` and its result are recorded as above, a command only commits between
+    them as any other fact may, and the attempt's deadline is the same. A stop committed
+    there is read by the kill boundary's next poll and by the next step's check.
 
 An exception that is not an ``Exception`` (a ``KeyboardInterrupt``, a process exit, a
 test's simulated crash) is re-raised with nothing recorded, as a real crash would leave it.
@@ -109,6 +117,7 @@ from aksha.runtime.execution.types import (
     StepPolicy,
     StepResult,
 )
+from aksha.runtime.execution.waiting import YieldPoint, sleep_serving, wait_serving
 from aksha.runtime.outbox.errors import OutboxRefused
 from aksha.runtime.outbox.keys import Resolve
 from aksha.runtime.outbox.outbox import enqueue
@@ -159,6 +168,7 @@ class StepExecutor:
         stop_poll_ms: int = 50,
         outbox: OutboxWorker | None = None,
         blobs: BlobStore | None = None,
+        yield_point: YieldPoint | None = None,
     ) -> None:
         """Record ``owner``'s steps in ``store`` (a writer), timing them on ``clock``.
 
@@ -167,7 +177,8 @@ class StepExecutor:
         which :meth:`effect_step` needs. With ``blobs``, a step result whose payloads are
         over the 64 KiB cap has its largest values moved to the blob store (decision 25),
         and a recorded value is read back whole; without it such a result is refused
-        ``payload_too_large``.
+        ``payload_too_large``. With ``yield_point``, a wait on an attempt or a backoff is
+        cut into slices and the yield point runs between them (item 12 of the module doc).
         """
         if stop_poll_ms <= 0:
             raise ValueError("stop_poll_ms is positive")
@@ -180,6 +191,7 @@ class StepExecutor:
             raise ValueError(f"the outbox worker runs {outbox.owner}'s entries, not {owner}'s")
         self._outbox = outbox
         self._blobs = blobs
+        self._yield_point = yield_point
         self._late: queue.SimpleQueue[_Attempt] = queue.SimpleQueue()
 
     def step(
@@ -584,7 +596,7 @@ class StepExecutor:
                 )
                 (stored,) = self._append(facts.STEP_RESULT, event)
                 return self._recorded(step_id, stored, replayed=False)
-            self._clock.sleep(backoff / 1000)
+            sleep_serving(self._clock, backoff, self._yield_point)
             attempt += 1
 
     def _attempt(
@@ -628,7 +640,7 @@ class StepExecutor:
         kill: KillOutcome | None = None
         cause = RUN_STOPPED
         if unit is None:
-            finished.wait(timeout_ms / 1000)
+            wait_serving(finished, deadline, self._yield_point)
         else:
             watched = self._watch(step_id.run, finished, deadline, unit)
             if watched is not None:
@@ -663,6 +675,8 @@ class StepExecutor:
         """
         poll = self._stop_poll_ms / 1000
         while not finished.wait(min(poll, deadline.remaining_ms() / 1000)):
+            if self._yield_point is not None:
+                self._yield_point()  # a stop committed here is read just below
             if deadline.expired():
                 cause = TIMEOUT  # ADR-P14 D5: an exec's timeout kills its process group
             elif self._stop_pending(run):

@@ -15,6 +15,7 @@ import pytest
 from aksha.adapters.clock.fake import FakeClock
 from aksha.adapters.storage.sqlite import open_store
 from aksha.runtime.budgets.types import Backoff
+from aksha.runtime.cancellation.command import stop
 from aksha.runtime.execution.types import StepPolicy
 from aksha.runtime.outbox import facts
 from aksha.runtime.outbox.errors import SystemUnknown
@@ -196,6 +197,31 @@ def test_authority_revoked_during_a_backoff_stops_the_retry(h: Harness) -> None:
     (done,) = h.worker(authority=authority).drain()
     assert (done.state, done.reason, done.attempts) == ("abandoned", "approval_revoked", 1)
     assert h.ledger.applied == [key]  # the first attempt only; the retry was never sent
+
+
+def test_a_command_served_during_a_backoff_is_read_before_the_retry(h: Harness) -> None:
+    """ADR-P19 B21: the backoff is slept in slices; what the yield point commits is re-checked."""
+    key = h.enqueue()
+    h.ledger.transient = 2
+    served: list[int] = []
+
+    def serve() -> None:
+        if not served:
+            stop(h.store, "o", "R-0009", command_id="c-revoke")  # a command's commit
+        served.append(1)
+
+    def authority(entry: OutboxEntry, view: LogView) -> str | None:
+        revoked = any(e.type.startswith("command.") for e in view.events)
+        return "approval_revoked" if revoked else None
+
+    worker = OutboxWorker(h.store, "o", h.clock, h.systems(), policies={"send": QUICK},
+                          authority=authority, yield_point=serve)  # fmt: skip
+    before = h.clock.now()
+    (done,) = worker.drain()
+    assert (done.state, done.reason, done.attempts) == ("abandoned", "approval_revoked", 1)
+    assert h.ledger.applied == [key]  # the retry was never sent
+    assert len(served) == 2  # a 100 ms backoff in 50 ms slices
+    assert (h.clock.now() - before).total_seconds() == pytest.approx(0.1)
 
 
 def test_an_unknown_system_is_refused_before_the_claim(h: Harness) -> None:
