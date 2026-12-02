@@ -1,0 +1,38 @@
+{
+  "content": {
+    "candidate": "C3",
+    "families": [
+      {
+        "id": "SYN-PRI-2022-0118"
+      }
+    ],
+    "publications": [
+      {
+        "cite": {
+          "quote": "transmitting only the counts",
+          "span": "EX-0214"
+        },
+        "number": "SYN-PUB-0006",
+        "status_observations": [
+          {
+            "cite": {
+              "quote": "Granted",
+              "span": "EX-0227"
+            },
+            "source": "publication"
+          },
+          {
+            "cite": {
+              "quote": "Lapsed - renewal fee not paid (2025-11-30).",
+              "span": "EX-0228"
+            },
+            "source": "register extract, 2026-08-03"
+          }
+        ]
+      }
+    ],
+    "query": "overlap"
+  },
+  "freshness": "current",
+  "ref": "patent_agent.prior_art/C3@v1"
+}

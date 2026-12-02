@@ -1,0 +1,13 @@
+{
+  "content": {
+    "based_on": "patent_agent.table@v1",
+    "recommendations": {
+      "C1": "collect_more_evidence"
+    },
+    "selected": [
+      "C1"
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.selection@v1"
+}

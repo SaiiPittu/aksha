@@ -1,0 +1,79 @@
+{
+  "content": {
+    "cells": {
+      "accuracy": [
+        {
+          "unknown": {
+            "question": "What is measured accuracy?",
+            "reason": "not_checked"
+          }
+        }
+      ],
+      "battery": [
+        {
+          "cite": {
+            "quote": "Up to 7 years of battery life",
+            "span": "EX-0068"
+          },
+          "label": "vendor_claim",
+          "value": "Up to 7 years of battery life"
+        },
+        {
+          "cite": {
+            "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+            "span": "EX-0075"
+          },
+          "label": "fact",
+          "value": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)"
+        }
+      ],
+      "installation": [
+        {
+          "cite": {
+            "quote": "A time-of-flight (ToF) doorway counter",
+            "span": "EX-0067"
+          },
+          "label": "fact",
+          "value": "A time-of-flight (ToF) doorway counter"
+        }
+      ],
+      "privacy": [
+        {
+          "unknown": {
+            "question": "What data is retained?",
+            "reason": "not_checked"
+          }
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "tallyway",
+    "name": "Tallyway",
+    "pages": [
+      "https://tallyway.example/product"
+    ],
+    "prices": [
+      {
+        "basis": "one-off",
+        "cite": {
+          "quote": "USD 189 per unit",
+          "span": "EX-0071"
+        },
+        "label": "fact",
+        "value": "USD 189 per unit"
+      },
+      {
+        "basis": "billed annually",
+        "cite": {
+          "quote": "USD 5 per counter per month",
+          "span": "EX-0072"
+        },
+        "label": "fact",
+        "value": "USD 5 per counter per month"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.profile/tallyway@v1"
+}

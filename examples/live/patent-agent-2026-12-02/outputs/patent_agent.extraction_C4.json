@@ -1,0 +1,35 @@
+{
+  "content": {
+    "business_priority": {
+      "cite": {
+        "quote": "Battery install with no cabling.",
+        "span": "EX-0137"
+      },
+      "rank": 2
+    },
+    "candidate": "C4",
+    "contributors": [],
+    "disclosures": [],
+    "implementation": {
+      "cite": {
+        "quote": "Prototype firmware fw-0.8.1 on two units. Power profile not yet measured.",
+        "span": "EX-0125"
+      },
+      "status": "prototype"
+    },
+    "mechanism": [
+      {
+        "cite": {
+          "quote": "Keep the thermopile and the radio off by default; the PIR stays on.",
+          "span": "EX-0103"
+        },
+        "value": "Keep the thermopile and the radio off by default; the PIR stays on."
+      }
+    ],
+    "missing_documents": [
+      "Can you provide a measured power profile when available?"
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.extraction/C4@v1"
+}

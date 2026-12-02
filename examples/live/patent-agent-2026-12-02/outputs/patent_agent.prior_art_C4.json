@@ -1,0 +1,24 @@
+{
+  "content": {
+    "candidate": "C4",
+    "families": [
+      {
+        "id": "SYN-PRI-2021-1103"
+      }
+    ],
+    "publications": [
+      {
+        "cite": {
+          "quote": "The sensor transmits only on a change of count, with a periodic heartbeat.",
+          "span": "EX-0251"
+        },
+        "number": "SYN-PUB-0008",
+        "source": "SYN-Office-1 register",
+        "status": "Pending"
+      }
+    ],
+    "query": "heartbeat"
+  },
+  "freshness": "current",
+  "ref": "patent_agent.prior_art/C4@v1"
+}

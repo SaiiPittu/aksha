@@ -1,0 +1,58 @@
+{
+  "content": {
+    "tests": [
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "The lights went off while I was sitting alone reading for half an hour.",
+              "span": "EX-0113"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Counts drift when two people pass the door together.",
+              "span": "EX-0119"
+            }
+          }
+        ],
+        "label": "inference",
+        "test": "Shadow-mode pilot against manual headcounts: stationary occupants, paired crossings, and last departure; log lighting and booking signals separately.",
+        "threshold": {
+          "status": "proposal",
+          "value": "Zero false-vacancy control signals in scripted sessions; at least 95% of true vacancies reported within two minutes."
+        }
+      },
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute",
+              "span": "EX-0075"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Our works council wanted written proof that no image leaves the sensor.",
+              "span": "EX-0128"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Installation requires a PoE cable run to every sensor.",
+              "span": "EX-0020"
+            }
+          }
+        ],
+        "label": "inference",
+        "test": "Measure retrofit labor, battery drain at the passing reporting cadence, and what data leaves each room; present documented data flows to facilities and privacy reviewers.",
+        "threshold": {
+          "status": "proposal",
+          "value": "At least 12 months projected battery life at the passing cadence; no images or identifiers transmitted."
+        }
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.tests@v1"
+}

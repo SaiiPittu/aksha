@@ -1,0 +1,37 @@
+{
+  "content": {
+    "candidate": "C1",
+    "cells": [
+      {
+        "element": "PIR quiet and closed door gate",
+        "family": "SYN-PRI-2021-0412",
+        "state": "not_found"
+      },
+      {
+        "cite": {
+          "quote": "During periods of low activity, the background frame is updated as a running average of recent frames.",
+          "span": "EX-0172"
+        },
+        "element": "Running baseline update",
+        "family": "SYN-PRI-2021-0412",
+        "state": "partial"
+      },
+      {
+        "element": "Pixel freeze after detection",
+        "family": "SYN-PRI-2021-0412",
+        "state": "not_found"
+      },
+      {
+        "cite": {
+          "quote": "a threshold derived from that pixel's noise",
+          "span": "EX-0172"
+        },
+        "element": "Per-pixel threshold",
+        "family": "SYN-PRI-2021-0412",
+        "state": "partial"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.comparison/C1@v1"
+}

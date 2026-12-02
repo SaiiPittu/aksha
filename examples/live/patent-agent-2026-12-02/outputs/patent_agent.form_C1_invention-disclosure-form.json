@@ -1,0 +1,282 @@
+{
+  "content": {
+    "candidate": "C1",
+    "counts": {
+      "complete": 8,
+      "missing": 1,
+      "needs_counsel_confirmation": 5
+    },
+    "fields": [
+      {
+        "field": "title",
+        "required": false,
+        "status": "complete",
+        "value": "Engineering note: self-calibrating thermal baseline"
+      },
+      {
+        "field": "candidate_id",
+        "required": false,
+        "status": "complete",
+        "value": "C1"
+      },
+      {
+        "field": "problem",
+        "required": false,
+        "status": "complete",
+        "value": {
+          "cite": {
+            "quote": "The thermal baseline drifts when HVAC (heating, ventilation and air conditioning) cycles, causing false \"occupied\" readings in empty rooms. Sun on the floor in the afternoon does the same.",
+            "span": "EX-0013"
+          }
+        }
+      },
+      {
+        "field": "mechanism_steps",
+        "required": false,
+        "status": "complete",
+        "value": [
+          {
+            "cite": {
+              "quote": "The Stillroom S1 ceiling unit holds an 8 x 8 thermopile array (64 pixels) and a PIR (passive infrared) motion sensor, and reads the room's door contact over the local radio link.",
+              "span": "EX-0016"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Treat the room as verified empty only when the PIR has seen no motion for 20 minutes and the door contact reports closed.",
+              "span": "EX-0018"
+            }
+          },
+          {
+            "cite": {
+              "quote": "During a verified-empty window, record each pixel's mean temperature and its standard deviation over the window.",
+              "span": "EX-0020"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Update the baseline slowly: new baseline = 0.99 x old baseline + 0.01 x window mean, once per minute.",
+              "span": "EX-0022"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Freeze learning in any pixel where a person was detected in the last 10 minutes, so a still person is never absorbed into the background.",
+              "span": "EX-0024"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Set each pixel's detection threshold to baseline + 4 x that pixel's standard deviation.",
+              "span": "EX-0026"
+            }
+          }
+        ]
+      },
+      {
+        "field": "parameters",
+        "required": false,
+        "status": "complete",
+        "value": [
+          {
+            "cite": {
+              "quote": "| PIR quiet window | 20 | minutes | |",
+              "span": "EX-0031"
+            },
+            "qualification": "Recorded setting; not yet justified."
+          },
+          {
+            "cite": {
+              "quote": "| Door state required | closed | n/a | from the door contact |",
+              "span": "EX-0032"
+            }
+          },
+          {
+            "cite": {
+              "quote": "| Baseline update weight | 0.01 | per minute | exponential moving average |",
+              "span": "EX-0033"
+            }
+          },
+          {
+            "cite": {
+              "quote": "| Pixel freeze after detection | 10 | minutes | |",
+              "span": "EX-0034"
+            }
+          },
+          {
+            "cite": {
+              "quote": "| Threshold multiplier k | 4 | standard deviations | |",
+              "span": "EX-0035"
+            }
+          }
+        ]
+      },
+      {
+        "field": "alternatives_considered",
+        "required": false,
+        "status": "complete",
+        "value": [
+          {
+            "cite": {
+              "quote": "Fixed nightly recalibration at 03:00. Rejected: it fails in 24-hour offices and misses afternoon sun drift.",
+              "span": "EX-0038"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Updating whenever the PIR is quiet, without the door gate. Rejected in bench tests: a person reading at a desk can stay PIR-quiet for 20 minutes.",
+              "span": "EX-0040"
+            }
+          }
+        ]
+      },
+      {
+        "field": "difference_from_known_approaches",
+        "required": false,
+        "status": "complete",
+        "value": "In the comparison with SYN-PUB-0001, the running baseline and per-pixel threshold are partial matches; the combined PIR/door gate and per-pixel freeze are not_found in that reference."
+      },
+      {
+        "counsel_question": "Which contributions bear on inventorship, and what supporting records should be obtained?",
+        "field": "contributors",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          {
+            "cite": {
+              "quote": "Asha Rao,Stillroom,firmware lead,C1,Wrote the gated baseline update rule and the engineering note",
+              "span": "EX-0326"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Ravi Menon,Stillroom,embedded engineer,C1,Implemented the gated update in firmware fw-0.9.3",
+              "span": "EX-0327"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Dr. Wei Lin,Northgate University,outside consultant,C1,Reviewed the thermal noise model",
+              "span": "EX-0328"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Daniel Sato,Stillroom,founder and CEO,C1,Presented the self-calibration demo at the trade show",
+              "span": "EX-0329"
+            }
+          }
+        ]
+      },
+      {
+        "counsel_question": "Do the January email and engineering note establish a chronology for the individual contributions?",
+        "field": "conception_date_and_records",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          {
+            "cite": {
+              "quote": "Date: Mon, 05 Jan 2026 16:42:10 +0100",
+              "span": "EX-0318"
+            }
+          },
+          {
+            "cite": {
+              "quote": "date: '2026-01-14'",
+              "span": "EX-0004"
+            }
+          }
+        ]
+      },
+      {
+        "counsel_question": "What was observable in the live demo beyond the slide, and were any photos or copies circulated?",
+        "field": "public_disclosures",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          {
+            "cite": {
+              "quote": "Date: 10 Mar 2026",
+              "span": "EX-0304"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Audience: open to registered visitors; about 200 people passed the stand",
+              "span": "EX-0304"
+            }
+          },
+          {
+            "cite": {
+              "quote": "no motion for 20 minutes and the door closed.",
+              "span": "EX-0308"
+            }
+          },
+          {
+            "cite": {
+              "quote": "The update weight, the per-pixel freeze and the threshold multiplier were not on the slide.",
+              "span": "EX-0311"
+            }
+          },
+          {
+            "cite": {
+              "quote": "None recorded. Whether the slide was photographed by visitors is unknown.",
+              "span": "EX-0314"
+            }
+          }
+        ]
+      },
+      {
+        "counsel_question": "Does CA-2025-11 cover the January email suggestion, and what obligations or rights should counsel verify?",
+        "field": "outside_resources",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": [
+          {
+            "cite": {
+              "quote": "use the door contact as a room-sealed signal, and only relearn the",
+              "span": "EX-0322"
+            }
+          },
+          {
+            "cite": {
+              "quote": "consulting agreement CA-2025-11, effective 2025-12-01",
+              "span": "EX-0328"
+            }
+          }
+        ]
+      },
+      {
+        "field": "implementation_evidence",
+        "required": false,
+        "status": "complete",
+        "value": {
+          "cite": {
+            "quote": "Firmware build fw-0.9.3 runs the gated update on the four test units in the 3rd-floor meeting room. Bench log reference BL-2026-011.",
+            "span": "EX-0044"
+          }
+        }
+      },
+      {
+        "field": "figure_list",
+        "question": "Can engineering supply sensor layout, gate timing, and per-pixel update and freeze diagrams?",
+        "required": false,
+        "status": "missing",
+        "value": null
+      },
+      {
+        "counsel_question": "What supporting records should be obtained before any filing decision?",
+        "field": "open_questions_for_counsel",
+        "required": false,
+        "status": "needs_counsel_confirmation",
+        "value": "What does the demo record establish? How should the outside contribution be evaluated? What evidence is needed for the 20-minute setting?"
+      }
+    ],
+    "file": "input/templates/invention-disclosure-form.md",
+    "form": "Invention disclosure form (blank)",
+    "template": "invention-disclosure-form",
+    "template_version": "sha256:91b3338bc119906f1c3e2151c54988ff3a961ebd03ec3528cbabb5e6aeb29451"
+  },
+  "freshness": "current",
+  "ref": "patent_agent.form/C1~invention-disclosure-form@v1"
+}

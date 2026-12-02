@@ -1,0 +1,67 @@
+{
+  "content": {
+    "cells": {
+      "accuracy": [
+        {
+          "unknown": {
+            "question": "What is headcount accuracy?",
+            "reason": "not_checked"
+          }
+        }
+      ],
+      "battery": [
+        {
+          "cite": {
+            "quote": "5 year battery life claimed",
+            "span": "EX-0088"
+          },
+          "label": "vendor_claim",
+          "value": "5 year battery life claimed"
+        }
+      ],
+      "installation": [
+        {
+          "unknown": {
+            "question": "What mounting is required?",
+            "reason": "not_checked"
+          }
+        }
+      ],
+      "privacy": [
+        {
+          "unknown": {
+            "question": "What is retained?",
+            "reason": "not_checked"
+          }
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "noctra",
+    "name": "Noctra",
+    "pages": [
+      "https://noctra.example/product"
+    ],
+    "price_notes": [
+      {
+        "cite": {
+          "quote": "Contact sales for a quote.",
+          "span": "EX-0086"
+        },
+        "label": "fact",
+        "value": "Contact sales for a quote."
+      }
+    ],
+    "prices": [
+      {
+        "unknown": {
+          "question": "What is the quoted price?",
+          "reason": "not_checked"
+        }
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.profile/noctra@v1"
+}

@@ -1,0 +1,605 @@
+{
+  "agent": "research_agent",
+  "budget": {
+    "active_ms": 3600000,
+    "model_turns": 270,
+    "tool_calls": 420
+  },
+  "definition_hash": "sha256:4cd39f9a010eb8d80ef55b42561e427e5a77e73918bd0e476df9b2c3653b2740",
+  "ended": {
+    "outcome": "complete",
+    "reason": "completion_checks_passed"
+  },
+  "headless": false,
+  "outcome": "complete",
+  "run": "R-0001",
+  "run_mode": "live",
+  "session": "S-5b3c3297f5b0",
+  "state": "ended",
+  "steps": [
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 8,
+      "step": "R-0001/main/t01"
+    },
+    {
+      "kind": "tool",
+      "name": "list_inputs",
+      "outcome": "ok",
+      "seq": 10,
+      "step": "R-0001/main/t01/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 16,
+      "step": "R-0001/main/t02"
+    },
+    {
+      "kind": "tool",
+      "name": "read_document",
+      "outcome": "ok",
+      "seq": 18,
+      "step": "R-0001/main/t02/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 23,
+      "step": "R-0001/main/t03"
+    },
+    {
+      "kind": "tool",
+      "name": "ask",
+      "outcome": "ok",
+      "seq": 25,
+      "step": "R-0001/main/t03/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 34,
+      "step": "R-0001/main/t04"
+    },
+    {
+      "code": "form_not_allowed",
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "error",
+      "seq": 37,
+      "step": "R-0001/main/t04/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 40,
+      "step": "R-0001/main/t05"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 42,
+      "step": "R-0001/main/t05/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 46,
+      "step": "R-0001/main/t06"
+    },
+    {
+      "kind": "tool",
+      "name": "web_search",
+      "outcome": "ok",
+      "seq": 48,
+      "step": "R-0001/main/t06/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 52,
+      "step": "R-0001/main/t07"
+    },
+    {
+      "kind": "tool",
+      "name": "web_search",
+      "outcome": "ok",
+      "seq": 54,
+      "step": "R-0001/main/t07/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 58,
+      "step": "R-0001/main/t08"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 60,
+      "step": "R-0001/main/t08/c01"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 64,
+      "step": "R-0001/main/t08/c02"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 68,
+      "step": "R-0001/main/t08/c03"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 72,
+      "step": "R-0001/main/t08/c04"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 76,
+      "step": "R-0001/main/t08/c05"
+    },
+    {
+      "kind": "tool",
+      "name": "fetch_url",
+      "outcome": "ok",
+      "seq": 80,
+      "step": "R-0001/main/t08/c06"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 85,
+      "step": "R-0001/main/t09"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 87,
+      "step": "R-0001/main/t09/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 98,
+      "step": "R-0001/main/t10"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 101,
+      "step": "R-0001/main/t11"
+    },
+    {
+      "kind": "tool",
+      "name": "read_artifact",
+      "outcome": "ok",
+      "seq": 103,
+      "step": "R-0001/main/t11/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 107,
+      "step": "R-0001/main/t12"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 110,
+      "step": "R-0001/main/t13"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 112,
+      "step": "R-0001/main/t13/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 124,
+      "step": "R-0001/main/t14"
+    },
+    {
+      "code": "read_invalidated",
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "error",
+      "seq": 126,
+      "step": "R-0001/main/t14/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 129,
+      "step": "R-0001/main/t15"
+    },
+    {
+      "kind": "tool",
+      "name": "read_artifact",
+      "outcome": "ok",
+      "seq": 131,
+      "step": "R-0001/main/t15/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 135,
+      "step": "R-0001/main/t16"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 137,
+      "step": "R-0001/main/t16/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 146,
+      "step": "R-0001/main/t17"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 148,
+      "step": "R-0001/main/t17/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 157,
+      "step": "R-0001/main/t18"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 159,
+      "step": "R-0001/main/t18/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 165,
+      "step": "R-0001/main/t19"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 167,
+      "step": "R-0001/main/t19/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 176,
+      "step": "R-0001/main/t20"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 178,
+      "step": "R-0001/main/t20/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 187,
+      "step": "R-0001/main/t21"
+    },
+    {
+      "kind": "tool",
+      "name": "read_document",
+      "outcome": "ok",
+      "seq": 189,
+      "step": "R-0001/main/t21/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 194,
+      "step": "R-0001/main/t22"
+    },
+    {
+      "kind": "tool",
+      "name": "read_document",
+      "outcome": "ok",
+      "seq": 196,
+      "step": "R-0001/main/t22/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 200,
+      "step": "R-0001/main/t23"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 202,
+      "step": "R-0001/main/t23/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 239,
+      "step": "R-0001/main/t24"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 241,
+      "step": "R-0001/main/t24/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 270,
+      "step": "R-0001/main/t25"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 272,
+      "step": "R-0001/main/t25/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 282,
+      "step": "R-0001/main/t26"
+    },
+    {
+      "kind": "tool",
+      "name": "save_artifact",
+      "outcome": "ok",
+      "seq": 284,
+      "step": "R-0001/main/t26/c01"
+    },
+    {
+      "kind": "model",
+      "name": "generate",
+      "outcome": "ok",
+      "seq": 293,
+      "step": "R-0001/main/t27"
+    },
+    {
+      "kind": "tool",
+      "name": "finish",
+      "outcome": "ok",
+      "seq": 295,
+      "step": "R-0001/main/t27/c01"
+    }
+  ],
+  "stop_decisions": [
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 7,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 15,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 22,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 28,
+      "verdict": "hold"
+    },
+    {
+      "cause": "continuation",
+      "instance": null,
+      "seq": 29,
+      "verdict": "hold"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 33,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 39,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 45,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 51,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 57,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 84,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 97,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 100,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 106,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 109,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 123,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 128,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 134,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 145,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 156,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 164,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 175,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 186,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 193,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 199,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 238,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 269,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 281,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": "main",
+      "seq": 292,
+      "verdict": "continue"
+    },
+    {
+      "cause": "continuation",
+      "instance": null,
+      "seq": 299,
+      "verdict": "stop"
+    }
+  ],
+  "waiting_on": []
+}

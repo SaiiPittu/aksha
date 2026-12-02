@@ -1,0 +1,32 @@
+{
+  "content": {
+    "candidate": "C4",
+    "cells": [
+      {
+        "cite": {
+          "quote": "A passive infrared detector wakes the high-power element for a fixed observation window when motion is detected",
+          "span": "EX-0252"
+        },
+        "element": "PIR-triggered fixed sampling window",
+        "family": "SYN-PRI-2021-1103",
+        "state": "disclosed"
+      },
+      {
+        "element": "Staged fallback sampling before PIR-only",
+        "family": "SYN-PRI-2021-1103",
+        "state": "not_found"
+      },
+      {
+        "cite": {
+          "quote": "The sensor transmits only on a change of count, with a periodic heartbeat.",
+          "span": "EX-0251"
+        },
+        "element": "Change-only reporting plus heartbeat",
+        "family": "SYN-PRI-2021-1103",
+        "state": "disclosed"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.comparison/C4@v1"
+}

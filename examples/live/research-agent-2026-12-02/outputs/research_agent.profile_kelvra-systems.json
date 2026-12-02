@@ -1,0 +1,73 @@
+{
+  "content": {
+    "cells": {
+      "accuracy": [
+        {
+          "unknown": {
+            "question": "What is measured count accuracy?",
+            "reason": "not_checked"
+          }
+        }
+      ],
+      "battery": [
+        {
+          "cite": {
+            "quote": "Powered over Ethernet (PoE)",
+            "span": "EX-0013"
+          },
+          "label": "fact",
+          "value": "Powered over Ethernet (PoE)"
+        }
+      ],
+      "installation": [
+        {
+          "cite": {
+            "quote": "Installation requires a PoE cable run to every sensor.",
+            "span": "EX-0020"
+          },
+          "label": "fact",
+          "value": "Installation requires a PoE cable run to every sensor."
+        }
+      ],
+      "privacy": [
+        {
+          "cite": {
+            "quote": "The sensor cannot capture faces or identities.",
+            "span": "EX-0019"
+          },
+          "label": "vendor_claim",
+          "value": "The sensor cannot capture faces or identities."
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "kelvra-systems",
+    "name": "Kelvra Systems",
+    "pages": [
+      "https://kelvra.example/product"
+    ],
+    "prices": [
+      {
+        "basis": "one-off",
+        "cite": {
+          "quote": "EUR 249 per unit",
+          "span": "EX-0016"
+        },
+        "label": "fact",
+        "value": "EUR 249 per unit"
+      },
+      {
+        "basis": "billed annually",
+        "cite": {
+          "quote": "EUR 6 per sensor per month",
+          "span": "EX-0017"
+        },
+        "label": "fact",
+        "value": "EUR 6 per sensor per month"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.profile/kelvra-systems@v1"
+}

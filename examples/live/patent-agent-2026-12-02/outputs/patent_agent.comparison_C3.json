@@ -1,0 +1,36 @@
+{
+  "content": {
+    "candidate": "C3",
+    "cells": [
+      {
+        "cite": {
+          "quote": "transmitting only the counts",
+          "span": "EX-0214"
+        },
+        "element": "Local counting and count-only transmission",
+        "family": "SYN-PRI-2022-0118",
+        "state": "disclosed"
+      },
+      {
+        "cite": {
+          "quote": "of the counts minus the overlap count",
+          "span": "EX-0214"
+        },
+        "element": "Subtract minimum of two overlap counts",
+        "family": "SYN-PRI-2022-0118",
+        "state": "partial"
+      },
+      {
+        "cite": {
+          "quote": "room counts are aggregated to floor level",
+          "span": "EX-0216"
+        },
+        "element": "Floor aggregation with single-occupant room grouping",
+        "family": "SYN-PRI-2022-0118",
+        "state": "partial"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.comparison/C3@v1"
+}

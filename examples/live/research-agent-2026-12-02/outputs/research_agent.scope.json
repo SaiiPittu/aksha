@@ -1,0 +1,67 @@
+{
+  "content": {
+    "asked": [
+      "The reviews suggest this is about room occupancy sensing for lighting. Which buyer segment and geography should I compare, and is that the right product scope?"
+    ],
+    "boundary": {
+      "in": "Camera-free occupancy sensing for office meeting rooms, informing booking and lighting (answer EX-0006)",
+      "out": []
+    },
+    "dimensions": [
+      {
+        "id": "privacy",
+        "name": "Privacy"
+      },
+      {
+        "id": "accuracy",
+        "name": "Counting accuracy"
+      },
+      {
+        "id": "installation",
+        "name": "Installation effort"
+      },
+      {
+        "id": "battery",
+        "name": "Battery life"
+      }
+    ],
+    "geography": {
+      "basis": "answer EX-0006",
+      "value": "EU"
+    },
+    "plan": {
+      "kind": "comparison",
+      "outputs": [
+        "matrix",
+        "needs",
+        "findings",
+        "tests"
+      ]
+    },
+    "question": "Who solves meeting-room occupancy, what do customers complain about, and what should we test?",
+    "segment": {
+      "basis": "answer EX-0006",
+      "value": "Facility managers of mid-size office buildings"
+    },
+    "themes": [
+      {
+        "id": "privacy",
+        "name": "Privacy"
+      },
+      {
+        "id": "accuracy",
+        "name": "Counting accuracy"
+      },
+      {
+        "id": "installation",
+        "name": "Installation effort"
+      },
+      {
+        "id": "battery",
+        "name": "Battery life"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.scope@v1"
+}

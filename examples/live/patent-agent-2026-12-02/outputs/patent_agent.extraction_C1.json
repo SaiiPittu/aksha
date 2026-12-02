@@ -1,0 +1,40 @@
+{
+  "content": {
+    "business_priority": {
+      "rank": null
+    },
+    "candidate": "C1",
+    "contributors": [],
+    "disclosures": [],
+    "implementation": {
+      "cite": {
+        "quote": "Firmware build fw-0.9.3 runs the gated update on the four test units in the 3rd-floor meeting room. Bench log reference BL-2026-011.",
+        "span": "EX-0044"
+      },
+      "status": "built_and_tested"
+    },
+    "mechanism": [
+      {
+        "cite": {
+          "quote": "Treat the room as verified empty only when the PIR has seen no motion for 20 minutes and the door contact reports closed.",
+          "span": "EX-0018"
+        },
+        "value": "Treat the room as verified empty only when the PIR has seen no motion for 20 minutes and the door contact reports closed."
+      }
+    ],
+    "missing_documents": [
+      "Can you provide bench log BL-2026-011?"
+    ],
+    "quiet_window_rationale": {
+      "cite": {
+        "quote": "There is no written rationale yet: the note says it is still to be written up.",
+        "span": "EX-0050"
+      },
+      "question": "What support is needed for the not-yet-justified 20-minute value?",
+      "status": "needs_counsel_confirmation",
+      "value": null
+    }
+  },
+  "freshness": "current",
+  "ref": "patent_agent.extraction/C1@v1"
+}

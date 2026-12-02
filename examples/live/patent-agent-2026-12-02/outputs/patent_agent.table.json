@@ -1,0 +1,44 @@
+{
+  "content": {
+    "rows": [
+      {
+        "candidate": "C1",
+        "cite": {
+          "artifact": "patent_agent.recommendation/C1@v2",
+          "path": ""
+        },
+        "next_action": "collect_more_evidence",
+        "why": "Lead counsel discussion with the public demo; obtain bench log and threshold rationale."
+      },
+      {
+        "candidate": "C2",
+        "cite": {
+          "artifact": "patent_agent.recommendation/C2@v1",
+          "path": ""
+        },
+        "next_action": "collect_more_evidence",
+        "why": "Recover or repeat placement trial."
+      },
+      {
+        "candidate": "C3",
+        "cite": {
+          "artifact": "patent_agent.recommendation/C3@v1",
+          "path": ""
+        },
+        "next_action": "collect_more_evidence",
+        "why": "Compare exact overlap and privacy rules and obtain pilot documentation."
+      },
+      {
+        "candidate": "C4",
+        "cite": {
+          "artifact": "patent_agent.recommendation/C4@v1",
+          "path": ""
+        },
+        "next_action": "collect_more_evidence",
+        "why": "Measure power and bring disclosure history to counsel."
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.table@v1"
+}

@@ -1,0 +1,107 @@
+{
+  "content": {
+    "cells": {
+      "accuracy": [
+        {
+          "unknown": {
+            "question": "What is the measured headcount accuracy?",
+            "reason": "not_checked"
+          }
+        }
+      ],
+      "battery": [
+        {
+          "cite": {
+            "quote": "Battery life up to 3 years",
+            "span": "EX-0046"
+          },
+          "date": "2026-09-15",
+          "label": "vendor_claim",
+          "page": "https://corvane.example/product",
+          "value": "Battery life up to 3 years"
+        }
+      ],
+      "installation": [
+        {
+          "cite": {
+            "quote": "Battery thermal and PIR sensor",
+            "span": "EX-0046"
+          },
+          "date": "2026-09-15",
+          "label": "fact",
+          "page": "https://corvane.example/product",
+          "value": "Battery thermal and PIR sensor"
+        }
+      ],
+      "privacy": [
+        {
+          "unknown": {
+            "question": "What data is retained or transmitted?",
+            "reason": "not_checked"
+          }
+        }
+      ]
+    },
+    "conflicts": [
+      {
+        "dates": [
+          "2026-09-15",
+          "2026-04-02"
+        ],
+        "pages": [
+          "https://corvane.example/product",
+          "https://brightfield.example/product"
+        ],
+        "status": "open",
+        "values": [
+          "USD 199 per unit",
+          "USD 229 per unit"
+        ]
+      }
+    ],
+    "flags": [],
+    "key": "corvane-group",
+    "name": "Corvane Group",
+    "pages": [
+      "https://corvane.example/product",
+      "https://brightfield.example/product"
+    ],
+    "prices": [
+      {
+        "basis": "one-off launch offer",
+        "cite": {
+          "quote": "USD 199 per unit",
+          "span": "EX-0044"
+        },
+        "date": "2026-09-15",
+        "label": "fact",
+        "page": "https://corvane.example/product",
+        "value": "USD 199 per unit"
+      },
+      {
+        "basis": "one-off",
+        "cite": {
+          "quote": "USD 229 per unit",
+          "span": "EX-0057"
+        },
+        "date": "2026-04-02",
+        "label": "fact",
+        "page": "https://brightfield.example/product",
+        "value": "USD 229 per unit"
+      },
+      {
+        "basis": "billed annually",
+        "cite": {
+          "quote": "USD 7 per sensor per month",
+          "span": "EX-0045"
+        },
+        "date": "2026-09-15",
+        "label": "fact",
+        "page": "https://corvane.example/product",
+        "value": "USD 7 per sensor per month"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.profile/corvane-group@v1"
+}

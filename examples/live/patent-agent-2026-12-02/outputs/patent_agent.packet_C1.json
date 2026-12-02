@@ -1,0 +1,73 @@
+{
+  "content": {
+    "candidate": "C1",
+    "scope_note": "For qualified patent counsel review only. The preliminary comparison is limited to the references recorded; not_found is not a novelty finding. No patentability, freedom-to-operate, or filing advice.",
+    "sections": [
+      {
+        "questions": [
+          "What was observable during the live demonstration beyond the slide, and did any copies or photographs circulate?",
+          "How should Dr. Wei Lin\u2019s door-contact suggestion be evaluated for inventorship and ownership?",
+          "Can counsel obtain CA-2025-11 and the executed assignments and confirm the proper applicant?",
+          "What evidence is needed to substantiate the 20-minute setting? Can engineering supply BL-2026-011 and the proposed diagrams?"
+        ],
+        "title": "Needs counsel confirmation"
+      },
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "Date: 10 Mar 2026",
+              "span": "EX-0304"
+            }
+          },
+          {
+            "cite": {
+              "quote": "no motion for 20 minutes and the door closed.",
+              "span": "EX-0308"
+            }
+          },
+          {
+            "cite": {
+              "quote": "The update weight, the per-pixel freeze and the threshold multiplier were not on the slide.",
+              "span": "EX-0311"
+            }
+          },
+          {
+            "cite": {
+              "quote": "None recorded. Whether the slide was photographed by visitors is unknown.",
+              "span": "EX-0314"
+            }
+          }
+        ],
+        "title": "Disclosure record"
+      },
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "Firmware build fw-0.9.3 runs the gated update on the four test units in the 3rd-floor meeting room. Bench log reference BL-2026-011.",
+              "span": "EX-0044"
+            }
+          },
+          {
+            "cite": {
+              "quote": "There is no written rationale yet: the note says it is still to be written up.",
+              "span": "EX-0050"
+            }
+          }
+        ],
+        "title": "Technical evidence and open rationale"
+      },
+      {
+        "items": [
+          "C1 invention disclosure form",
+          "C1 filing-information worksheet",
+          "C1 preliminary prior-art comparison"
+        ],
+        "title": "Attachments"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.packet/C1@v1"
+}

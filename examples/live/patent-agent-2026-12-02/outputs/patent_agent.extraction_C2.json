@@ -1,0 +1,45 @@
+{
+  "content": {
+    "business_priority": {
+      "rank": null
+    },
+    "candidate": "C2",
+    "contributors": [],
+    "disclosures": [],
+    "implementation": {
+      "cite": {
+        "quote": "Mechanism (whiteboard sketch, not yet built)",
+        "span": "EX-0051"
+      },
+      "status": "idea_only"
+    },
+    "mechanism": [
+      {
+        "cite": {
+          "quote": "Score each layout on seat coverage, overlap between units, and exposure to heat sources and doorways.",
+          "span": "EX-0057"
+        },
+        "value": "Score each layout on seat coverage, overlap between units, and exposure to heat sources and doorways."
+      }
+    ],
+    "missing_documents": [
+      {
+        "cite": {
+          "quote": "placement-trial-02.csv is not available to share, so record the trial result as missing.",
+          "span": "EX-0074"
+        },
+        "question": "Can the walk-test results be recovered?",
+        "value": null
+      }
+    ],
+    "vent_distance": {
+      "cite": {
+        "quote": "Use 0.5 m from the vent edge, so its air flow stays outside the footprint; that is a working value, not yet confirmed by a trial.",
+        "span": "EX-0074"
+      },
+      "value": "0.5 m"
+    }
+  },
+  "freshness": "current",
+  "ref": "patent_agent.extraction/C2@v1"
+}

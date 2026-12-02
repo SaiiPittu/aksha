@@ -1,0 +1,330 @@
+{
+  "content": {
+    "columns": [
+      "privacy",
+      "accuracy",
+      "installation",
+      "battery"
+    ],
+    "pages_found": 6,
+    "resolved": 5,
+    "rows": [
+      {
+        "cells": {
+          "accuracy": [
+            {
+              "unknown": {
+                "question": "What is measured accuracy?",
+                "reason": "not_checked"
+              }
+            }
+          ],
+          "battery": [
+            {
+              "cite": {
+                "quote": "Powered over Ethernet (PoE)",
+                "span": "EX-0013"
+              },
+              "value": "Powered over Ethernet (PoE)"
+            }
+          ],
+          "installation": [
+            {
+              "cite": {
+                "quote": "Installation requires a PoE cable run to every sensor.",
+                "span": "EX-0020"
+              },
+              "value": "Installation requires a PoE cable run to every sensor."
+            }
+          ],
+          "privacy": [
+            {
+              "cite": {
+                "quote": "The sensor cannot capture faces or identities.",
+                "span": "EX-0019"
+              },
+              "label": "vendor_claim",
+              "value": "The sensor cannot capture faces or identities."
+            }
+          ]
+        },
+        "company": {
+          "cite": {
+            "quote": "Kelvra Systems, kelvra.example.",
+            "span": "EX-0021"
+          },
+          "value": "Kelvra Systems"
+        },
+        "key": "kelvra-systems",
+        "prices": [
+          {
+            "cite": {
+              "quote": "EUR 249 per unit",
+              "span": "EX-0016"
+            },
+            "value": "EUR 249 per unit"
+          },
+          {
+            "cite": {
+              "quote": "EUR 6 per sensor per month",
+              "span": "EX-0017"
+            },
+            "value": "EUR 6 per sensor per month"
+          }
+        ]
+      },
+      {
+        "cells": {
+          "accuracy": [
+            {
+              "cite": {
+                "quote": "so seated people stay counted",
+                "span": "EX-0028"
+              },
+              "label": "vendor_claim",
+              "value": "so seated people stay counted"
+            }
+          ],
+          "battery": [
+            {
+              "cite": {
+                "quote": "Mains powered (USB-C, 5 V)",
+                "span": "EX-0033"
+              },
+              "value": "Mains powered (USB-C, 5 V)"
+            }
+          ],
+          "installation": [
+            {
+              "cite": {
+                "quote": "Mains powered (USB-C, 5 V)",
+                "span": "EX-0033"
+              },
+              "value": "Mains powered (USB-C, 5 V)"
+            }
+          ],
+          "privacy": [
+            {
+              "unknown": {
+                "question": "What leaves the room?",
+                "reason": "not_checked"
+              }
+            }
+          ]
+        },
+        "company": {
+          "cite": {
+            "quote": "Veyra Labs, veyra.example.",
+            "span": "EX-0034"
+          },
+          "value": "Veyra Labs"
+        },
+        "key": "veyra-labs",
+        "prices": [
+          {
+            "cite": {
+              "quote": "EUR 319 per unit",
+              "span": "EX-0031"
+            },
+            "value": "EUR 319 per unit"
+          },
+          {
+            "cite": {
+              "quote": "EUR 9 per sensor per month",
+              "span": "EX-0032"
+            },
+            "value": "EUR 9 per sensor per month"
+          }
+        ]
+      },
+      {
+        "cells": {
+          "accuracy": [
+            {
+              "unknown": {
+                "question": "What is measured accuracy?",
+                "reason": "not_checked"
+              }
+            }
+          ],
+          "battery": [
+            {
+              "cite": {
+                "quote": "Battery life up to 3 years",
+                "span": "EX-0046"
+              },
+              "label": "vendor_claim",
+              "value": "Battery life up to 3 years"
+            }
+          ],
+          "installation": [
+            {
+              "cite": {
+                "quote": "Battery thermal and PIR sensor",
+                "span": "EX-0046"
+              },
+              "value": "Battery thermal and PIR sensor"
+            }
+          ],
+          "privacy": [
+            {
+              "unknown": {
+                "question": "What is retained?",
+                "reason": "not_checked"
+              }
+            }
+          ]
+        },
+        "company": {
+          "cite": {
+            "quote": "Brightfield Analytics joined Corvane Group on 12 May 2026",
+            "span": "EX-0041"
+          },
+          "value": "Corvane Group"
+        },
+        "key": "corvane-group",
+        "prices": [
+          {
+            "cite": {
+              "quote": "USD 199 per unit",
+              "span": "EX-0044"
+            },
+            "value": "USD 199 per unit"
+          },
+          {
+            "cite": {
+              "quote": "USD 229 per unit",
+              "span": "EX-0057"
+            },
+            "value": "USD 229 per unit"
+          },
+          {
+            "cite": {
+              "quote": "USD 7 per sensor per month",
+              "span": "EX-0045"
+            },
+            "value": "USD 7 per sensor per month"
+          }
+        ]
+      },
+      {
+        "cells": {
+          "accuracy": [
+            {
+              "unknown": {
+                "question": "What is measured accuracy?",
+                "reason": "not_checked"
+              }
+            }
+          ],
+          "battery": [
+            {
+              "cite": {
+                "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)",
+                "span": "EX-0075"
+              },
+              "value": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute (typical office setting)"
+            }
+          ],
+          "installation": [
+            {
+              "cite": {
+                "quote": "A time-of-flight (ToF) doorway counter",
+                "span": "EX-0067"
+              },
+              "value": "A time-of-flight (ToF) doorway counter"
+            }
+          ],
+          "privacy": [
+            {
+              "unknown": {
+                "question": "What data is retained?",
+                "reason": "not_checked"
+              }
+            }
+          ]
+        },
+        "company": {
+          "cite": {
+            "quote": "Tallyway, tallyway.example.",
+            "span": "EX-0077"
+          },
+          "value": "Tallyway"
+        },
+        "key": "tallyway",
+        "prices": [
+          {
+            "cite": {
+              "quote": "USD 189 per unit",
+              "span": "EX-0071"
+            },
+            "value": "USD 189 per unit"
+          },
+          {
+            "cite": {
+              "quote": "USD 5 per counter per month",
+              "span": "EX-0072"
+            },
+            "value": "USD 5 per counter per month"
+          }
+        ]
+      },
+      {
+        "cells": {
+          "accuracy": [
+            {
+              "unknown": {
+                "question": "What is measured headcount accuracy?",
+                "reason": "not_checked"
+              }
+            }
+          ],
+          "battery": [
+            {
+              "cite": {
+                "quote": "5 year battery life claimed",
+                "span": "EX-0088"
+              },
+              "label": "vendor_claim",
+              "value": "5 year battery life claimed"
+            }
+          ],
+          "installation": [
+            {
+              "unknown": {
+                "question": "How is it mounted?",
+                "reason": "not_checked"
+              }
+            }
+          ],
+          "privacy": [
+            {
+              "unknown": {
+                "question": "What data is retained?",
+                "reason": "not_checked"
+              }
+            }
+          ]
+        },
+        "company": {
+          "cite": {
+            "quote": "Noctra, noctra.example.",
+            "span": "EX-0089"
+          },
+          "value": "Noctra"
+        },
+        "key": "noctra",
+        "prices": [
+          {
+            "unknown": {
+              "question": "What is the quoted price?",
+              "reason": "not_checked"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.matrix@v1"
+}
