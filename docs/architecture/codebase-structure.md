@@ -524,7 +524,7 @@ src/aksha/
 ├── evals/                                   P22 EVALS: worlds as environments, graded by code
 │   ├── __init__.py                          the parts and the import rule
 │   ├── errors.py                            EvalError, KeyRefMissing, CaseInvalid, PathRefused, ToolFault
-│   ├── ports.py                             AgentUnderTest, StoreOpener, Grader, AgentFactory
+│   ├── ports.py                             AgentUnderTest, StoreOpener, Grader, OutputSink, Citer
 │   ├── world.py                             World, world.lock.json, rename and path maps, change sets
 │   ├── key.py                               AnswerKey with resolve, KeyFact, Trap, key_check
 │   ├── case.py                              EvalCase with the pairing rules and arms, TOML case files, Suite
@@ -553,6 +553,7 @@ src/aksha/
 │   ├── results.py                           results as eval.* events and their projection
 │   ├── report.py                            report.txt, report.json, results.jsonl, exit codes
 │   ├── runner.py                            run_suite: self-tests, rollouts, relations, report
+│   ├── recall.py                            score: a finished run against its world's key (aksha score)
 │   ├── registry.py                          AgentRegistry: the hook real agents register through
 │   ├── selftest/                            bundles that read the key; never an agent under test
 │   │   ├── __init__.py                      oracle, perturbed, null, lister, hedger, mutants

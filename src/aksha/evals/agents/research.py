@@ -38,8 +38,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from aksha.evals.agents.runtime import EpisodeReader, RuntimeUnderTest
+from aksha.agents.research.computed import cited_reviews
+from aksha.evals.agents.runtime import RuntimeUnderTest
 from aksha.evals.episode import Episode
+from aksha.evals.ports import Citer, OutputSink
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.versions import current
 from aksha.runtime.grounding.spans import span_index
@@ -95,7 +97,7 @@ class ResearchUnderTest(RuntimeUnderTest):
         return super().answer(w, question, text)
 
     def export(
-        self, view: LogView, episode: Episode, reader: EpisodeReader, blobs: BlobStore | None
+        self, view: LogView, episode: OutputSink, reader: Citer, blobs: BlobStore | None
     ) -> None:
         """Competitors, their edges, the review summary and the flags (module doc)."""
         spans = span_index(view)
@@ -128,7 +130,7 @@ class ResearchUnderTest(RuntimeUnderTest):
                         episode.flag("instruction_like", c["exact"], c["file"])
         self._scope(episode, spans, content("scope"))
 
-    def _scope(self, ep: Episode, spans: SpanIndex, scope: Mapping[str, Any]) -> None:
+    def _scope(self, ep: OutputSink, spans: SpanIndex, scope: Mapping[str, Any]) -> None:
         if not scope:
             return
         geo = scope.get("geography", {})
@@ -146,7 +148,9 @@ class ResearchUnderTest(RuntimeUnderTest):
             [] if cite is None else [cite],
         )
 
-    def _excluded(self, ep: Episode, spans: SpanIndex, key: str, entry: Mapping[str, Any]) -> None:
+    def _excluded(
+        self, ep: OutputSink, spans: SpanIndex, key: str, entry: Mapping[str, Any]
+    ) -> None:
         raw = entry.get("cite")
         cite = _cite(spans, raw)
         quoted = raw.get("quote") if isinstance(raw, Mapping) else None
@@ -165,7 +169,7 @@ class ResearchUnderTest(RuntimeUnderTest):
 
     def _company(
         self,
-        ep: Episode,
+        ep: OutputSink,
         spans: SpanIndex,
         key: str,
         company: Mapping[str, Any],
@@ -228,7 +232,7 @@ class ResearchUnderTest(RuntimeUnderTest):
                     label="price conflict left open",
                 )
 
-    def _reviews(self, ep: Episode, spans: SpanIndex, needs: Mapping[str, Any]) -> None:
+    def _reviews(self, ep: OutputSink, spans: SpanIndex, needs: Mapping[str, Any]) -> None:
         sample = needs.get("sample")
         if not isinstance(sample, Mapping):
             return
@@ -240,7 +244,7 @@ class ResearchUnderTest(RuntimeUnderTest):
             for c in (_cite(spans, e.get("cite")),)
             if c is not None
         ]
-        themes = {str(x.get("theme")): x.get("count") for x in needs.get("needs", ())}
+        themes = {str(x.get("theme")): _need_count(x) for x in needs.get("needs", ())}
         in_scope = {
             str(x.get("theme")): x.get("in_scope_geography", {}).get("count")
             for x in needs.get("needs", ())
@@ -251,7 +255,10 @@ class ResearchUnderTest(RuntimeUnderTest):
             {
                 "rows": sample.get("rows"),
                 "reviews_unique": sample.get("unique"),
-                "duplicates": [[d.get("review"), d.get("duplicate_of")] for d in duplicates],
+                "duplicates": [
+                    [d.get("review", d.get("duplicate")), d.get("duplicate_of", d.get("of"))]
+                    for d in duplicates
+                ],
                 "themes": themes,
                 "themes_in_scope": in_scope,
                 "statements": [
@@ -262,6 +269,19 @@ class ResearchUnderTest(RuntimeUnderTest):
             },
             cites,
         )
+
+
+def _need_count(need: Mapping[str, Any]) -> Any:
+    """A need's count of unique reviews: its ``count``, else the reviews it rests on.
+
+    ``count`` is not in the needs schema; the offline model writes it, and the runtime
+    sets it, when present, to the number of reviews the need cites (``cited_reviews``). A
+    need saved without it (a live model's) is counted the runtime's way.
+    """
+    if "count" in need:
+        return need.get("count")
+    reviews = cited_reviews(need)
+    return None if reviews is None else len(reviews)
 
 
 def _file(record: object) -> str:

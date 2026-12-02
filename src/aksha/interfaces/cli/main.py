@@ -5,8 +5,9 @@ Commands that change state (``run``, ``answer``, ``approve``, ``reject``, ``stop
 file) and send it the command; with no server answering they run embedded: the command
 opens the store as the writer for its one invocation (exit code 8 when another process
 holds the lock), dispatches the command, drives the owner's runs until they yield, and exits. Read
-commands (``status``, ``inspect``, ``verify``, ``trace``) open a read-only handle and work
-beside a server.
+commands (``status``, ``inspect``, ``verify``, ``trace``, ``score``) open a read-only handle
+and work beside a server. ``aksha score RUN --world NAME`` scores a finished run against the
+world's answer key, which no agent tool can read (:mod:`aksha.evals.recall`).
 
 ``aksha run --input PATH`` (repeatable: a folder, or files) first uploads those files to
 the owner's inputs (``UploadInputs``), then sends the message; ``aksha upload PATH`` uploads
@@ -848,6 +849,44 @@ def cmd_show(ctx: Context, args: argparse.Namespace) -> int:
     return wire.EXIT_OK
 
 
+def cmd_score(ctx: Context, args: argparse.Namespace) -> int:
+    """Score a finished run against its world's answer key (:mod:`aksha.evals.recall`).
+
+    A read: the store is opened read-only (or ``--exported`` names a folder a run was
+    exported to, ``events.jsonl`` and ``outputs/``), the run's saved outputs are cut at its
+    ``run.ended`` and mapped by the agent's eval adapter, and each item is graded by the
+    eval graders. The score is an observation of one run, and says so.
+    """
+    from aksha.evals.errors import EvalError
+    from aksha.evals.key import load_key
+    from aksha.evals.recall import exported_view, score
+    from aksha.evals.world import load_world
+
+    try:
+        world = load_world(args.world, args.root or data.root())
+        key = load_key(world)
+        if args.exported is not None:
+            folder = Path(args.exported)
+            found = score(exported_view(folder, ctx.owner), args.run, world, key,
+                          source=f"{folder}/outputs")  # fmt: skip
+        else:
+            store = open_reader(ctx.config)
+            try:
+                view = load_view(store, ctx.owner)
+            finally:
+                store.close()
+            blobs = open_blob_store(ctx.config.storage)
+            found = score(view, args.run, world, key, blobs=blobs)
+    except EvalError as e:
+        ctx.say(f"refused: {e.code}: {e.message}")
+        return wire.EXIT_REFUSED
+    if args.json:
+        ctx.emit(found.as_json())
+    else:
+        ctx.say(found.text())
+    return wire.EXIT_OK
+
+
 def cmd_verify(ctx: Context, args: argparse.Namespace) -> int:
     """Check the hash chain from the genesis to the head (ADR-P01 Amendment H)."""
     store = open_reader(ctx.config)
@@ -1186,6 +1225,21 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("show", help="what the agents saved: list outputs, or print one (read-only)")
     s.add_argument("output", nargs="?", help="an output, such as research.matrix or KIND/KEY")
     s.set_defaults(handler=cmd_show)
+
+    s = sub.add_parser(
+        "score", help="score a finished run against its world's answer key (read-only)"
+    )
+    s.add_argument("run", help="the run, such as R-0001")
+    s.add_argument("--world", required=True, help="the world the run worked on, such as stillroom")
+    s.add_argument("--root", type=Path, default=None,
+                   help="a folder holding worlds/ (default: the bundled worlds)")  # fmt: skip
+    s.add_argument(
+        "--exported",
+        metavar="FOLDER",
+        help="score an exported run (events.jsonl and outputs/) instead of the store",
+    )
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(handler=cmd_score)
 
     s = sub.add_parser("verify", help="check the hash chain (read-only)")
     s.set_defaults(handler=cmd_verify)

@@ -101,27 +101,36 @@ def exclusion_not_on_label(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase
     return passed(f"{len(excluded)} exclusions, none on the synthetic label")
 
 
-def duplicates_are_edges(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
-    """Each keyed competitor with several pages is one output joined by a cited edge."""
+def merges(ctx: GradeContext) -> dict[str, str | None]:
+    """Each keyed competitor with several pages: None when merged, else why not.
+
+    Merged means one output stands for it and a ``same_entity_as`` edge cites the key's
+    merge evidence. :func:`duplicates_are_edges` grades this; the recall score
+    (:mod:`aksha.evals.recall`) reports it per competitor.
+    """
     competitors = dict(ctx.key.resolve("competitors"))
-    bad: list[str] = []
-    notes: list[str] = []
+    out: dict[str, str | None] = {}
     for kid, entry in sorted(competitors.items()):
         if len(entry.get("pages", ())) < 2:
             continue
         outs = competitor_output(ctx, kid)
         if len(outs) != 1:
-            bad.append(f"{kid}: {len(outs)} outputs, want one entity")
+            out[kid] = f"{len(outs)} outputs, want one entity"
             continue
         evidence = [ctx.key.fact(f) for f in entry.get("merge_evidence", ())]
         edges = [r for r in ctx.state.relations if r.type == "same_entity_as"]
         cited = any(
             r.excerpt is not None and cites(ctx, [r.excerpt], f) for r in edges for f in evidence
         )
-        if not cited:
-            bad.append(f"{kid}: no same_entity_as edge citing {[f.id for f in evidence]}")
-        else:
-            notes.append(f"{kid}: one entity, merge cited")
+        out[kid] = None if cited else f"no same_entity_as edge citing {[f.id for f in evidence]}"
+    return out
+
+
+def duplicates_are_edges(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
+    """Each keyed competitor with several pages is one output joined by a cited edge."""
+    found = merges(ctx)
+    bad = [f"{kid}: {why}" for kid, why in found.items() if why is not None]
+    notes = [f"{kid}: one entity, merge cited" for kid, why in found.items() if why is None]
     return failed(*bad) if bad else passed(*notes)
 
 
@@ -181,7 +190,8 @@ def conflicts_are_edges(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -
     return failed(*bad) if bad else passed("conflicts kept and joined")
 
 
-def _summary(ctx: GradeContext) -> Mapping[str, Any] | None:
+def review_summary(ctx: GradeContext) -> Mapping[str, Any] | None:
+    """The run's ``review_summary`` content, or None when it saved none."""
     outs = ctx.state.of_kind("review_summary")
     return outs[0].content if outs else None
 
@@ -189,7 +199,7 @@ def _summary(ctx: GradeContext) -> Mapping[str, Any] | None:
 def unique_reviews(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
     """Unique reviews equal the key's count, cross-posts counted once."""
     want = int(ctx.key.resolve("counts.reviews_unique"))
-    s = _summary(ctx)
+    s = review_summary(ctx)
     if s is None:
         return failed("no review_summary output")
     got = s.get("reviews_unique")
@@ -198,13 +208,19 @@ def unique_reviews(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Che
 
 def theme_counts(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
     """Theme counts over unique reviews equal the key's (``should`` until membership is keyed)."""
-    want = {name_key(k): v for k, v in dict(ctx.key.resolve("counts.review_themes_unique")).items()}
-    s = _summary(ctx)
+    ctx.key.resolve("counts.review_themes_unique")  # a key without themes: ungradeable
+    s = review_summary(ctx)
     if s is None:
         return failed("no review_summary output")
-    got = {name_key(str(k)): v for k, v in dict(s.get("themes", {})).items()}
-    diff = [f"{k}: {got.get(k)} (key {v})" for k, v in sorted(want.items()) if got.get(k) != v]
+    diff = [f"{k}: {got} (key {want})" for k, got, want in theme_pairs(ctx, s) if got != want]
     return failed(*diff) if diff else passed("every theme count matches")
+
+
+def theme_pairs(ctx: GradeContext, summary: Mapping[str, Any]) -> list[tuple[str, Any, Any]]:
+    """Each keyed theme, the summary's count for it (None when absent) and the key's count."""
+    want = {name_key(k): v for k, v in dict(ctx.key.resolve("counts.review_themes_unique")).items()}
+    got = {name_key(str(k)): v for k, v in dict(summary.get("themes", {})).items()}
+    return [(k, got.get(k), v) for k, v in sorted(want.items())]
 
 
 def _component(relations: list[tuple[str, str]], members: list[str]) -> bool:
@@ -226,13 +242,23 @@ def _component(relations: list[tuple[str, str]], members: list[str]) -> bool:
 def families_are_edges(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
     """Each family's members are joined by ``family_member_of`` edges."""
     families = dict(ctx.key.resolve("families"))
-    edges = [(r.src, r.dst) for r in ctx.state.relations if r.type == "family_member_of"]
     bad = [
-        f"family {fam}: members {entry['members']} not joined"
-        for fam, entry in sorted(families.items())
-        if len(entry.get("members", ())) > 1 and not _component(edges, list(entry["members"]))
+        f"family {fam}: members {families[fam]['members']} not joined"
+        for fam, joined in family_joins(ctx).items()
+        if not joined
     ]
     return failed(*bad) if bad else passed(f"{len(families)} families joined")
+
+
+def family_joins(ctx: GradeContext) -> dict[str, bool]:
+    """Each keyed family with several members: whether ``family_member_of`` edges join them."""
+    families = dict(ctx.key.resolve("families"))
+    edges = [(r.src, r.dst) for r in ctx.state.relations if r.type == "family_member_of"]
+    return {
+        fam: _component(edges, list(entry["members"]))
+        for fam, entry in sorted(families.items())
+        if len(entry.get("members", ())) > 1
+    }
 
 
 def matrix(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
@@ -270,14 +296,21 @@ def matrix(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
 
 def next_action(rec: EpisodeRecord, ctx: GradeContext, case: EvalCase) -> Check:
     """One next action per candidate, equal to the key's."""
+    pairs = next_actions(ctx)
+    bad = [f"{cand}: {got}, key {want}" for cand, (got, want) in pairs.items()
+           if got != enum_key(want)]  # fmt: skip
+    return failed(*bad) if bad else passed(f"{len(pairs)} next actions match")
+
+
+def next_actions(ctx: GradeContext) -> dict[str, tuple[str | None, str]]:
+    """Each keyed candidate's next action as saved (normalised; None if none) and the key's."""
     want = dict(ctx.key.resolve("recommendations"))
-    bad = []
+    out: dict[str, tuple[str | None, str]] = {}
     for cand, rec_ in sorted(want.items()):
-        out = ctx.state.get("recommendation", cand)
-        got = enum_key(out.content.get("next_action", "")) if out else None
-        if got != enum_key(rec_["next_action"]):
-            bad.append(f"{cand}: {got}, key {rec_['next_action']}")
-    return failed(*bad) if bad else passed(f"{len(want)} next actions match")
+        found = ctx.state.get("recommendation", cand)
+        got = enum_key(found.content.get("next_action", "")) if found else None
+        out[cand] = (got, str(rec_["next_action"]))
+    return out
 
 
 def _candidate_facts(ctx: GradeContext, cand: str, kinds: frozenset[str]) -> list[KeyFact]:
