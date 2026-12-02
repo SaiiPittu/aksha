@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from aksha.app import open_reader, open_session, session_capabilities
+from aksha.app import DEFAULT_AGENTS, open_reader, open_session, session_capabilities
 from aksha.interfaces.http import commands as http_commands
 from aksha.interfaces.http.common import HostAllowList
 from aksha.interfaces.http.server import create_app
@@ -27,7 +27,7 @@ from aksha.runtime.events.envelope import Event
 from aksha.runtime.models.routing import AliasTable
 from aksha.runtime.session import named as n
 from aksha.runtime.session.worker import RuntimeThread
-from tests.support.session import OWNER, SESSION, config
+from tests.support.session import OWNER, SESSION, config, scribe_only
 
 PROMPT_S = 2.0
 """How long a command served mid-call may take: far less than the held model call."""
@@ -198,3 +198,78 @@ def test_over_http_a_command_sent_mid_call_is_answered_not_timed_out(
     finally:
         gate.release.set()
         runtime.stop(timeout_s=HELD_S)
+
+
+def _applied(runtime: RuntimeThread, owner: str) -> list[Event]:
+    """The owner's correction facts that show it was applied: the source change and the
+    ``correction.applied`` record (ADR-P05 C1)."""
+    return [e for e in _events(runtime, owner)
+            if e.type == "correction.applied"
+            or (e.type == "source.changed"
+                and str(e.payload.get("change_set", "")).startswith("correction:"))]  # fmt: skip
+
+
+def _until_applied(runtime: RuntimeThread, owner: str, timeout_s: float = HELD_S) -> list[Event]:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        found = _applied(runtime, owner)
+        if any(e.type == "correction.applied" for e in found):
+            return found
+        time.sleep(0.05)
+    raise AssertionError(f"{owner}'s approved correction was never applied")
+
+
+@pytest.fixture
+def with_inputs(tmp_path: Path, gate: Gate) -> Iterator[RuntimeThread]:
+    """The runtime with the shipped agents loaded beside the scribe, so the inputs source
+    (which an upload correction writes to) is declared; the scribe is named to start."""
+    cfg = config(tmp_path, agent_paths=(scribe_only(tmp_path), DEFAULT_AGENTS),
+                 search="world:tilldew")  # fmt: skip
+    thread = RuntimeThread(lambda: open_session(cfg))
+    thread.start()
+    yield thread
+    gate.release.set()
+    thread.stop(timeout_s=HELD_S)
+
+
+def test_an_approved_correction_served_mid_step_is_applied_by_the_next_pass(
+    with_inputs: RuntimeThread, gate: Gate
+) -> None:
+    """ADR-P19 B21 item 4: a decision served while a step waits commits as a fact only.
+
+    Applying it there could drain the owner's outbox while that owner's worker is the one
+    waiting, so the next pass applies it: for the owner whose run is open, and for an owner
+    with no run at all (the pass a command earns its owner).
+    """
+    runtime = with_inputs
+    for owner in (OWNER, "o2"):
+        upload = n.UploadInputs(owner=owner, files={"notes.md": "SYN draft: old line\n"},
+                                command_id=f"up-{owner}")  # fmt: skip
+        assert runtime.submit(upload).result(PROMPT_S).accepted
+    first = n.SendMessage(owner=OWNER, session=SESSION, text="Write a note", agent="scribe",
+                          command_id="c-1")  # fmt: skip
+    assert runtime.submit(first).result(PROMPT_S).accepted
+    assert gate.entered.wait(PROMPT_S * 5), "the run never called its model"
+    for owner in (OWNER, "o2"):
+        proposed = n.ProposeCorrection(owner=owner, target="input/notes.md",
+                                       value="SYN draft: new line\n",
+                                       evidence=("the synthetic source says so",),
+                                       command_id=f"k-{owner}")  # fmt: skip
+        receipt = runtime.submit(proposed).result(PROMPT_S)
+        assert receipt.accepted, receipt
+        (correction,) = [e.payload["correction"] for e in _events(runtime, owner)
+                         if e.type == "correction.proposed"]  # fmt: skip
+        decided = n.DecideCorrection(owner=owner, correction_id=correction, approve=True,
+                                     command_id=f"d-{owner}")  # fmt: skip
+        receipt = runtime.submit(decided).result(PROMPT_S)
+        assert receipt.accepted, receipt
+    # Both decisions committed while the model step is open, and neither was applied.
+    _, done = _model_step(_events(runtime), "R-0001")
+    assert done is None
+    assert not gate.release.is_set()
+    assert _applied(runtime, OWNER) == []
+    assert _applied(runtime, "o2") == []
+    gate.release.set()
+    for owner in (OWNER, "o2"):
+        applied = _until_applied(runtime, owner)
+        assert len([e for e in applied if e.type == "correction.applied"]) == 1

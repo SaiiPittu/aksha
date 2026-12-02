@@ -677,6 +677,8 @@ class StepExecutor:
         while not finished.wait(min(poll, deadline.remaining_ms() / 1000)):
             if self._yield_point is not None:
                 self._yield_point()  # a stop committed here is read just below
+                if finished.is_set():
+                    return None  # it finished while commands were served: keep its result
             if deadline.expired():
                 cause = TIMEOUT  # ADR-P14 D5: an exec's timeout kills its process group
             elif self._stop_pending(run):

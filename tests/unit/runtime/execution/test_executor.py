@@ -803,3 +803,53 @@ def test_a_crash_after_a_command_served_mid_step_resumes_to_the_same_log(tmp_pat
     assert [e for e in served if e not in command] == plain
     started = [i for i, e in enumerate(served) if e[0] == "step.started"]
     assert started == [served.index(command[0]) - 1]  # committed inside the open step
+
+
+class RecordingUnit:
+    """A killable unit that only records what the kill boundary asked of it."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def request_settle(self) -> None:
+        self.asked.append("settle")
+
+    def terminate(self) -> None:
+        self.asked.append("terminate")
+
+    def settled(self) -> bool:
+        self.asked.append("settled?")
+        return False
+
+    def wait(self, seconds: float) -> bool:
+        return False
+
+
+def test_a_unit_that_finishes_while_the_yield_point_serves_keeps_its_result(
+    h: Harness,
+) -> None:
+    """The kill boundary's watch serves a Stop for the run while the unit's work ends: the
+    finished work is recorded ``ok`` with its value, and the unit is never sent a kill."""
+    go = threading.Event()
+    served = threading.Event()
+
+    def serve() -> None:
+        if served.is_set():
+            return
+        served.set()
+        stop(h.store, "o", "R-0001", command_id="c-1")  # the person stops mid-step
+        go.set()
+        step_thread = next(t for t in threading.enumerate() if t.name == f"step {S1}")
+        step_thread.join(5)  # the work has returned before control comes back
+
+    def work(deadline: Deadline) -> StepOutput:
+        assert go.wait(5)
+        return StepOutput({"done": True})
+
+    unit = RecordingUnit()
+    steps = StepExecutor(h.store, "o", h.clock, kill=QUICK, yield_point=serve)
+    result = steps.step(S1, "tool", "run_tests", HASH, work, StepPolicy(), unit=unit)
+    assert (result.outcome, result.value) == ("ok", {"done": True})
+    assert unit.asked == []
+    after = steps.step(S2, "tool", "fetch", HASH, Script().ok("two"), StepPolicy())
+    assert (after.outcome, after.code) == ("skipped", "run_stopped")  # read by the next check

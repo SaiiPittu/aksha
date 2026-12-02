@@ -21,7 +21,10 @@ tool body or a retry's backoff, the step executor and the outbox worker call it 
 short slices of the wait, and it drains the queue as step 2 does, on this thread, each
 command in its own transaction. So a command commits within one slice of a model call, not
 after the turn, and there is still one writer. It never runs a pass (``Session.step`` refuses
-to nest) and it never nests itself. It is off until every open run has been resumed.
+to nest), and it serves nothing while a command runs, whether that command was served
+mid-step or between passes: a wait inside a command (an outbox retry while a correction is
+applied, an ingest) only waits, so commands never nest. It is off until every open run has
+been resumed.
 
 A pass that raises is recorded in :attr:`RuntimeThread.faults` and its owner is left
 alone until the next start, so one broken run cannot spin the writer; the event store
@@ -70,8 +73,10 @@ class RuntimeThread:
         """Owners a command was dispatched for since the last pass (runtime thread only)."""
         self._session: Session | None = None
         """The open session, once the thread is serving (runtime thread only)."""
-        self._serving_waits = False
-        """Whether :meth:`_serve_waiting` is on the stack (runtime thread only)."""
+        self._in_command = False
+        """Whether a queued command is running (runtime thread only): a wait inside one
+        serves nothing, so the yield point never nests and never runs a command inside
+        another, whichever drain served it."""
 
     def start(self, timeout_s: float | None = 30.0) -> None:
         """Start the thread and wait until its session is open; re-raise its opening error."""
@@ -138,13 +143,9 @@ class RuntimeThread:
 
     def _serve_waiting(self) -> None:
         """Drain the queue while a step waits (module doc); never nested, off until serving."""
-        if self._session is None or self._serving_waits:
+        if self._session is None or self._in_command:
             return
-        self._serving_waits = True
-        try:
-            self._drain(self._session)
-        finally:
-            self._serving_waits = False
+        self._drain(self._session)
 
     def _drain(self, session: Session) -> bool:
         drained = False
@@ -163,14 +164,16 @@ class RuntimeThread:
             return
         self._run(session, fn, future)
 
-    @staticmethod
-    def _run(session: Session, fn: Callable[[Session], Any], future: Future[Any]) -> None:
+    def _run(self, session: Session, fn: Callable[[Session], Any], future: Future[Any]) -> None:
         if not future.set_running_or_notify_cancel():
             return
+        self._in_command = True
         try:
             future.set_result(fn(session))
         except BaseException as e:  # the caller gets the error; the writer keeps running
             future.set_exception(e)
+        finally:
+            self._in_command = False
 
     def _pass(self, session: Session) -> bool:
         moved = False
