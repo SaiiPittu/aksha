@@ -5,8 +5,9 @@ ADR-P04 D6: lineage is captured, never declared. A read enters lineage only as a
 a Task instance (``via="context"``) or a tool returns one to it (``via="tool"``), in the
 step's result transaction (U2). No tool body and no model writes it: a tool returns
 values, and the runtime records what they were. A save then takes every read the
-instance recorded, never a subset; ``derived_from`` edges are exactly those reads, so
-``test_lineage_equals_recorded_reads`` holds by construction.
+instance recorded, never a subset, by generation; ``derived_from`` edges are exactly the
+reads of the current generation (``lineage_reads``), so ``test_lineage_equals_recorded_reads``
+holds by construction for an instance none of whose reads a later one superseded.
 
 Reads have a generation per input (ADR-P32 T5, the part built so far). A later read of a
 newer version of the same artifact supersedes the instance's earlier reads of that
@@ -90,6 +91,12 @@ def read_generation(reads: Sequence[InputRef]) -> frozenset[InputRef]:
     (ADR-P32 T5). A later read of an older version supersedes nothing, and no other input
     is ever superseded: record, query and statement reads stay as recorded until source
     versions exist (ADR-P05).
+
+    The order is the order of first reads: ``reads_to_record`` records a read the instance
+    already holds only once, so reading ``v1``, then ``v2``, then ``v1`` again logs ``v1``
+    then ``v2``, and a save builds on ``v2``. Every shipped read tool returns only current
+    versions, so this cannot arise today; a tool that reads a named older version would
+    need ``reads_to_record`` to record a read again when it is not the latest of its id.
     """
     whole: dict[str, int] = {}  # artifact id -> newest version read whole after this read
     at_path: dict[tuple[str, str], int] = {}  # (id, path) -> newest version read at the path

@@ -139,6 +139,27 @@ def _strings(value: Any) -> Iterable[str]:
             yield from _strings(v)
 
 
+def _not_in_reads(item: InputRef, reads: frozenset[InputRef], at: str) -> SaveRefused:
+    """``read_not_seen`` for an end or source the save's reads do not hold.
+
+    When the instance read a newer version of the same artifact, the version named may have
+    been read and then superseded (``lineage.read_generation``), so the refusal names the
+    newer version to use, not "never read here".
+    """
+    if item.kind == "artifact":
+        named = ArtifactRef.from_input(item)
+        read = [ArtifactRef.from_input(r).version for r in reads if r.kind == "artifact"
+                and r.id == item.id]  # fmt: skip
+        if read and max(read) > named.version:
+            newer = ArtifactRef(named.kind, named.key, max(read))
+            return SaveRefused(
+                "read_not_seen", at,
+                f"{item} is not among the reads this save builds on: a newer version of it, "
+                f"{newer}, was read here since; name that version",
+            )  # fmt: skip
+    return SaveRefused("read_not_seen", at, f"{item} was never read here")
+
+
 def _whole(read: InputRef) -> InputRef:
     return read if read.path is None else InputRef(read.kind, read.id, read.version)
 
@@ -274,10 +295,11 @@ class ArtifactStore:
         hashed = _content_hash(content)
         pending = tuple(pending_reads)
         reads = _lineage.lineage_reads(view, run, instance, pending)
+        made = _lineage.recorded_reads(view, run, instance) | frozenset(pending)
         for i, primary in enumerate(request.primary_inputs):
             if primary in reads:
                 continue
-            if primary in _lineage.recorded_reads(view, run, instance) or primary in pending:
+            if primary in made:
                 raise SaveRefused(
                     "read_invalidated", f"/primary_inputs/{i}",
                     f"{primary} was read, and a newer version of it was read since: "
@@ -430,6 +452,12 @@ class ArtifactStore:
                         continue
                 except KeyError:
                     pass
+            if ref.version > newest.ref.version:
+                raise SaveRefused(
+                    "read_invalidated", "",
+                    f"{read} was read, and it is a pending revision under review; the current "
+                    f"version is {newest.ref}",
+                )  # fmt: skip
             raise SaveRefused(
                 "read_invalidated", "",
                 f"{read} was read, and {newest.ref} has replaced it: read the current "
@@ -510,7 +538,7 @@ class ArtifactStore:
         else:
             raise SaveRefused("relation_end_invalid", at, f"a {end.kind} input is no relation end")
         if _whole(end) not in {_whole(r) for r in reads}:
-            raise SaveRefused("read_not_seen", at, f"{end} was never read here")
+            raise _not_in_reads(end, reads, at)
         return _whole(end)
 
     def _check_excerpt(
@@ -518,7 +546,7 @@ class ArtifactStore:
     ) -> None:
         source = _whole(excerpt.source)
         if source not in {_whole(r) for r in reads}:
-            raise SaveRefused("read_not_seen", f"{at}/source", f"{source} was never read here")
+            raise _not_in_reads(source, reads, f"{at}/source")
         if not excerpt.quote.strip():
             raise SaveRefused("citation_invalid", f"{at}/quote", "an excerpt quotes something")
         if source.kind != "artifact":

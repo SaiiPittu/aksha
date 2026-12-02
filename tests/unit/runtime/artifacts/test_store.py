@@ -20,6 +20,7 @@ from aksha.runtime.artifacts.types import (
     WriterId,
 )
 from aksha.runtime.canonical import thaw
+from aksha.runtime.events.envelope import NewEvent
 from tests.support.artifacts import COMPARE, GATHER, OTHER, OWNER, RUN, World, page
 
 
@@ -158,6 +159,39 @@ def test_a_primary_input_whose_read_was_superseded_is_refused(world: World) -> N
     assert e.path == "/primary_inputs/0"
     world.save("summary", None, {"s": "x"}, writer=COMPARE, instance="compare",
                primary_inputs=(v2,))  # fmt: skip
+
+
+def test_a_read_of_a_pending_revision_is_not_told_to_read_an_older_version(world: World) -> None:
+    """ADR-P05 D1: reading the current, lower-numbered version supersedes no pending read."""
+    world.save("line", "n1", {"text": "a"})
+    world.save("line", "n1", {"text": "b"})
+    review = {
+        "interrupt": "I-0001",
+        "kind": "review",
+        "old": "notes.line/n1@v1",
+        "revision": "notes.line/n1@v2",
+        "card_hash": "sha256:" + "0" * 64,
+        "hunks": [],
+    }
+    world.store.append(OWNER, "U2", (NewEvent("interrupt.raised", review, run=RUN),))
+    world.read("compare", InputRef("artifact", "notes.line/n1", "v2"))
+    e = _refused("read_invalidated", world.save, "summary", None, {"s": "x"},
+                 writer=COMPARE, instance="compare")  # fmt: skip
+    assert "pending revision" in e.message and "then save again" not in e.message
+
+
+def test_an_end_whose_read_was_superseded_names_the_newer_version(world: World) -> None:
+    """A relation end or evidence source naming a superseded read is not "never read here"."""
+    v1, v2 = (InputRef("artifact", "notes.line/n1", f"v{n}") for n in (1, 2))
+    world.save("line", "n1", {"text": "a"})
+    world.read("compare", v1)
+    world.save("line", "n1", {"text": "b"})
+    world.read("compare", v2)
+    rr = RelationRequest("summarises", SELF, v1, (Excerpt(v1, "a", "/text"),))
+    e = _refused("read_not_seen", world.save, "summary", None, {"s": "x"},
+                 writer=COMPARE, instance="compare", relations=(rr,))  # fmt: skip
+    assert e.path == "/relations/0/dst"
+    assert "never read here" not in e.message and "notes.line/n1@v2" in e.message
 
 
 def test_read_generation_supersedes_only_by_a_later_read_of_a_newer_version() -> None:
