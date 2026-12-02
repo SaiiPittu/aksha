@@ -19,6 +19,7 @@ the log and the definition, writes nothing, and reads no clock, randomness, stor
 | ``finalizers`` | The milestones marked ``finalizer``: the budget reserve is held for them |
 | ``ending`` | ``main`` when it ended blocked; each unmet required milestone as an unknown |
 | ``frame`` | The request, the milestone contract, and ``main``'s turns in this run |
+| ``order_refusal`` | ``requires_unmet`` before a milestone's ``after``; ``not_selected`` |
 
 The stop gate: an explicit ``finish`` call runs every required milestone's check (once per
 key of a ``for_each`` milestone) and the agent's completion checks on what is saved now.
@@ -48,6 +49,23 @@ state as it was end ``main`` as a limit ends a leaf, DONE when the gate passes a
 (``no_progress``) otherwise, so the wake ends ``blocked``. A long reading stretch is
 progress; a model re-reading what the run already read, correcting failed calls or
 replying in text is not. The run's budget still bounds everything.
+
+Order rules (D18, ADR-P32 amendment of 2 Dec 2026, order rules). A milestone's ``after``
+is enforced at the save: a save of a kind a milestone writes is refused ``requires_unmet``
+while a required milestone its ``after`` names is unmet, at the same key when both run
+``for_each`` and the prerequisite has an item at that key (``b[k1]`` waits for ``a``;
+``c[k1]`` after ``b`` waits for ``b[k1]`` only), else every item of it (``d`` after ``c``
+waits for every ``c[...]``). A prerequisite the gate does not check (optional, or
+every key left out by ``unless``) never blocks. A save at a key the person did not choose
+is refused ``not_selected`` where the milestone's ``for_each`` is the list a person point
+saves. Both refusals are pure functions of the log before the save
+(:meth:`AgentController.order_refusal`), the message names the unmet item and what to do,
+and the pinned checklist marks each unmet item an order blocks. Asking at a person point
+is not refused by order (D18 names saves only), and the runtime's own save of a person's
+answer (or of an empty choice) is not either: ``calls._dispatched`` asks the order only
+for a tool's save. Every save of one tool call is checked against the log before that
+call, so a call that saves a prerequisite and the item after it together is refused
+``requires_unmet`` (stricter, never a bypass): save the prerequisite in an earlier call.
 
 Limits of this cut, each a later stage of ADR-P32:
 
@@ -204,6 +222,27 @@ WORK_ON = (
     "finish only when every milestone in the checklist is met."
 )
 ALL_MET = "Every milestone in the checklist is met: call finish with a one-line summary."
+
+REQUIRES_UNMET = "requires_unmet"
+"""The refusal of a save whose milestone's ``after`` is not met yet (D18, module doc)."""
+
+NOT_SELECTED = "not_selected"
+"""The refusal of a save at a key the person's choice does not list (D18, module doc)."""
+
+SUB_KEY = "~"
+"""What separates an item's key from a part of it in a saved key: a filled form of
+item ``k1`` is saved at ``k1~<form name>`` (``forms.tools.form_key``), and its order and
+choice are ``k1``'s."""
+
+WAITS_SHOWN = 3
+"""How many unmet prerequisites an order block or a refusal names (the rest are counted)."""
+
+
+def _waits_for(items: tuple[GateItem, ...]) -> str:
+    """``a`` or ``c[k1], c[k2], c[k3] and 3 more``."""
+    names = ", ".join(i.item for i in items[:WAITS_SHOWN])
+    more = len(items) - WAITS_SHOWN
+    return f"{names} and {more} more" if more > 0 else names
 
 
 def _sentence(text: str) -> str:
@@ -394,6 +433,7 @@ class AgentController:
     _scope: CompiledTree = field(init=False, repr=False, compare=False)
     _owners: Mapping[str, str] = field(init=False, repr=False, compare=False)
     _points: Mapping[str, DeclaredInterrupt] = field(init=False, repr=False, compare=False)
+    _declared: Mapping[str, Milestone] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Refuse what this cut cannot run, then synthesise ``main``'s Task and scope tree."""
@@ -440,6 +480,8 @@ class AgentController:
         object.__setattr__(self, "_points", MappingProxyType(named))
         object.__setattr__(self, "_scope", compile_tree(a.name, (main,)))
         object.__setattr__(self, "_owners", MappingProxyType(owners))
+        declared = {m.name: m for m in a.milestones}
+        object.__setattr__(self, "_declared", MappingProxyType(declared))
 
     # --- the protocol ------------------------------------------------------------------
 
@@ -568,6 +610,72 @@ class AgentController:
         """Sixteen offers, plus four for ``main``."""
         return 16 + 4
 
+    def order_refusal(
+        self, log: LogView, actor: InstanceRef, kind: str, key: str | None
+    ) -> tuple[str, str, str] | None:
+        """``requires_unmet`` or ``not_selected`` for a save of ``kind`` at ``key`` (module doc).
+
+        Only a kind a milestone writes has an order. A ``for_each`` milestone's save is of
+        the item its key names, the part before ``SUB_KEY`` (``k1~x`` is ``k1``'s).
+        ``not_selected`` first when the person's choice is saved and leaves the item out
+        (no order being met would let it through), then ``requires_unmet``: the
+        milestone's ``after`` items still unmet on ``log`` (:meth:`blocked_by`), then
+        ``not_selected`` before any choice is saved. A pure function of ``log``, the log
+        before the save; the save path asks it only for a tool's save, never for the
+        runtime's save of a person's answer.
+        """
+        owner = self._owners.get(kind)
+        if owner is None:
+            return None
+        m = self._declared[owner]
+        at = None if key is None or m.for_each is None else key.split(SUB_KEY, 1)[0]
+        item = owner if at is None else f"{owner}[{at}]"
+        local = kind.removeprefix(f"{self.agent.name}.")
+        unchosen = self._not_chosen(log, m, at, local)
+        if unchosen is not None and unchosen[0]:  # a saved choice leaves it out: no retry helps
+            return NOT_SELECTED, "/key", unchosen[1]
+        if m.after:
+            waiting = self.blocked_by(self._milestone_gate(log, actor.run), owner, at)
+            if waiting:
+                first = waiting[0]
+                message = (
+                    f"{item} comes after {_waits_for(waiting)}, not met yet: "
+                    f"{_sentence(first.line())} Meet {first.item} first, then save "
+                    f"{local} again."
+                )
+                return REQUIRES_UNMET, "/kind", message
+        return None if unchosen is None else (NOT_SELECTED, "/key", unchosen[1])
+
+    def _not_chosen(
+        self, log: LogView, m: Milestone, at: str | None, local: str
+    ) -> tuple[bool, str] | None:
+        """Whether a person's saved choice leaves ``at`` out, and the refusal's message.
+
+        None when ``m``'s keys are not the list a person point saves, or the choice lists
+        ``at``. The flag is True when a choice is saved (so ``not_selected`` comes before
+        ``requires_unmet``: no order being met will let the save through), False before any.
+        """
+        source = m.for_each
+        if at is None or source is None or source.origin == "source":
+            return None
+        listed = self.full_kind(source.name)
+        if listed not in self.answer_kinds():
+            return None
+        keys = keys_of(log, source, kind=listed)
+        if keys is not None and at in keys:
+            return None
+        if keys is None:
+            chosen = "nothing yet"
+        elif not keys:
+            chosen = "no keys (the person chose none)"
+        else:
+            chosen = ", ".join(keys)
+        message = (
+            f"{at} is not among the keys the person chose: {source.name} lists {chosen}. "
+            f"Save {local} only for a chosen key; only the person changes the choice."
+        )
+        return keys is not None, message
+
     # --- the stop gate -----------------------------------------------------------------
 
     def contract(self) -> str:
@@ -619,20 +727,34 @@ class AgentController:
 
     # --- the checklist, the to-do list and the no-progress limit -------------------------
 
-    def next_item(self, gate: GateResult) -> GateItem | None:
-        """The unmet item to work on next: the first whose milestone's ``after`` is met.
+    def blocked_by(self, gate: GateResult, milestone: str, key: str | None) -> tuple[GateItem, ...]:
+        """The unmet items of ``gate`` that ``milestone`` at ``key`` comes after (module doc).
 
-        Items are in declared order. ``after`` is documentation only under this controller
-        (no order rule refuses anything); here it only picks the suggestion, and a name
-        ``after`` gives that the gate does not check counts as met. None when all are met.
+        For each name in the milestone's ``after``: the prerequisite's item at ``key`` when
+        ``key`` is given and it has one, else every item of it. A name the gate does not
+        check (an optional milestone, or one whose keys ``unless`` all left out) has no
+        items, so it never blocks. Empty for a completion check or a met order.
+        """
+        m = self._declared.get(milestone)
+        if m is None or not m.after:
+            return ()
+        groups = dict(gate.groups())
+        out: list[GateItem] = []
+        for name in m.after:
+            found = groups.get(name, ())
+            same = tuple(i for i in found if key is not None and i.key == key)
+            out.extend(i for i in (same or found) if not i.ok)
+        return tuple(out)
+
+    def next_item(self, gate: GateResult) -> GateItem | None:
+        """The unmet item to work on next: the first no order blocks (:meth:`blocked_by`).
+
+        Items are in declared order; a completion check is never blocked. None when all
+        are met; the first unmet item when an order blocks every one.
         """
         failing = gate.failing
-        met = {name for name, found in gate.groups() if all(i.ok for i in found)}
-        checked = {name for name, _ in gate.groups()}
-        declared = {m.name: m for m in self.agent.milestones}
         for i in failing:
-            m = declared.get(i.group)
-            if m is None or all(a in met or a not in checked for a in m.after):
+            if not self.blocked_by(gate, i.group, i.key):
                 return i
         return failing[0] if failing else None
 
@@ -661,7 +783,9 @@ class AgentController:
         """The pinned milestone checklist: every gate item met or unmet, and what is next.
 
         One line per milestone or completion check; a ``for_each`` milestone with an unmet
-        key names the keys met and gives each unmet key its own line. Item lines past
+        key names the keys met and gives each unmet key its own line. An unmet item an
+        order blocks says so and names what it waits for (:meth:`blocked_by`), the items a
+        save of it is refused ``requires_unmet`` until they are met. Item lines past
         ``CHECKLIST_MAX_CHARS`` are counted, never shown in part; the last line, the next
         item to work on, is always shown. A pure function of ``gate``, itself a pure
         function of the log, so the same log prefix gives the same bytes.
@@ -674,7 +798,8 @@ class AgentController:
                 (i,) = found[:1]
                 why = _one_line(i.message)
                 lines.append(f"- [met] {label}" if i.ok else
-                             f"- [unmet] {label}" + (f": {why}" if why else ""))  # fmt: skip
+                             f"- [unmet] {label}" + (f": {why}" if why else "")
+                             + self._order_note(gate, i))  # fmt: skip
                 continue
             met = [str(i.key) for i in keyed if i.ok]
             if len(met) == len(keyed):
@@ -682,7 +807,8 @@ class AgentController:
                 continue
             which = f" ({', '.join(met)})" if met else ""
             lines.append(f"- [unmet] {label}: {len(met)} of {len(keyed)} keys met{which}")
-            lines += [f"  - [unmet] {i.line()}" for i in keyed if not i.ok]
+            unmet = (i for i in keyed if not i.ok)
+            lines += [f"  - [unmet] {i.line()}{self._order_note(gate, i)}" for i in unmet]
         shown: list[str] = []
         used = 0
         for n, line in enumerate(lines):
@@ -694,6 +820,11 @@ class AgentController:
         nxt = self.next_item(gate)
         last = ALL_MET if nxt is None else _sentence(f"Next: {nxt.line()}")
         return "\n".join((CHECKLIST_HEAD, *shown, last))
+
+    def _order_note(self, gate: GateResult, item: GateItem) -> str:
+        """`` [blocked by order: after a]`` for an item an order blocks, else empty."""
+        waiting = self.blocked_by(gate, item.group, item.key) if item.milestone else ()
+        return f" [blocked by order: after {_waits_for(waiting)}]" if waiting else ""
 
     def no_progress(
         self, view: StopView, c: StopCandidate, ref: InstanceRef, proposed: Verdict
@@ -724,12 +855,17 @@ class AgentController:
         kind: Literal["done", "fail"] = "done" if now.ok else "fail"
         return Verdict(kind, reason, facts=fact, code=NO_PROGRESS, counts=counts)
 
-    def stop_gate(self, log: LogView, run: str) -> GateResult:
-        """Every required milestone, then the agent's completion checks, on ``log`` now."""
+    def _milestone_gate(self, log: LogView, run: str) -> GateResult:
+        """Every required milestone's items on ``log`` now: what an order waits for."""
         items: list[GateItem] = []
         for m in self.agent.milestones:
             if m.required:
                 items.extend(self._milestone_items(log, run, m))
+        return GateResult(tuple(items))
+
+    def stop_gate(self, log: LogView, run: str) -> GateResult:
+        """Every required milestone, then the agent's completion checks, on ``log`` now."""
+        items = list(self._milestone_gate(log, run).items)
         view = self.check_view(log, InstanceRef(run, MAIN))
         for check in self.agent.completion:
             items.append(self._run(check_name(check), check, view, milestone=False))

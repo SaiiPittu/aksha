@@ -145,7 +145,7 @@ def _names(names: list[str], out: Refusals) -> None:
 
 
 def _after(agent: Agent, names: frozenset[str], out: Refusals) -> None:
-    """``after`` names declared milestones and has no cycle (documentation must be true)."""
+    """``after`` names declared milestones and has no cycle (an order must be satisfiable)."""
     graph: dict[str, tuple[str, ...]] = {}
     declared = [m for m in agent.milestones if isinstance(m, Milestone)]  # not type-checked
     for m in declared:

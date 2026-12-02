@@ -28,16 +28,17 @@ Milestones, as the stop gate checks them (the workflow agent's Tasks, by the sam
    is the workflow select Task's choice, the same options and the same runtime save.
 7. ``forms``, ``packet`` and ``handoff``, one per selected candidate.
 
-``after`` records the workflow's order for the reader; the agent controller does not
-enforce it, and no order rule refuses a form filled before the selection (ADR-P32's
-``Requires``) yet. Not yet built for agent logs, so out of scope here: invalidation and
-rebuild after an input changes (stage 10; this agent runs with ``invalidation="off"``,
-where the workflow Patent rebuilds and puts an approved packet that moved back to the
-person), child logs for the per-candidate work and for a supervisor that reads only the
-board (stage 9; ``main`` does every candidate's work in its own conversation, and the
-board leaves out the spend per candidate), and the pinned block and rolling summaries
-that carry one conversation past masking (stage 8; ``CONTEXT`` turns masking and
-summaries off).
+``after`` is the workflow's order, and the agent controller enforces it at the save
+(ADR-P32 D18): a form filled before the person's selection is saved is refused
+``requires_unmet``, and a form, packet or handoff for a candidate the person did not
+select is refused ``not_selected``. Not yet built for agent logs, so out of scope here:
+invalidation and rebuild after an input changes (stage 10; this agent runs with
+``invalidation="off"``, where the workflow Patent rebuilds and puts an approved packet
+that moved back to the person), child logs for the per-candidate work and for a supervisor
+that reads only the board (stage 9; ``main`` does every candidate's work in its own
+conversation, and the board leaves out the spend per candidate), and the pinned block and
+rolling summaries that carry one conversation past masking (stage 8; ``CONTEXT`` turns
+masking and summaries off).
 """
 
 from __future__ import annotations

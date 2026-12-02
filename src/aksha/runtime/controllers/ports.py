@@ -10,8 +10,9 @@ made by name before: a kind's full name (``full_kind``), an actor's key source (
 the listed-keys refusal (``listed_key_refusal``), the versions an actor's declared reads
 name (``declared_reads``), the view an approval body is built from at the request
 (``approval_view``) and the evaluation's offer bound (``offer_bound``). Named person
-points (T10) add ``declared_choice``, the point an ``ask`` raises at; ``on_wake`` arrives
-with wakes (stage 8).
+points (T10) add ``declared_choice``, the point an ``ask`` raises at; order rules (D18) add
+``order_refusal``, the refusal of a save its prerequisites do not allow yet; ``on_wake``
+arrives with wakes (stage 8).
 """
 
 from __future__ import annotations
@@ -131,5 +132,15 @@ class Controller(Protocol):
         """The person point ``actor``'s ``ask`` raises at, by ``point`` name when it has several.
 
         None when ``point`` names no point of ``actor`` (or is missing where one is needed).
+        """
+        ...
+
+    def order_refusal(
+        self, log: LogView, actor: InstanceRef, kind: str, key: str | None
+    ) -> tuple[str, str, str] | None:
+        """``(code, pointer, message)`` when ``actor`` may not save kind ``kind`` at ``key`` yet.
+
+        A pure function of ``log`` (D18): the save path asks it before the store saves.
+        None when the order allows the save.
         """
         ...

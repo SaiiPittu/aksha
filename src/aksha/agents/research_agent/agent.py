@@ -19,14 +19,15 @@ Milestones, as the stop gate checks them (the workflow agent's Tasks, by the sam
 4. ``needs`` (``checks.needs_done``): the review sample and one need per scope theme.
 5. ``report`` (``checks.report_done``), the finalizer: the matrix, findings and tests.
 
-``after`` records the workflow's order for the reader; the agent controller does not
-enforce it. Not yet built for agent logs, so out of scope here: invalidation and rebuild
-after an input changes (stage 10; this agent runs with ``invalidation="off"``, where the
-workflow Research rebuilds), child logs for the per-company work (stage 9; the profiles
-are saved by ``main`` itself), the pinned block and rolling summaries that carry one
-conversation past masking (stage 8; ``CONTEXT`` turns masking and summaries off), and
-``on_item_blocked="partial"`` (the gate checks every company: a company with no profile
-fails the gate instead of leaving an explicit unknown).
+``after`` is the workflow's order, and the agent controller enforces it at the save
+(ADR-P32 D18): a profile saved before the competitors list is met, or the report before
+every profile and the needs, is refused ``requires_unmet``. Not yet built for agent logs,
+so out of scope here: invalidation and rebuild after an input changes (stage 10; this
+agent runs with ``invalidation="off"``, where the workflow Research rebuilds), child logs
+for the per-company work (stage 9; the profiles are saved by ``main`` itself), the pinned
+block and rolling summaries that carry one conversation past masking (stage 8; ``CONTEXT``
+turns masking and summaries off), and ``on_item_blocked="partial"`` (the gate checks every
+company: a company with no profile fails the gate instead of leaving an explicit unknown).
 """
 
 from __future__ import annotations

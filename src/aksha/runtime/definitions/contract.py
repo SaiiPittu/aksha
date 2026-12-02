@@ -78,8 +78,9 @@ def contract_table(loaded: LoadedDefinition) -> str:
 
     Columns: Milestone, Writes, After, For each, Check (its name and its docstring's first
     line), Person point (the milestone's ``asks``, then every tool with an approval rule
-    the milestone can reach) and Enforced (``scheduler`` under the workflow controller,
-    ``free`` under the agent controller, which never orders work).
+    the milestone can reach) and Enforced (``scheduler`` under the workflow controller;
+    under the agent controller, which never picks the next step, ``order`` for a milestone
+    with an ``after``, whose saves wait for it (ADR-P32 D18), else ``free``).
     """
     agent = loaded.agent
     rows = [
@@ -91,8 +92,9 @@ def contract_table(loaded: LoadedDefinition) -> str:
         enforced = "scheduler"
     else:
         pairs = [(m, _approvals_over(m, agent.name, loaded.tools)) for m in agent.milestones]
-        enforced = "free"
+        enforced = ""
     for m, approvals in pairs:
+        how = enforced or ("order" if m.after else "free")
         cells = (
             f"`{m.name}`" + (" (finalizer)" if m.finalizer else ""),
             ", ".join(m.writes),
@@ -100,7 +102,7 @@ def contract_table(loaded: LoadedDefinition) -> str:
             _key_text(m.for_each),
             _check_text(m),
             _person_text(m, approvals),
-            enforced if m.required else f"{enforced}, optional",
+            how if m.required else f"{how}, optional",
         )
         rows.append("| " + " | ".join(cells) + " |")
     return "\n".join(rows) + "\n"

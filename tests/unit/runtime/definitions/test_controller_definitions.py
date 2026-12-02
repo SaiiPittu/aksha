@@ -182,6 +182,7 @@ def test_an_agent_contract_lists_its_declared_milestones(tmp_path: Path) -> None
         "key. |  | free |"
     )
     assert rows[3].startswith("| `summary` (finalizer) | summary | lines |  | ")
+    assert rows[3].endswith("|  | order |")  # its saves wait for lines (ADR-P32 D18)
     assert "| complete |" in LIFECYCLE_TABLE and "| open |" in LIFECYCLE_TABLE
 
 
