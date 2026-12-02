@@ -53,6 +53,7 @@ from typing import Any
 
 from aksha.evals.episode import Episode, guard_path
 from aksha.evals.errors import EvalError, PathRefused
+from aksha.evals.ports import Citer, OutputSink
 from aksha.evals.world import MANIFEST_FILE, WEB_FILE
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.grounding.parts import part_version
@@ -138,12 +139,21 @@ class EpisodeReader:
 
     def cite(self, record: str, quote: str) -> dict[str, Any]:
         """A bundle citation of ``quote`` in ``record``, with its offsets when it was read."""
-        path = world_file(record.partition("#")[0])
-        text = self.texts.get(path)
-        if text is not None and quote and quote in text:
-            at = text.index(quote)
-            return {"file": path, "exact": quote, "start": at, "end": at + len(quote)}
-        return {"file": path, "exact": quote}
+        return cite_in(self.texts, record, quote)
+
+
+def cite_in(texts: Mapping[str, str], record: str, quote: str) -> dict[str, Any]:
+    """A bundle citation of ``quote`` in ``record``: offsets of its first place in ``texts``.
+
+    ``texts`` holds each world file's text by its path; a file it lacks, or a quote its
+    text does not hold, gives a citation with no offsets.
+    """
+    path = world_file(record.partition("#")[0])
+    text = texts.get(path)
+    if text is not None and quote and quote in text:
+        at = text.index(quote)
+        return {"file": path, "exact": quote, "start": at, "end": at + len(quote)}
+    return {"file": path, "exact": quote}
 
 
 class EpisodeSource:
@@ -489,9 +499,14 @@ class RuntimeUnderTest:
         return False
 
     def export(
-        self, view: LogView, episode: Episode, reader: EpisodeReader, blobs: BlobStore | None
+        self, view: LogView, episode: OutputSink, reader: Citer, blobs: BlobStore | None
     ) -> None:
-        """Save the run's artifacts into the episode in the bundle schema."""
+        """Save the run's artifacts into ``episode`` in the bundle schema.
+
+        ``episode`` is the episode after a run here, or the recall scorer's bundle after a
+        run anywhere (:mod:`aksha.evals.recall`): the export only saves, relates and flags,
+        and cites through ``reader``.
+        """
         raise NotImplementedError
 
 

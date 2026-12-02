@@ -84,7 +84,7 @@ The plan had `send: false`, because the request asked to prepare the documents, 
 
 ## Against the world's answer key
 
-The key is `src/aksha/data/worlds/stillroom/key.json`; no agent tool can read it.
+The key is `src/aksha/data/worlds/stillroom/key.json`; no agent tool can read it. `aksha score R-0001 --world stillroom --exported examples/live/patent-agent-2026-12-02` scores this folder against the key ([scoring a finished run](../../../docs/evals/README.md#scoring-a-finished-run)).
 
 | Candidate | Key: families | This run | Key: next action | This run |
 | --- | --- | --- | --- | --- |

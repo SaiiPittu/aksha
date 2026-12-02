@@ -25,6 +25,27 @@ export AKSHA_LIVE_MODEL=gemini/gemini-4-neon  # LiteLLM's <provider>/<model> for
 
 A live run records each call's real tokens, LiteLLM's cost estimate when it has a price for the model, and, for a failed attempt, the provider's error type, HTTP status and a short message (never a key). A missing model or install is refused before any call (`live_config_missing`).
 
+## After a live run, score it
+
+`complete` means the run's own checks passed; none of them knows the world's answer, which no agent tool can read. A run on a synthetic world can be scored against that world's key once it has ended:
+
+```sh
+aksha score R-0001 --world stillroom          # a short table; --json for the same as JSON
+```
+
+```text
+R-0001 research_agent on stillroom: ended complete at event 298
+Scored as an observation of one run against the world's key, not a rate.
+
+competitors       5/5
+merged companies  1/1
+review rows       42 (key 42)
+unique reviews    40 (key 40)
+review themes     2/4  missed: setup none (key 7), stillness none (key 5)  extra: accuracy 10, installation 9
+```
+
+It reads the store read-only (or an exported folder, `--exported examples/live/<run>`) and maps the outputs with the agent's eval adapter, so it scores `research`, `research_agent`, `patent` and `patent_agent`. A miss is named (`competitors 3/5  missed: kelvra-systems, veyra-labs`). One run is one sample: the score says what this run found, not how often a model finds it. What each item measures is in [docs/evals](evals/README.md#scoring-a-finished-run).
+
 ## When the provider account has no credits
 
 A provider that says the account has no credits or quota left is not retried. Both live adapters read the provider's error code where it is exposed (OpenAI's `insufficient_quota`, `billing_hard_limit_reached` or `billing_not_active`), else a few exact phrases such as "no credits remaining" or Anthropic's "credit balance is too low". The model step records the one attempt as `step.failed{code: model_quota_exhausted}`, with the provider's error type, status and message, and the run stays open at that step. The CLI prints:

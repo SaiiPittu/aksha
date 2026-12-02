@@ -157,6 +157,43 @@ The agent under test is a port (`aksha.evals.ports.AgentUnderTest`): a `name`, a
 
 `src/aksha/data/suites/scripted/` runs the same kind of eval cases through `ScriptedResearchAgent`, a small rule-based agent that reads the competitor pages and reviews and never the key; it is what the runner is tested with.
 
+## Scoring a finished run
+
+*Added 2 Dec 2026.* A run ends `complete` when its own checks passed, and no check knows the world's answer: by design no agent tool can read `key.json`. On 30 Nov 2026 a live workflow Research run on GPT-6.2 Sol found 3 of the 5 competitors and still ended `complete`. `aksha score` measures a finished run, fake or live, against its world's key after the fact:
+
+```text
+aksha score R-0001 --world stillroom            the run in the store, read-only
+aksha score R-0001 --world stillroom --json     the same, as JSON
+aksha score R-0001 --world stillroom --exported examples/live/research-2026-11-28
+```
+
+It grades nothing new (`aksha/evals/recall.py`). The run's saved outputs, cut at its `run.ended`, go through the agent's own eval adapter (`export` in `aksha/evals/agents/`), the same mapping into the bundle schema an episode uses, into an in-memory bundle that the graders' fold reads. Each item is then read with the graders' own helpers, and the matching state criteria run on the same state and are printed beside the items. The adapter names each kind by its agent, so `research_agent` and `patent_agent` score on the same items as `research` and `patent`. Nothing is written to any store.
+
+| Agent | Item | Measure |
+|---|---|---|
+| research, research_agent | `competitors` | keyed competitors found (`competitor_output`: by name, alias or a keyed page), with the ones missed and the extra companies the run kept |
+| | `merged companies` | keyed competitors on several pages saved as one company joined by a cited `same_entity_as` edge (`merges`, the check of `research.duplicates_are_edges`) |
+| | `review rows`, `unique reviews` | the review summary's counts against the key's |
+| | `review themes` | themes whose count of unique reviews equals the key's (`theme_pairs`); a theme the run named its own way is listed as extra, not matched |
+| patent, patent_agent | `families C<n>` | the key's families for each candidate that the run's comparison names (`family_label`), with the ones missed and any other family the run shows an element in |
+| | `family members joined` | keyed families whose members `family_member_of` edges join (`family_joins`) |
+| | `next actions` | candidates whose next action equals the key's (`next_actions`) |
+
+Beside them: `research.market_found`, `research.competitor_count`, `research.duplicates_are_edges`, `research.unique_reviews` and `research.theme_counts`, or `patent.families_are_edges`, `patent.matrix` and `patent.next_action`. Prices are not scored: a live run writes a price as the page's text (`USD 199 per unit`) and its matrix row cites the profile's entry, which the research adapter does not read as an amount, a currency and a unit.
+
+A score is an observation of one run against the world's key, and is printed as one: one run of a model is a sample, not a rate. The score is what the store held at the run's end, so a follow-up run is credited with what earlier runs saved and it did not replace. An exported folder keeps only each event's `owner`, `seq`, `type`, `instance` and `payload`; its runs are numbered in the order they started, as the store numbers them, and each output file (`aksha show` of one version) is the row of the `artifact.saved` with its ref.
+
+The exported live runs in `examples/live`, scored on 2 Dec 2026:
+
+| Run | Competitors | Merged | Unique reviews | Themes | Families per candidate | Members joined | Next actions |
+|---|---|---|---|---|---|---|---|
+| research, 28 Nov | 5/5 | 1/1 | 40 (key 40) | 1/4 | | | |
+| research_agent, 2 Dec | 5/5 | 1/1 | 40 (key 40) | 2/4 | | | |
+| patent, 28 Nov (`R-0001`) | | | | | C1 2/2, C2 1/1, C3 2/2, C4 1/1 | 4/5 (missed D) | 2/4 (missed C1, C3) |
+| patent_agent, 2 Dec | | | | | C1 1/2 (missed C), C2 1/1, C3 1/2 (missed B), C4 1/1 | 0/5 | 2/4 (missed C1, C3) |
+
+The research runs named their themes their own way (`battery life`, `counting accuracy`, `installation`), so only the themes named as the key names them match; their READMEs compared the 28 Nov `battery life` count by hand. The 30 Nov run that found 3 of 5 was not exported, so it is not in the table. Reading live outputs showed three adapter gaps, fixed with this command: a need with no `count` is counted by the reviews it cites (the runtime's own count), a candidate listed as `{"key": "C1"}` is read by its key (as the portfolio kit reads it), and a family or publication named by `priority_number`, `id` or `number` is read by that name.
+
 ## Results on 27 Nov 2026
 
 From main (`f8b8f58`, after the super agent, the shared input tools, the general patent reader, the fast tests and the LiteLLM adapter), `make venv`, then `aksha eval run <suite>` (and `--k 3` for `change`), re-run on 27 Nov 2026 with the same per-case results as before. In fake model mode these are plumbing checks: the outputs of a rule-based model flow from tool to store to grader. They are not a reliability measure. No eval set had an invariant failure.

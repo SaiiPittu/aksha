@@ -43,8 +43,9 @@ from typing import Any
 
 from aksha.agents.patent.agent import tasks as patent_tasks
 from aksha.agents.patent.portfolio import SPEC as PORTFOLIO
-from aksha.evals.agents.runtime import EpisodeMailbox, EpisodeReader, RuntimeUnderTest
+from aksha.evals.agents.runtime import EpisodeMailbox, RuntimeUnderTest
 from aksha.evals.episode import Episode
+from aksha.evals.ports import Citer, OutputSink
 from aksha.extensions.portfolio import goal, items, review, supervised
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.versions import current
@@ -113,7 +114,7 @@ class PatentUnderTest(RuntimeUnderTest):
         return True
 
     def export(
-        self, view: LogView, episode: Episode, reader: EpisodeReader, blobs: BlobStore | None
+        self, view: LogView, episode: OutputSink, reader: Citer, blobs: BlobStore | None
     ) -> None:
         """Every candidate's outputs, the families, the priorities and the packet."""
 
@@ -121,7 +122,7 @@ class PatentUnderTest(RuntimeUnderTest):
             found = current(view, f"{self.agent}.{kind}", key, blobs=blobs)
             return {} if found is None else found.content
 
-        candidates = [str(c) for c in content("portfolio", None).get("candidates", ())]
+        candidates = [_key(c) for c in content("portfolio", None).get("candidates", ())]
         ranks: dict[str, Any] = {}
         rank_cites: list[dict[str, Any]] = []
         families: dict[str, Mapping[str, Any]] = {}
@@ -149,9 +150,9 @@ class PatentUnderTest(RuntimeUnderTest):
                 episode.save("recommendation", cand, chosen)
             art = content("prior_art", cand)
             for fam in art.get("families", ()):
-                families.setdefault(str(fam.get("family")), fam)
+                families.setdefault(_named(fam, "family", "priority_number", "id"), fam)
             for pub in art.get("publications", ()):
-                publications.setdefault(str(pub.get("id")), pub)
+                publications.setdefault(_named(pub, "id", "number"), pub)
         if ranks:
             episode.save("priorities", "all", {"ranks": ranks}, rank_cites)
         for name, fam in sorted(families.items()):
@@ -162,13 +163,11 @@ class PatentUnderTest(RuntimeUnderTest):
                 episode.save("packet", cand, packet)
         self.portfolio(view, episode)
 
-    def portfolio(self, view: LogView, episode: Episode) -> None:
+    def portfolio(self, view: LogView, episode: OutputSink) -> None:
         """The supervisor's outputs, when the candidates ran under it (:func:`_portfolio`)."""
         _portfolio(view, episode)
 
-    def _extraction(
-        self, ep: Episode, reader: EpisodeReader, cand: str, ext: Mapping[str, Any]
-    ) -> None:
+    def _extraction(self, ep: OutputSink, reader: Citer, cand: str, ext: Mapping[str, Any]) -> None:
         out: list[dict[str, Any]] = []
 
         def add(kind: str, value: Any, items: Iterable[object], **extra: Any) -> None:
@@ -248,8 +247,8 @@ class PatentUnderTest(RuntimeUnderTest):
 
     def _family(
         self,
-        ep: Episode,
-        reader: EpisodeReader,
+        ep: OutputSink,
+        reader: Citer,
         name: str,
         fam: Mapping[str, Any],
         publications: Mapping[str, Mapping[str, Any]],
@@ -274,18 +273,43 @@ class PatentUnderTest(RuntimeUnderTest):
             ep.relate("family_member_of", f"pub:{member}", f"pub:{members[0]}", excerpt)
 
 
+def _key(item: object) -> str:
+    """A listed candidate: its ID, or an object naming it as ``key`` (or ``id``).
+
+    The portfolio's ``candidates`` are written either way; the portfolio kit reads a list
+    entry the same way.
+    """
+    if isinstance(item, Mapping):
+        return str(item.get("key", item.get("id")))
+    return str(item)
+
+
+def _named(item: Mapping[str, Any], *fields: str) -> str:
+    """A family's or publication's name: the first of ``fields`` it gives.
+
+    The schema leaves the naming field open: the offline model writes ``family`` and
+    ``id``, a live model also ``priority_number`` and ``number``. A family that names
+    itself by none of them is named by its first member.
+    """
+    for f in fields:
+        if item.get(f) not in (None, ""):
+            return str(item[f])
+    members = item.get("members") or ("",)
+    return str(members[0])
+
+
 def _known(value: Any, citations: list[dict[str, Any]]) -> dict[str, Any]:
     return {"value": value, "status": "known", "question": None, "citations": citations}
 
 
-def _cite(reader: EpisodeReader, item: object) -> dict[str, Any] | None:
+def _cite(reader: Citer, item: object) -> dict[str, Any] | None:
     """The citation of an artifact item's ``{file, quote}``; None when it quotes nothing."""
     if not isinstance(item, Mapping) or not item.get("file") or not item.get("quote"):
         return None
     return reader.cite(str(item["file"]), str(item["quote"]))
 
 
-def _cites(reader: EpisodeReader, items: Iterable[object]) -> list[dict[str, Any]]:
+def _cites(reader: Citer, items: Iterable[object]) -> list[dict[str, Any]]:
     """The citations of every item that quotes something."""
     return [c for c in (_cite(reader, i) for i in items) if c is not None]
 
@@ -317,7 +341,7 @@ def _instance_of(step: str) -> str:
     return "/".join(out)
 
 
-def _portfolio(view: LogView, episode: Episode) -> None:
+def _portfolio(view: LogView, episode: OutputSink) -> None:
     """The supervisor's outputs, when its candidates ran under it (ADR-P15 D7 S5).
 
     Counted from the runtime's own facts, as :func:`run_metrics` counts: ``review`` is
@@ -403,7 +427,7 @@ class PatentAgentUnderTest(PatentUnderTest):
     name = "patent_agent"
     agent = "patent_agent"
 
-    def portfolio(self, view: LogView, episode: Episode) -> None:
+    def portfolio(self, view: LogView, episode: OutputSink) -> None:
         """The decisions ``main`` made through ``commit_round``, when it decided any."""
         _agent_portfolio(view, episode)
 
@@ -420,7 +444,7 @@ def _turn_of(step: str) -> str:
     return "/".join(parts[:3])
 
 
-def _agent_portfolio(view: LogView, episode: Episode) -> None:
+def _agent_portfolio(view: LogView, episode: OutputSink) -> None:
     """The portfolio outputs of the agent-style patent agent, from the runtime's facts.
 
     The same four outputs as :func:`_portfolio`, mapped onto one actor, ``main``, because
