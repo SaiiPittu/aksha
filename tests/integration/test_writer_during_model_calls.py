@@ -96,8 +96,9 @@ def _model_step(events: tuple[Event, ...], run: str) -> tuple[Event, Event | Non
 
 def _start(runtime: RuntimeThread, gate: Gate) -> None:
     first = n.SendMessage(owner=OWNER, session=SESSION, text="Write a note", command_id="c-1")
-    assert runtime.submit(first).result(PROMPT_S).accepted
-    assert gate.entered.wait(PROMPT_S * 5), "the run never called its model"
+    # Setup: the first command also waits for startup, so it gets the startup allowance.
+    assert runtime.submit(first).result(HELD_S).accepted
+    assert gate.entered.wait(HELD_S), "the run never called its model"
 
 
 def _ended(runtime: RuntimeThread, run: str, timeout_s: float = HELD_S) -> Event:
@@ -185,7 +186,7 @@ def test_over_http_a_command_sent_mid_call_is_answered_not_timed_out(
                                 headers={"X-Aksha-User": OWNER},
                                 json={"text": "Write a note", "command_id": "h-1"})  # fmt: skip
             assert first.status_code == 200, first.text
-            assert gate.entered.wait(PROMPT_S * 5)
+            assert gate.entered.wait(HELD_S)
             time.sleep(1.2)  # the model call is now longer than COMMAND_TIMEOUT_S
             for owner, session, cid in ((OWNER, "S-0002", "h-2"), ("o2", SESSION, "h-3")):
                 r = client.post(f"/api/v1/sessions/{session}/messages",
@@ -245,11 +246,13 @@ def test_an_approved_correction_served_mid_step_is_applied_by_the_next_pass(
     for owner in (OWNER, "o2"):
         upload = n.UploadInputs(owner=owner, files={"notes.md": "SYN draft: old line\n"},
                                 command_id=f"up-{owner}")  # fmt: skip
-        assert runtime.submit(upload).result(PROMPT_S).accepted
+        # Setup, before any step waits: the first command also waits for startup, which
+        # loads every shipped agent, so it gets the startup allowance, not PROMPT_S.
+        assert runtime.submit(upload).result(HELD_S).accepted
     first = n.SendMessage(owner=OWNER, session=SESSION, text="Write a note", agent="scribe",
                           command_id="c-1")  # fmt: skip
-    assert runtime.submit(first).result(PROMPT_S).accepted
-    assert gate.entered.wait(PROMPT_S * 5), "the run never called its model"
+    assert runtime.submit(first).result(HELD_S).accepted
+    assert gate.entered.wait(HELD_S), "the run never called its model"
     for owner in (OWNER, "o2"):
         proposed = n.ProposeCorrection(owner=owner, target="input/notes.md",
                                        value="SYN draft: new line\n",
