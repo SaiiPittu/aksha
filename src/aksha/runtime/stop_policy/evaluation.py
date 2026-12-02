@@ -54,7 +54,13 @@ from aksha.runtime.inputs.types import INPUT_CONSUMED
 from aksha.runtime.interrupts.reducers import INTERRUPT_RAISED, INTERRUPT_VOIDED, pending_interrupts
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy import hold as holds
-from aksha.runtime.stop_policy.core import PERSON_INPUT, InterruptPolicy, TaskPolicy, run_ref
+from aksha.runtime.stop_policy.core import (
+    PERSON_INPUT,
+    REPLY,
+    InterruptPolicy,
+    TaskPolicy,
+    run_ref,
+)
 from aksha.runtime.stop_policy.errors import StopRefused
 from aksha.runtime.stop_policy.ports import StopPolicy
 from aksha.runtime.stop_policy.stack import controller_of, derive_stack
@@ -177,6 +183,7 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
         if verdict.facts:
             facts.extend(verdict.facts)
             working = with_facts(working, verdict.facts)
+        limited = ""
         if verdict.kind == "continue":  # step 5
             hit = _limit(stack, working, offer, verdict)
             if hit is not None:
@@ -187,6 +194,7 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
                     facts.extend(new.facts)
                     working = with_facts(working, new.facts)
                 policy, verdict = by, new
+                limited = new.code
         if verdict.kind == "pass":
             if level == 0:
                 raise StopRefused("evaluation_loop", "the Run policy passed")
@@ -198,7 +206,10 @@ def evaluate_stop(view: StopView, c: StopCandidate) -> StopDecision:
                 raise StopRefused("evaluation_loop", f"{policy.ref} popped no instance")
             kind: Popped = "done" if verdict.kind == "done" else "fail"
             pops.append((ref.instance, kind))
-            mark = NewEvent(STOP_DECIDED, {"pops": [[ref.instance, kind]]}, run=c.run)
+            popped: dict[str, Any] = {"pops": [[ref.instance, kind]]}
+            if limited:  # the limit that popped it, for the levels judged after (ADR-P32)
+                popped["limit"] = limited
+            mark = NewEvent(STOP_DECIDED, popped, run=c.run)
             working = with_facts(working, (mark,))
             if kind == "fail":  # never picked again in this evaluation (ADR-P15 S6, #95)
                 working = replace(working, failed=working.failed | {ref})
@@ -289,6 +300,8 @@ def _decide(
                 for i in waiting
                 if i.lane == "follow_up"
             )  # fmt: skip
+    if verdict.kind == "continue" and verdict.code == REPLY and deciding is not None:
+        record["reply"] = True  # a message to the person, not a finish: no veto (ADR-P32)
     if verdict.kind == "stop" and verdict.outcome is not None:
         record["outcome"] = verdict.outcome
     if verdict.kind == "hold":

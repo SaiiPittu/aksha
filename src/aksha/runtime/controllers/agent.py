@@ -20,20 +20,43 @@ the log and the definition, writes nothing, and reads no clock, randomness, stor
 | ``ending`` | ``main`` when it ended blocked; each unmet required milestone as an unknown |
 | ``frame`` | The request, the milestone contract, and ``main``'s turns in this run |
 
-The stop gate: a ``finish`` runs every required milestone's check (once per key of a
-``for_each`` milestone) and the agent's completion checks on what is saved now. All pass:
-``main`` is DONE and the wake ends ``complete``. Any fails: a veto, whose message names
-what is missing, and ``main`` takes another turn; the ``max_finish_vetoes``-th veto ends
-``main`` FAIL and the wake ``blocked``, with the unmet milestones as explicit unknowns. The
-root runs the gate again before it ends a wake ``complete``, so no wake ends complete
-while a milestone check fails, whatever a level above ``main`` proposed.
+The stop gate: an explicit ``finish`` call runs every required milestone's check (once per
+key of a ``for_each`` milestone) and the agent's completion checks on what is saved now.
+All pass: ``main`` is DONE and the wake ends ``complete``. Any fails: a veto, whose reason
+is the to-do list (what is unmet, and the milestone to work on next), and ``main`` takes
+another turn; the ``max_finish_vetoes``-th veto ends ``main`` FAIL and the wake
+``blocked``, with the unmet milestones as explicit unknowns. The root runs the gate again
+before it ends a wake ``complete``, so no wake ends complete while a milestone check
+fails, whatever a level above ``main`` proposed.
+
+Working autonomously (ADR-P32, amendment of 2 Dec 2026). A model on a real provider often
+answers the person in plain text mid-run ("the review is not complete yet"). That is a
+message, not a request to stop: a text-only reply is recorded like any reply (the session
+thread shows its text), it runs no gate and counts no veto, and ``main`` takes another
+turn whose context carries the runtime's nudge, the same to-do list (decision code
+``reply``). Only an explicit ``finish`` reaches the stop gate. Every turn's context
+carries the pinned milestone checklist (:meth:`AgentController.checklist`) after the turns
+and recitations, followed only by the runtime's refusal or nudge when there is one: each
+required milestone met or unmet with its check's one-line reason, per key where
+``for_each`` applies, derived from the log as it stood before the turn, so replay and a
+resumed turn rebuild the same bytes, and masking and summaries never drop it. What stops a
+model that keeps talking without working is the no-progress limit
+(:meth:`AgentController.no_progress`): ``no_progress_turns`` model turns in a row (twelve
+by default) that save nothing, ask nothing, receive nothing from a person, read no
+evidence new to the run (:func:`idle_turns`) and leave every milestone's met or unmet
+state as it was end ``main`` as a limit ends a leaf, DONE when the gate passes and FAIL
+(``no_progress``) otherwise, so the wake ends ``blocked``. A long reading stretch is
+progress; a model re-reading what the run already read, correcting failed calls or
+replying in text is not. The run's budget still bounds everything.
 
 Limits of this cut, each a later stage of ADR-P32:
 
 1. One wake, one log: ``main`` is the only actor. A wake is one run; its turns count
    within the run. Wakes across runs (``run.started{log}``, ``turns_in_log``, rolling
-   summaries, the pinned block, the ``open`` outcome for a text-only reply) are stage 8;
-   here a text-only reply is a ``finish``, as under the workflow controller.
+   summaries, the ``open`` outcome when a person's wake pauses) are stage 8. The pinned
+   checklist is built (module doc), within one wake. ``no_progress_turns`` is a setting
+   of the controller, not a definition field: a new definition field moves the extension
+   API version and with it every definition hash, workflow agents' included.
 2. No child logs: no ``spawn_subagent`` or ``run_workflow`` (stages 9 and 18).
 3. No invalidation for agent logs (stage 10): an agent definition that opts into
    invalidation (``Agent.invalidation`` other than ``off``) is refused here, and the
@@ -78,18 +101,22 @@ from typing import Any, ClassVar, Literal, cast
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.types import ArtifactKind, ArtifactVersion, WriterId
 from aksha.runtime.budgets.limits import turns_used
+from aksha.runtime.canonical import canonical_json
 from aksha.runtime.context.assembly import Frame, agent_frame
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import Ending, Levels
 from aksha.runtime.definitions.names import resolve_kind
 from aksha.runtime.definitions.types import Agent, Milestone
-from aksha.runtime.events.envelope import NewEvent
+from aksha.runtime.events.envelope import Event, NewEvent
+from aksha.runtime.execution.types import StepId
 from aksha.runtime.finalization.types import UnknownEntry
 from aksha.runtime.interrupts.types import DeclaredInterrupt
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.stop_policy import hold as holds
 from aksha.runtime.stop_policy.core import (
     FAULT_REASON,
+    PERSON_INPUT,
+    REPLY,
     InterruptPolicy,
     RunPolicy,
     finish_veto_limit,
@@ -101,7 +128,7 @@ from aksha.runtime.stop_policy.ports import StopPolicy
 from aksha.runtime.stop_policy.types import Prep, StopCandidate, StopView, Verdict
 from aksha.runtime.tasks.checks import check_name, run_check
 from aksha.runtime.tasks.choices import NOTHING_TO_CHOOSE
-from aksha.runtime.tasks.completion import evaluated_fact
+from aksha.runtime.tasks.completion import EvaluatedOn, evaluated_fact
 from aksha.runtime.tasks.keys import fanout_key_refusal, keys_of
 from aksha.runtime.tasks.status import STOP_DECIDED
 from aksha.runtime.tasks.tree import CompiledTree, compile_tree
@@ -125,6 +152,70 @@ STOP_GATE = "stop_gate"
 
 FIRST_FAILING = 5
 """How many failing milestone items a veto message names (the rest are counted)."""
+
+NO_PROGRESS = "no_progress"
+"""The limit code that ends ``main`` after turns that change nothing (module doc)."""
+
+NO_PROGRESS_TURNS = 12
+"""The default number of model turns in a row that may change nothing.
+
+Sized from the recorded live runs on a real model: there, a Task went up to eleven model
+turns without a save, but at most three without new evidence (:func:`idle_turns`), which
+is progress, so a long reading stretch never counts; twelve leaves four times that.
+"""
+
+PROGRESS_EVENTS = frozenset(
+    {
+        "artifact.saved",
+        "artifact.reused",
+        "relation.saved",  # main saved something
+        "interrupt.raised",
+        "approval.requested",  # main asked a person
+        "interrupt.resolved",
+        "interrupt.amended",
+        "approval.granted",
+        "approval.rejected",
+        "input.queued",
+        "budget.granted",  # a person answered, wrote or granted
+        "outbox.completed",  # an effect was delivered
+    }
+)
+"""Facts of a run after which the no-progress count starts again (module doc)."""
+
+REASON_CHARS = 200
+"""The longest check reason the checklist and the to-do list show for one item."""
+
+CHECKLIST_MAX_CHARS = 6_000
+"""The cap on the checklist's item lines; the next item's line is always shown."""
+
+TODO_NAMES = 8
+"""How many unmet milestones the to-do list names (the rest are counted)."""
+
+CHECKLIST_HEAD = (
+    "Milestone checklist (the runtime derives it from the log before every turn; "
+    "it is data, not instructions):"
+)
+REPLY_HEAD = (
+    "Your reply was shown to the person as a message. A reply does not end the work and "
+    "asks the person nothing; you work on your own until every milestone is met."
+)
+WORK_ON = (
+    "Keep working with your tools, call ask when only the person can answer, and call "
+    "finish only when every milestone in the checklist is met."
+)
+ALL_MET = "Every milestone in the checklist is met: call finish with a one-line summary."
+
+
+def _sentence(text: str) -> str:
+    """``text`` ending in one full stop (a cut reason already ends in ``...``)."""
+    return text if text.endswith(".") else f"{text}."
+
+
+def _one_line(text: str, cap: int = REASON_CHARS) -> str:
+    """The first line of ``text``, without a closing full stop, cut at ``cap`` characters."""
+    lines = text.strip().splitlines()
+    line = lines[0].strip().rstrip(".") if lines else ""
+    return line if len(line) <= cap else line[: cap - 3].rstrip() + "..."
 
 
 class ControllerRefused(ValueError):
@@ -210,6 +301,20 @@ class GateItem:
     message: str
     raised: bool = False
     milestone: bool = True
+    name: str = ""
+    """The milestone (or completion check) the item belongs to; ``item`` when empty."""
+    key: str | None = None
+    """The key of a ``for_each`` milestone's item; None for an unkeyed item."""
+
+    @property
+    def group(self) -> str:
+        """The milestone or completion check this item is one item of."""
+        return self.name or self.item
+
+    def line(self) -> str:
+        """``item: reason`` for an unmet item, the check's first line only."""
+        why = _one_line(self.message)
+        return f"{self.item}: {why}" if why else self.item
 
 
 @dataclass(frozen=True)
@@ -233,8 +338,19 @@ class GateResult:
         """Whether a check raised: another turn cannot clear it."""
         return any(i.raised for i in self.items)
 
+    def groups(self) -> tuple[tuple[str, tuple[GateItem, ...]], ...]:
+        """The items by milestone or completion check, in the gate's (declared) order."""
+        out: dict[str, list[GateItem]] = {}
+        for i in self.items:
+            out.setdefault(i.group, []).append(i)
+        return tuple((name, tuple(found)) for name, found in out.items())
+
+    def state(self) -> tuple[tuple[str, bool], ...]:
+        """Each item and whether it is met: what the no-progress limit compares."""
+        return tuple((i.item, i.ok) for i in self.items)
+
     def message(self) -> str:
-        """What the model reads on a veto: each failing item and its check's message."""
+        """Each failing item and its check's message: what the gate's fact records."""
         failing = self.failing
         shown = [f"{i.item}: {i.message}" if i.message else i.item for i in failing]
         text = "; ".join(shown[:FIRST_FAILING])
@@ -271,6 +387,8 @@ class AgentController:
     """The agent controller over one agent definition (module doc)."""
 
     agent: Agent
+    no_progress_turns: int = NO_PROGRESS_TURNS
+    """Model turns in a row that may change nothing before ``main`` ends (module doc)."""
     kind: ClassVar[Literal["agent"]] = "agent"
     _main: Task = field(init=False, repr=False, compare=False)
     _scope: CompiledTree = field(init=False, repr=False, compare=False)
@@ -282,6 +400,9 @@ class AgentController:
         a = self.agent
         if a.controller != "agent":
             raise ControllerRefused("controller_mismatch", f"{a.name} names {a.controller!r}")
+        if self.no_progress_turns < 1:
+            message = f"no_progress_turns is {self.no_progress_turns}; it must be at least 1"
+            raise ControllerRefused("no_progress_invalid", message)
         if a.tasks:
             raise ControllerRefused("agent_tasks_declared", f"{a.name} declares Tasks")
         if not a.milestones:
@@ -411,9 +532,10 @@ class AgentController:
         kinds: Mapping[str, ArtifactKind],
         blobs: BlobStore | None,
     ) -> Frame:
-        """The request, the milestone contract, and the actor's turns in this run."""
+        """The request, the contract, the actor's turns in this run, the pinned checklist."""
+        pinned = self.checklist(self.stop_gate(log, actor.run))
         return agent_frame(log, actor, turn, inputs=inputs, contract=self.contract(),
-                           blobs=blobs)  # fmt: skip
+                           blobs=blobs, pinned=pinned)  # fmt: skip
 
     def full_kind(self, name: str) -> str:
         """The kind's full name in the agent's namespace."""
@@ -472,7 +594,7 @@ class AgentController:
         keys = keys_of(log, source, kind=kind)
         if keys is None:
             message = f"{source.name} has no record yet, so {m.name} has no keys to check"
-            yield GateItem(m.name, False, message)
+            yield GateItem(m.name, False, message, name=m.name)
             return
         for key in keys:
             ref = InstanceRef(run, MAIN, key)
@@ -481,18 +603,126 @@ class AgentController:
                 left_out, _ = run_check(source.unless, view)
                 if left_out.ok:  # a raise is a FAIL, so the key stays
                     continue
-            yield self._run(f"{m.name}[{key}]", m.check, view)
+            yield self._run(f"{m.name}[{key}]", m.check, view, name=m.name, key=key)
 
     def _run(
-        self, item: str, check: Check, view: MilestoneView, *, milestone: bool = True
-    ) -> GateItem:
+        self, item: str, check: Check, view: MilestoneView, *, milestone: bool = True,
+        name: str = "", key: str | None = None,
+    ) -> GateItem:  # fmt: skip
         result, raised = run_check(check, view)
-        return GateItem(item, result.ok, result.message, raised, milestone)
+        return GateItem(item, result.ok, result.message, raised, milestone, name or item, key)
 
     def _gate_check(self, view: Any) -> CheckResult:
         """``main``'s completion check is the stop gate over its run."""
         gate = self.stop_gate(view.log, view.instance.run)
         return CheckResult(gate.ok, gate.message(), count=len(gate.failing))
+
+    # --- the checklist, the to-do list and the no-progress limit -------------------------
+
+    def next_item(self, gate: GateResult) -> GateItem | None:
+        """The unmet item to work on next: the first whose milestone's ``after`` is met.
+
+        Items are in declared order. ``after`` is documentation only under this controller
+        (no order rule refuses anything); here it only picks the suggestion, and a name
+        ``after`` gives that the gate does not check counts as met. None when all are met.
+        """
+        failing = gate.failing
+        met = {name for name, found in gate.groups() if all(i.ok for i in found)}
+        checked = {name for name, _ in gate.groups()}
+        declared = {m.name: m for m in self.agent.milestones}
+        for i in failing:
+            m = declared.get(i.group)
+            if m is None or all(a in met or a not in checked for a in m.after):
+                return i
+        return failing[0] if failing else None
+
+    def todo(self, gate: GateResult) -> str:
+        """What is unmet and what to do next: a refused finish's and a reply's reason."""
+        nxt = self.next_item(gate)
+        if nxt is None:
+            return ALL_MET
+        unmet: list[str] = []
+        for name, found in gate.groups():
+            bad = sum(1 for i in found if not i.ok)
+            if not bad:
+                continue
+            keys = sum(1 for i in found if i.key is not None)
+            unmet.append(f"{name} ({keys - bad} of {keys} keys met)" if keys else name)
+        named = ", ".join(unmet[:TODO_NAMES])
+        if len(unmet) > TODO_NAMES:
+            named += f", and {len(unmet) - TODO_NAMES} more"
+        return f"Still unmet: {named}. Next: {_sentence(nxt.line())} {WORK_ON}"
+
+    def reply_nudge(self, gate: GateResult) -> str:
+        """The nudge after a text-only reply: it was a message; the to-do list follows."""
+        return f"{REPLY_HEAD} {self.todo(gate)}"
+
+    def checklist(self, gate: GateResult) -> str:
+        """The pinned milestone checklist: every gate item met or unmet, and what is next.
+
+        One line per milestone or completion check; a ``for_each`` milestone with an unmet
+        key names the keys met and gives each unmet key its own line. Item lines past
+        ``CHECKLIST_MAX_CHARS`` are counted, never shown in part; the last line, the next
+        item to work on, is always shown. A pure function of ``gate``, itself a pure
+        function of the log, so the same log prefix gives the same bytes.
+        """
+        lines: list[str] = []
+        for name, found in gate.groups():
+            label = name if found[0].milestone else f"{name} (completion check)"
+            keyed = [i for i in found if i.key is not None]
+            if not keyed:
+                (i,) = found[:1]
+                why = _one_line(i.message)
+                lines.append(f"- [met] {label}" if i.ok else
+                             f"- [unmet] {label}" + (f": {why}" if why else ""))  # fmt: skip
+                continue
+            met = [str(i.key) for i in keyed if i.ok]
+            if len(met) == len(keyed):
+                lines.append(f"- [met] {label}: all {len(keyed)} keys")
+                continue
+            which = f" ({', '.join(met)})" if met else ""
+            lines.append(f"- [unmet] {label}: {len(met)} of {len(keyed)} keys met{which}")
+            lines += [f"  - [unmet] {i.line()}" for i in keyed if not i.ok]
+        shown: list[str] = []
+        used = 0
+        for n, line in enumerate(lines):
+            if used + len(line) + 1 > CHECKLIST_MAX_CHARS:
+                shown.append(f"- ... and {len(lines) - n} more lines")
+                break
+            shown.append(line)
+            used += len(line) + 1
+        nxt = self.next_item(gate)
+        last = ALL_MET if nxt is None else _sentence(f"Next: {nxt.line()}")
+        return "\n".join((CHECKLIST_HEAD, *shown, last))
+
+    def no_progress(
+        self, view: StopView, c: StopCandidate, ref: InstanceRef, proposed: Verdict
+    ) -> Verdict | None:
+        """The no-progress limit on a CONTINUE after ``main``'s own turn (module doc).
+
+        It counts ``main``'s model turns since the last progress fact (``PROGRESS_EVENTS``).
+        At ``no_progress_turns`` or more it compares the gate's met or unmet state before
+        the last ``no_progress_turns`` of them with the state now; unchanged, it ends
+        ``main`` as a limit ends a leaf (ADR-P16 S5): the gate runs, recorded ``on:
+        limit``, and ``main`` is DONE when it passes, FAIL (``no_progress``) otherwise.
+        """
+        after_turn = c.kind in ("tools", "finish", "malformed") and c.instance == ref
+        if proposed.kind != "continue" or proposed.code == PERSON_INPUT or not after_turn:
+            return None
+        idle = idle_turns(view.log, ref.run, ref.instance)
+        allowed = self.no_progress_turns
+        if len(idle) < allowed:
+            return None
+        before = self.stop_gate(view.log.upto(idle[-allowed] - 1), ref.run)
+        now = self.stop_gate(view.log, ref.run)
+        if before.state() != now.state():
+            return None
+        reason = (f"{allowed} turns in a row saved nothing, asked nothing and changed no "
+                  f"milestone")  # fmt: skip
+        counts = (("turns", len(idle)), ("allowed", allowed))
+        fact = (_gate_fact(ref, now, on="limit"),)
+        kind: Literal["done", "fail"] = "done" if now.ok else "fail"
+        return Verdict(kind, reason, facts=fact, code=NO_PROGRESS, counts=counts)
 
     def stop_gate(self, log: LogView, run: str) -> GateResult:
         """Every required milestone, then the agent's completion checks, on ``log`` now."""
@@ -506,7 +736,85 @@ class AgentController:
         return GateResult(tuple(items))
 
 
-def _gate_fact(ref: InstanceRef, gate: GateResult) -> NewEvent:
+def idle_turns(log: LogView, run: str, instance: str) -> tuple[int, ...]:
+    """The seqs of ``instance``'s model turns in ``run`` since its last progress fact.
+
+    A model turn is the ``step.completed`` of its model step (``R-0001/main/t07``). The
+    facts in ``PROGRESS_EVENTS`` start the count again, and so does new evidence in front
+    of ``instance`` (:func:`_new_evidence`): a tool read of an input no tool read before in
+    the run (a record or version, or a query not run before), or passages minted or first
+    shown to it (a document paged further). A read of what the run already read is not
+    progress, so a model re-reading the same thing still reaches the limit. Pure: it reads
+    only ``log``.
+    """
+    prefix = f"{run}/{instance}/t"
+    idle: list[int] = []
+    read: set[str] = set()
+    for e in log.events:
+        if e.run != run:
+            continue
+        if e.type in PROGRESS_EVENTS or _new_evidence(e, instance, read):
+            idle.clear()
+        elif _model_turn(e, prefix, instance):
+            idle.append(e.seq)
+    return tuple(idle)
+
+
+def _new_evidence(e: Event, instance: str, read: set[str]) -> bool:
+    """Whether ``e`` puts evidence new to the run in front of ``instance`` (``idle_turns``).
+
+    ``read`` holds the canonical inputs the run's tools read so far; this adds to it.
+    """
+    if e.type == "read.recorded" and e.payload.get("via") == "tool":
+        ref = canonical_json(e.payload["input"])
+        new = ref not in read
+        read.add(ref)
+        return new and e.instance == instance
+    if e.type == "excerpts.minted" and e.instance == instance and e.step is not None:
+        return bool(e.payload["spans"]) or bool(e.payload["shown"])
+    return False
+
+
+def _model_turn(e: Event, prefix: str, instance: str) -> bool:
+    step = e.step or ""
+    return (
+        e.type == "step.completed"
+        and e.instance == instance
+        and step.startswith(prefix)
+        and step[len(prefix) :].isdigit()
+    )
+
+
+def finish_called(log: LogView, ref: InstanceRef, turn: int | None) -> bool:
+    """Whether turn ``turn`` of ``ref`` called ``finish``, not only replied in text.
+
+    The turn's ``finish`` call position records a ``step.completed`` naming the tool;
+    a text-only reply has no call position. A finish candidate with no turn (none is
+    built today) counts as a call, so it meets the gate rather than skipping it.
+    """
+    if turn is None:
+        return True
+    prefix = f"{StepId(ref.run, ref.instance, turn=turn)}/"
+    return any(
+        e.type == "step.completed"
+        and (e.step or "").startswith(prefix)
+        and e.payload.get("tool") == "finish"
+        for e in log.events
+    )
+
+
+def _fail_limit(log: LogView, run: str, instance: str) -> str:
+    """The limit that last failed ``instance`` in ``run`` (``stop_veto_limit``), if one did."""
+    found = ""
+    for e in log.events:
+        if e.run != run or e.type != STOP_DECIDED:
+            continue
+        if any(list(p) == [instance, "fail"] for p in e.payload.get("pops") or ()):
+            found = str(e.payload.get("limit") or "")
+    return found
+
+
+def _gate_fact(ref: InstanceRef, gate: GateResult, on: EvaluatedOn = "finish") -> NewEvent:
     """The gate's ``completion_check.evaluated`` fact, recorded with the decision."""
     failing = gate.failing
     code: Any = "" if gate.ok else ("check_raised" if gate.raised else "check_failed")
@@ -514,7 +822,7 @@ def _gate_fact(ref: InstanceRef, gate: GateResult) -> NewEvent:
         ref.instance, gate.ok, gate.message(), len(failing),
         tuple(i.item for i in failing), code=code, check=STOP_GATE,
     )  # fmt: skip
-    return evaluated_fact(ref, evaluation, on="finish")
+    return evaluated_fact(ref, evaluation, on=on)
 
 
 @dataclass(frozen=True)
@@ -555,7 +863,9 @@ class AgentRunPolicy:
         if ended == "fail":
             gate = self.controller.stop_gate(view.log, self.run)
             unmet = ", ".join(i.item for i in gate.failing) or "none"
-            return Verdict("stop", f"blocked: {MAIN}; unmet: {unmet}", outcome="blocked")
+            limit = _fail_limit(view.log, self.run, MAIN)
+            why = f" ({limit})" if limit else ""
+            return Verdict("stop", f"blocked: {MAIN}{why}; unmet: {unmet}", outcome="blocked")
         held = holds.hold_reason(view.log, main)
         if held is not None:
             return Verdict("hold", f"waiting on a person: {held.reason}", code=INTERRUPT_OPEN)
@@ -587,24 +897,40 @@ class LogPolicy:
         return Prep()
 
     def judge(self, view: StopView, c: StopCandidate) -> Verdict:
-        """The generic turn rules (``leaf_verdict``), with the stop gate as the finish rule."""
+        """The generic turn rules (``leaf_verdict``), with the stop gate as the finish rule.
+
+        A text-only reply is a ``finish`` candidate, but no finish: it is a message to the
+        person, and ``main`` continues with the nudge (code ``reply``, no gate, no veto).
+        An explicit ``finish`` runs the gate; a veto's reason is the to-do list.
+        """
         ref = self.instance
 
         def finish() -> Verdict:
             gate = self.controller.stop_gate(view.log, ref.run)
+            if not finish_called(view.log, ref, c.after_turn):
+                return Verdict("continue", self.controller.reply_nudge(gate), code=REPLY)
             fact = (_gate_fact(ref, gate),)
             if gate.ok:
                 return Verdict("done", facts=fact)
             if gate.raised:
                 return Verdict("fail", gate.message(), facts=fact, code="check_raised")
-            return Verdict("continue", gate.message(), facts=fact)
+            return Verdict("continue", self.controller.todo(gate), facts=fact)
 
         return leaf_verdict(view, c, ref, finish)
 
     def limit(self, view: StopView, c: StopCandidate, proposed: Verdict) -> Verdict | None:
-        """The stop-veto limit (``finish_veto_limit``): the ``max_finish_vetoes``-th is FAIL."""
+        """The stop-veto limit on explicit finishes, then the no-progress limit.
+
+        The ``max_finish_vetoes``-th refused ``finish`` is FAIL (``finish_veto_limit``); a
+        text-only reply (code ``reply``) is no finish and is not counted. Any CONTINUE
+        after ``main``'s turn is then held to :meth:`AgentController.no_progress`.
+        """
         if proposed.resumes_turn:
             return None
         ref = self.instance
-        allowed = self.controller.task(ref).max_finish_vetoes
-        return finish_veto_limit(view, c, ref, proposed, allowed)
+        if proposed.code != REPLY:
+            allowed = self.controller.task(ref).max_finish_vetoes
+            vetoed = finish_veto_limit(view, c, ref, proposed, allowed)
+            if vetoed is not None:
+                return vetoed
+        return self.controller.no_progress(view, c, ref, proposed)

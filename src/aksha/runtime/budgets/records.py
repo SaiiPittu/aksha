@@ -91,6 +91,8 @@ def is_veto(e: Event) -> bool:
         return False
     if e.payload.get("inputs"):  # a person's pending input turned the finish (ADR-P27 D4)
         return False
+    if e.payload.get("reply"):  # a text-only reply read as a message, not a finish (ADR-P32)
+        return False
     if _verdict(e) != "continue":
         return False
     of = e.payload.get("candidate_instance")

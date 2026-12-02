@@ -636,6 +636,6 @@ R-0001 research_agent ended complete
 
 ```console
 $ aksha verify
-chain ok: 397 events, head sha256:602c7d714136a91bfecfebc5124e22938bb8039425feb77c72ef6f1799a08ae2
+chain ok: 397 events, head sha256:f7677ed32ac44f2aa2393ced710f20eda03266265dd1d38207f5859c41a83ab9
 (exit code 0)
 ```

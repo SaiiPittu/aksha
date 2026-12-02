@@ -53,9 +53,11 @@ from tests.support.steps import Crash
 def make(tmp_path: Path) -> Iterator[Any]:
     benches: list[AgentBench] = []
 
-    def build(model: Any | None = None, *, start: bool = True) -> AgentBench:
+    def build(model: Any | None = None, *, start: bool = True, reads: bool = False) -> AgentBench:
         n = len(benches)
         folder = copy_toy_agent(tmp_path / f"plugins-{n}")
+        if reads:
+            _add_look_tool(folder)
         b = AgentBench(tmp_path / f"aksha-{n}.sqlite", folder, model)
         if start:
             b.start()
@@ -66,6 +68,32 @@ def make(tmp_path: Path) -> Iterator[Any]:
     for b in benches:
         _never_complete_with_a_failing_gate(b)
         b.close()
+
+
+LOOK_TOOL = """
+
+def _look(ctx: Any, args: Mapping[str, Any]) -> ToolOutcome:
+    \"\"\"Read one synthetic record: its text, and the read as lineage.\"\"\"
+    rid = str(args["id"])
+    read = InputRef("record", f"notes/{rid}", "v1")
+    return ToolOutcome(Ok({"text": f"record {rid}"}, reads=(read,)))
+
+
+LOOK = ToolSpec("look", "toy_agent", "read", "Read one record.",
+                {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]})
+"""
+
+
+def _add_look_tool(folder: Path) -> None:
+    """Give the copied toy a read tool, ``look``, whose result records a tool read."""
+    path = folder / "agent.py"
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("    EffectSpec,\n", "    EffectSpec,\n    InputRef,\n", 1)
+    text = text.replace("\nAGENT = Agent(", LOOK_TOOL + "\nAGENT = Agent(", 1)
+    tools = 'tools=(ToolDecl(PUBLISH, _never), ToolUse("save_artifact")),'
+    assert tools in text
+    text = text.replace(tools, tools[:-2] + ", ToolDecl(LOOK, _look)),", 1)
+    path.write_text(text, encoding="utf-8")
 
 
 def _never_complete_with_a_failing_gate(b: AgentBench) -> None:
@@ -180,15 +208,338 @@ def test_a_finish_with_a_persons_input_pending_takes_another_turn_and_is_no_veto
     assert len(b.events("completion_check.evaluated")) == 3
 
 
-def test_text_only_replies_are_finishes_and_hit_the_same_gate(make: Any) -> None:
-    model = Recorder([GenerationResult("All done.", (), "text")] * 3)
+class Chatty:
+    """The toy's own fake model, replying in plain text at the given turns instead.
+
+    A model on a real provider often answers the person mid-run ("the summary is not done
+    yet") without calling a tool; at every other turn this one does the toy's work.
+    """
+
+    def __init__(self, inner: Any, text_at: set[str], text: str = "Not done yet.") -> None:
+        self.inner, self.text_at, self.text = inner, text_at, text
+        self.model_class = inner.model_class
+        self.capabilities = inner.capabilities
+        self.requests: list[GenerationRequest] = []
+
+    def generate(self, request: GenerationRequest) -> GenerationResult:
+        self.requests.append(request)
+        if request.step_id in self.text_at:
+            return GenerationResult(self.text, (), "text")
+        result: GenerationResult = self.inner.generate(request)
+        return result
+
+
+def _users(request: GenerationRequest) -> list[str]:
+    return [m.text or "" for m in request.messages if m.role == "user"]
+
+
+def _decision_after(b: AgentBench, turn: int) -> dict[str, Any]:
+    (found,) = [dict(e.payload) for e in b.events("stop.decided")
+                if e.payload.get("after_turn") == turn]  # fmt: skip
+    return found
+
+
+def test_text_only_replies_are_messages_and_the_run_still_completes(make: Any) -> None:
+    """Three plain-text replies after the person answers: no gate, no veto, run complete.
+
+    The live failure of 1 Dec 2026: a model answered the person in text mid-run, each
+    reply was read as a finish, refused, and the third refusal ended the wake blocked.
+    Making a text-only reply a finish again fails this test.
+    """
+    b = make(start=False)
+    b.model = Chatty(toy_fake(b.folder), {step(2), step(3), step(4)})
+    b.setup = b._setup(b.store)
+    b.start()
+    _run_to_end(b)
+    assert b.ended()["outcome"] == "complete"
+    for turn in (2, 3, 4):
+        d = _decision_after(b, turn)
+        assert (d["candidate"], d["verdict"], d.get("reply")) == ("finish", "continue", True)
+        assert "limit" not in d
+        assert d["reason"].startswith("Your reply was shown to the person as a message.")
+        assert "Still unmet: lines (0 of 2 keys met), summary, summary_saved." in d["reason"]
+        assert "Next: lines[n1]: save one line for note n1." in d["reason"]
+        # The reply is recorded like any reply: the session thread shows its text.
+        assert b.completed(step(turn))["value"]["result"]["text"] == "Not done yet."
+    # Only the explicit finish ran the gate, once, and passed.
+    gates = [e.payload for e in b.events("completion_check.evaluated")]
+    assert [(g["on"], g["ok"]) for g in gates] == [("finish", True)]
+    # The next turn reads the nudge as it was recorded, not as a refused finish.
+    nudged = _users(b.model.requests[2])  # the request of turn 3, after turn 2's reply
+    assert nudged[-1] == _decision_after(b, 2)["reason"]
+    assert not any(u.startswith("The runtime did not accept your finish") for u in nudged)
+
+
+def test_a_reply_is_no_veto_so_explicit_finishes_keep_their_own_limit(make: Any) -> None:
+    """Replies are not counted; the third refused ``finish`` still ends ``main``."""
+    text = GenerationResult("Working on it.", (), "text")
+    finish = _reply(_call("finish", summary="done"))
+    model = Recorder([text, finish, text, text, finish, text, finish])
     b = make(model)
     assert b.drive().outcome == "blocked"
-    gates = [e.payload for e in b.events("completion_check.evaluated")]
-    assert [(g["check"], g["ok"]) for g in gates] == [("stop_gate", False)] * 3
-    finishes = [e.payload for e in b.events("stop.decided") if e.payload["candidate"] == "finish"]
-    assert [f["verdict"] for f in finishes] == ["continue", "continue", "stop"]
-    assert finishes[-1]["limit"] == "stop_veto_limit"
+    decided = [e.payload for e in b.events("stop.decided") if e.payload["candidate"] == "finish"]
+    assert [bool(d.get("reply")) for d in decided] == [True, False, True, True, False, True,
+                                                       False]  # fmt: skip
+    assert decided[-1]["limit"] == "stop_veto_limit"
+    assert decided[-1]["counts"] == {"allowed": 3, "vetoes": 3}
+    assert b.ended()["reason"].startswith("blocked: main (stop_veto_limit); unmet: lines[n1]")
+
+
+def test_a_refused_finish_returns_the_todo_list(make: Any) -> None:
+    """The veto's reason and the next context name what is unmet and what to do next."""
+    line = _call("save_artifact", kind="line", key="n1", content={"line": "note n1"})
+    model = Recorder([_reply(line, _call("finish", 2, summary="done")),
+                      _reply(_call("finish", summary="done"))] * 2)  # fmt: skip
+    b = make(model)
+    b.drive()
+    reason = _decision_after(b, 1)["reason"]
+    assert reason.startswith(
+        "Still unmet: lines (1 of 2 keys met), summary, tone, summary_saved. "
+        "Next: lines[n2]: save one line for note n2. Keep working with your tools"
+    )
+    assert reason.endswith("call finish only when every milestone in the checklist is met.")
+    tail = _users(model.requests[1])
+    assert tail[-1] == f"The runtime did not accept your finish: {reason}"
+
+
+def test_the_checklist_is_pinned_in_every_turn_and_rederives_from_the_log(make: Any) -> None:
+    """Every request ends with the checklist the log prefix gives; a changed one is caught."""
+    b = make(start=False)
+    b.model = Chatty(toy_fake(b.folder), {step(2)})
+    b.setup = b._setup(b.store)
+    b.start()
+    _run_to_end(b)
+    view = b.view()
+    for request in b.model.requests:
+        (started,) = [e for e in view.events
+                      if e.type == "step.started" and e.step == request.step_id]  # fmt: skip
+        before = view.upto(started.seq - 1)
+        expected = b.controller.checklist(b.controller.stop_gate(before, RUN))
+        pinned = [u for u in _users(request) if u.startswith(agent_module.CHECKLIST_HEAD)]
+        assert pinned == [expected], request.step_id
+    first, last = (_users(r) for r in (b.model.requests[0], b.model.requests[-1]))
+    assert first[-1] == (
+        f"{agent_module.CHECKLIST_HEAD}\n"
+        "- [unmet] lines: 0 of 2 keys met\n"
+        "  - [unmet] lines[n1]: save one line for note n1\n"
+        "  - [unmet] lines[n2]: save one line for note n2\n"
+        "- [unmet] summary: save the summary\n"
+        "- [unmet] tone: ask the person to choose a tone\n"
+        "- [unmet] summary_saved (completion check): save the summary\n"
+        "Next: lines[n1]: save one line for note n1."
+    )
+    assert last[-1].endswith(agent_module.ALL_MET)
+    assert "- [met] lines: all 2 keys" in last[-1]
+    # Replay: every recorded decision re-derives, and a resumed turn rebuilds the same
+    # context bytes (the recorded args_hash), because the checklist is read from the log.
+    assert [r.walk for r in rederive_decisions(b.setup, RUN) if not r.same] == []
+
+
+def test_masking_never_drops_the_checklist(make: Any) -> None:
+    """With masking forced on every turn, the checklist is still each request's tail."""
+    from aksha.runtime.context.types import ContextPolicy
+
+    policy = ContextPolicy(high_water_chars=1, low_water_chars=1, keep_recent_pairs=0,
+                           summary=None)  # fmt: skip
+    saves = [_call("save_artifact", n, kind="line", key=k, content={"line": f"note {k}"})
+             for n, k in ((1, "n1"), (2, "n2"))]  # fmt: skip
+    summary = _call("save_artifact", 3, kind="summary", content={"text": "note n1; note n2"})
+    publish = _call("publish", 4, text="note n1; note n2")
+    model = Recorder([_reply(_call("ask", question="Which tone?")),
+                      _reply(*saves, summary, publish), _reply(publish),
+                      _reply(_call("finish", summary="done"))])  # fmt: skip
+    b = make(model, start=False)
+    b.setup = replace(b.setup, context_policy=policy)
+    b.start()
+    _run_to_end(b)
+    masked = [e for e in b.events("step.started") if e.payload.get("masked")]
+    assert masked  # the policy did mask
+    for request in model.requests:
+        assert _users(request)[-1].startswith(agent_module.CHECKLIST_HEAD), request.step_id
+    assert _users(model.requests[-1])[-1].endswith(agent_module.ALL_MET)
+
+
+def test_a_resumed_turn_rebuilds_the_same_checklist(make: Any) -> None:
+    """A crash inside a model step: the resumed request hashes as recorded (no mismatch)."""
+    clean = make()
+    _run_to_end(clean)
+    b = make(CrashOnce(Chatty(toy_fake(clean.folder), {step(2)}), step(3)))
+    assert b.drive().state == "held"
+    b.answer_tone("plain")
+    with pytest.raises(Crash):
+        b.drive()
+    b.restart()
+    b.resume()
+    assert b.drive().state == "held"
+    b.approve_open()
+    b.drive()
+    assert b.ended()["outcome"] == "complete"
+    assert not [e for e in b.events("step.failed") if e.payload.get("code") == "step_mismatch"]
+
+
+# --- the no-progress limit ----------------------------------------------------------------
+
+
+N = agent_module.NO_PROGRESS_TURNS
+
+
+def _big(b: AgentBench) -> None:
+    b.start(budget={"model_turns": 40, "tool_calls": 40, "active_ms": 600_000})
+
+
+def test_the_no_progress_limit_ends_a_model_that_only_talks(make: Any) -> None:
+    """N text-only turns in a row change nothing: ``main`` FAIL, the wake blocked."""
+    b = make(Recorder([GenerationResult("Still thinking.", (), "text")] * 20), start=False)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert last["after_turn"] == N == 12
+    assert (last["limit"], last["counts"]) == ("no_progress", {"allowed": N, "turns": N})
+    assert b.ended()["reason"].startswith("blocked: main (no_progress); unmet: lines[n1]")
+    (gate,) = [e.payload for e in b.events("completion_check.evaluated")]
+    assert (gate["on"], gate["ok"]) == ("limit", False)
+    assert {u["key"] for u in b.ended()["unknowns"]} >= {"lines[n1]", "summary", "tone"}
+
+
+def test_the_no_progress_limit_counts_tool_turns_that_change_nothing(make: Any) -> None:
+    """A model looping on a refused save is stuck too; a save starts the count again."""
+    bad = _reply(_call("save_artifact", kind="nope", content={}))
+    good = _reply(_call("save_artifact", 2, kind="line", key="n1", content={"line": "x"}))
+    b = make(Recorder([bad] * 5 + [good] + [bad] * 20), start=False)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert (last["after_turn"], last["limit"]) == (6 + N, "no_progress")
+
+
+def test_a_save_that_changes_no_milestone_still_starts_the_count_again(make: Any) -> None:
+    """Progress is a save, an ask or a person's input, not only a milestone turning met."""
+    text = GenerationResult("Working.", (), "text")
+
+    def line(n: int, said: str) -> GenerationResult:
+        return _reply(_call("save_artifact", n, kind="line", key="n1", content={"line": said}))
+
+    b = make(Recorder([line(1, "a")] + [text] * 7 + [line(2, "b")] + [text] * 20), start=False)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert (last["after_turn"], last["limit"]) == (9 + N, "no_progress")
+
+
+def test_a_milestone_that_turns_met_on_its_own_starts_the_window_again(make: Any) -> None:
+    """The limit compares the met or unmet state across the last N turns, not only facts.
+
+    The planted check turns met once five model turns are recorded (no save, no ask), so
+    the limit fires only N turns after that change, at turn 5 + N, not at turn N.
+    """
+    from aksha.runtime.tasks.types import CheckResult
+
+    def five_turns(view: Any) -> CheckResult:
+        """Met once five model turns are recorded."""
+        turns = agent_module.idle_turns(view.log, RUN, "main")
+        return CheckResult(ok=len(turns) >= 5, message="wait for five turns")
+
+    b = make(Recorder([GenerationResult("Working.", (), "text")] * 20), start=False)
+    tone = replace(b.agent.milestones[2], check=five_turns)
+    b.controller = AgentController(replace(b.agent, milestones=(*b.agent.milestones[:2], tone)))
+    b.setup = replace(b.setup, controller=b.controller)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert (last["after_turn"], last["limit"]) == (5 + N, "no_progress")
+
+
+def test_the_no_progress_limit_is_a_controller_setting(make: Any) -> None:
+    b = make(Recorder([GenerationResult("Hmm.", (), "text")] * 10), start=False)
+    b.controller = AgentController(b.agent, no_progress_turns=3)
+    b.setup = replace(b.setup, controller=b.controller)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert (last["after_turn"], last["limit"]) == (3, "no_progress")
+    with pytest.raises(agent_module.ControllerRefused) as caught:
+        AgentController(b.agent, no_progress_turns=0)
+    assert caught.value.code == "no_progress_invalid"
+
+
+def test_the_no_progress_limit_ends_a_finished_job_complete(make: Any) -> None:
+    """Everything is met but the model never calls finish: the limit runs the gate, DONE."""
+    b = make(start=False)
+    inner = toy_fake(b.folder)
+
+    class NeverFinishes(Chatty):
+        def generate(self, request: GenerationRequest) -> GenerationResult:
+            result = super().generate(request)
+            if any(c.name == "finish" for c in result.tool_calls):
+                return GenerationResult("All saved and published.", (), "text")
+            return result
+
+    b.model = NeverFinishes(inner, set())
+    b.setup = b._setup(b.store)
+    _big(b)
+    _run_to_end(b)
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    assert last["limit"] == "no_progress"
+    (gate,) = [e.payload for e in b.events("completion_check.evaluated")]
+    assert (gate["on"], gate["ok"]) == ("limit", True)
+    # Every nudge after the work was done said to call finish.
+    assert all(agent_module.ALL_MET in str(e.payload.get("reason", ""))
+               for e in b.events("stop.decided") if e.payload.get("reply"))  # fmt: skip
+
+
+class Reads(Chatty):
+    """The toy's own fake model, reading the record ``read(turn)`` names at those turns."""
+
+    def __init__(self, inner: Any, read: Any) -> None:
+        super().__init__(inner, set())
+        self.read = read
+
+    def generate(self, request: GenerationRequest) -> GenerationResult:
+        turn = int(request.step_id.rsplit("/t", 1)[1])
+        rid = self.read(turn)
+        if rid is None:
+            return super().generate(request)
+        self.requests.append(request)
+        return _reply(_call("look", turn, id=rid))
+
+
+def test_a_long_stretch_of_new_reads_is_progress(make: Any) -> None:
+    """More reading turns than the limit, each a record not read before, then the work.
+
+    A model on a real provider reads a good deal before its first save (pages, documents,
+    searches across items). New evidence starts the count again, so the run completes.
+    Counting a new read as no progress ends ``main`` ``no_progress`` at turn N.
+    """
+    b = make(start=False, reads=True)
+    reading = N + 2
+    b.model = Reads(toy_fake(b.folder), lambda t: f"r{t}" if t <= reading else None)
+    b.setup = b._setup(b.store)
+    _big(b)
+    _run_to_end(b)
+    assert b.ended()["outcome"] == "complete"
+    reads = [e for e in b.events("read.recorded") if e.payload["via"] == "tool"]
+    assert len({canonical_json(e.payload["input"]) for e in reads}) >= reading
+    assert all("limit" not in e.payload for e in b.events("stop.decided"))
+
+
+def test_reading_the_same_record_again_is_no_progress(make: Any) -> None:
+    """A model re-reading one record brings nothing new: the limit ends ``main`` N turns on."""
+    b = make(start=False, reads=True)
+    b.model = Reads(toy_fake(b.folder), lambda t: "r1")
+    b.setup = b._setup(b.store)
+    _big(b)
+    assert b.drive().outcome == "blocked"
+    last = [e.payload for e in b.events("stop.decided") if "after_turn" in e.payload][-1]
+    # Turn 1's read was new; the N re-reads after it were not.
+    assert (last["after_turn"], last["limit"]) == (1 + N, "no_progress")
+
+
+def test_the_no_progress_limit_is_off_for_the_workflow_controller() -> None:
+    """Only the agent controller's log level carries it: the Task level has no such limit."""
+    from aksha.runtime.stop_policy import core
+
+    assert not hasattr(core.TaskPolicy, "no_progress")
+    assert "no_progress" not in core.__dict__
 
 
 def test_the_root_runs_the_gate_again_before_it_ends_a_wake_complete(
