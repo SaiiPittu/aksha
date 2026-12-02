@@ -255,7 +255,17 @@ def test_a_form_waits_for_the_selection_and_only_a_selected_candidate_gets_one(
     assert controller.order_refusal(view, main, "patent_agent.form", key) is None
     other = controller.order_refusal(view, main, "patent_agent.form", key.replace("C1", "C2"))
     assert other is not None and other[0] == "not_selected"
-    assert controller.order_refusal(view, main, "patent_agent.packet", "C3")[0] == "not_selected"
+
+    def code(log: Any, kind: str, at: str) -> str | None:
+        found = controller.order_refusal(log, main, f"patent_agent.{kind}", at)
+        return None if found is None else found[0]
+
+    assert code(view, "packet", "C3") == "not_selected"
+    # Once the choice is saved, an unchosen key is refused not_selected before any order
+    # it waits for: here no form is saved yet, and no form met would let packet[C3] in.
+    chosen = view.upto(selection.seq)
+    assert code(chosen, "packet", "C1") == "requires_unmet"
+    assert code(chosen, "packet", "C3") == "not_selected"
     checklist = controller.checklist(controller.stop_gate(before, "R-0001"))
     assert "[blocked by order: after selection]" in checklist
     codes = {e.payload.get("code") for e in view.events if e.type == "step.completed"}

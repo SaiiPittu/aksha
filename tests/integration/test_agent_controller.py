@@ -945,9 +945,8 @@ def test_a_save_for_a_key_the_person_did_not_choose_is_refused_not_selected(make
     main = InstanceRef(RUN, "main")
     assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "plain") is None
     assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "plain~x") is None
-    assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "warm~x")[0] == (
-        "not_selected"
-    )
+    warm = b.controller.order_refusal(b.view(), main, "toy_agent.post", "warm~x")
+    assert warm is not None and warm[0] == "not_selected"
     assert b.controller.order_refusal(b.view(), main, "toy_agent.note", "warm") is None
 
 
@@ -980,6 +979,70 @@ def test_the_checklist_marks_the_item_an_order_blocks(make: Any) -> None:
     gate = b.controller.stop_gate(b.view().upto(0), RUN)
     assert b.controller.blocked_by(gate, "posts", None)[0].item == "tone"
     assert b.controller.blocked_by(gate, "lines", "n1") == ()
+
+
+def _tone_after_lines(b: AgentBench, *, options: bool = True) -> None:
+    """The toy with ``tone`` after ``lines``; with no options when ``options`` is False."""
+    tone = next(m for m in b.agent.milestones if m.name == "tone")
+    asks = tone.asks if options else replace(tone.asks, options=lambda view: ())
+    moved = replace(tone, after=("lines",), asks=asks)
+    milestones = tuple(moved if m.name == "tone" else m for m in b.agent.milestones)
+    agent = replace(b.agent, milestones=milestones)
+    b.controller = AgentController(agent)
+    b.setup = replace(b.setup, controller=b.controller, agent=agent)
+
+
+def _no_answer_save_refused(b: AgentBench) -> None:
+    """No step was refused by order: the answer step's save went through."""
+    codes = {e.payload.get("code") for e in b.events("step.completed")}
+    assert not codes & {"requires_unmet", "not_selected"}
+
+
+def test_the_runtime_saves_an_answer_its_milestones_after_does_not_allow_yet(
+    make: Any,
+) -> None:
+    """``tone`` after ``lines``: an ask before any line is answered, and the answer is saved.
+
+    Asking is never refused by order, so the runtime's save of the answer is not either:
+    the turn after the answer saves the tone and the run carries on to complete.
+    """
+    ask = _call("ask", 1, question="Which tone?")
+    lines = [_call("save_artifact", n, kind="line", key=k, content={"line": k})
+             for n, k in ((2, "n1"), (3, "n2"))]  # fmt: skip
+    summary = _call("save_artifact", 4, kind="summary", content={"text": "n1; n2"})
+    finish = _call("finish", 5, summary="ok")
+    model = Recorder([_reply(ask), _reply(*lines, summary), _reply(finish)])
+    b = make(model, start=False)
+    _tone_after_lines(b)
+    b.start()
+    main = InstanceRef(RUN, "main")
+    early = b.controller.order_refusal(b.view(), main, "toy_agent.tone", None)
+    assert early is not None and early[0] == "requires_unmet"  # a tool's save is refused
+    assert b.drive().state == "held"
+    b.answer_tone("plain")
+    result = b.drive()
+    _no_answer_save_refused(b)
+    assert (result.state, result.outcome) == ("ended", "complete")
+    (tone,) = [e.payload for e in b.events("artifact.saved")
+               if e.payload["kind"] == "toy_agent.tone"]  # fmt: skip
+    assert tone["version"] == 1
+
+
+def test_the_runtime_records_an_empty_choice_its_milestones_after_does_not_allow_yet(
+    make: Any,
+) -> None:
+    """An ask with nothing to choose, before any line: the next turn records the empty choice."""
+    ask = _call("ask", 1, question="Which tone?")
+    model = Recorder([_reply(ask)], rule=lambda r: GenerationResult("waiting", (), "text"))
+    b = make(model, start=False)
+    _tone_after_lines(b, options=False)
+    b.start()
+    b.drive()
+    assert b.completed(step(1, 1))["code"] == "nothing_to_choose"
+    _no_answer_save_refused(b)
+    saved = [e.payload for e in b.events("artifact.saved") if e.payload["kind"] == "toy_agent.tone"]
+    assert [p["answer"] for p in saved] == [""]
+    assert len(model.requests) >= 2  # the run went on past the empty choice
 
 
 # --- the sentinel tree and the refusals -------------------------------------------------

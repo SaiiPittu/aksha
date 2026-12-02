@@ -406,7 +406,12 @@ def _dispatched(
             request, refusal = _own_key(setup, view, ref, asked, name, writes)
             if refusal is not None:
                 return _shown(ToolOutcome(refusal), cap)
-            ordered = controller.order_refusal(view, ref, name, request.key)  # ADR-P32 D18
+            # ADR-P32 D18 orders a tool's saves; the runtime's save of a person's answer
+            # (``asked.answer`` set, the empty choice's "" included) is never refused by it.
+            ordered = (
+                None if asked.answer is not None
+                else controller.order_refusal(view, ref, name, request.key)
+            )  # fmt: skip
             if ordered is not None:
                 code, pointer, message = ordered
                 return _shown(ToolOutcome(Err(code, message, paths=(pointer,))), cap)

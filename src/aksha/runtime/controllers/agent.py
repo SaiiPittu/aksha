@@ -62,7 +62,10 @@ saves. Both refusals are pure functions of the log before the save
 (:meth:`AgentController.order_refusal`), the message names the unmet item and what to do,
 and the pinned checklist marks each unmet item an order blocks. Asking at a person point
 is not refused by order (D18 names saves only), and the runtime's own save of a person's
-answer is not either.
+answer (or of an empty choice) is not either: ``calls._dispatched`` asks the order only
+for a tool's save. Every save of one tool call is checked against the log before that
+call, so a call that saves a prerequisite and the item after it together is refused
+``requires_unmet`` (stricter, never a bypass): save the prerequisite in an earlier call.
 
 Limits of this cut, each a later stage of ADR-P32:
 
@@ -614,10 +617,12 @@ class AgentController:
 
         Only a kind a milestone writes has an order. A ``for_each`` milestone's save is of
         the item its key names, the part before ``SUB_KEY`` (``k1~x`` is ``k1``'s).
-        ``requires_unmet`` first: the milestone's ``after`` items still unmet on ``log``
-        (:meth:`blocked_by`). Then ``not_selected``: a ``for_each`` milestone whose keys are
-        the list a person point saves, and the item is not on it. A pure function of
-        ``log``, the log before the save.
+        ``not_selected`` first when the person's choice is saved and leaves the item out
+        (no order being met would let it through), then ``requires_unmet``: the
+        milestone's ``after`` items still unmet on ``log`` (:meth:`blocked_by`), then
+        ``not_selected`` before any choice is saved. A pure function of ``log``, the log
+        before the save; the save path asks it only for a tool's save, never for the
+        runtime's save of a person's answer.
         """
         owner = self._owners.get(kind)
         if owner is None:
@@ -626,6 +631,9 @@ class AgentController:
         at = None if key is None or m.for_each is None else key.split(SUB_KEY, 1)[0]
         item = owner if at is None else f"{owner}[{at}]"
         local = kind.removeprefix(f"{self.agent.name}.")
+        unchosen = self._not_chosen(log, m, at, local)
+        if unchosen is not None and unchosen[0]:  # a saved choice leaves it out: no retry helps
+            return NOT_SELECTED, "/key", unchosen[1]
         if m.after:
             waiting = self.blocked_by(self._milestone_gate(log, actor.run), owner, at)
             if waiting:
@@ -636,6 +644,17 @@ class AgentController:
                     f"{local} again."
                 )
                 return REQUIRES_UNMET, "/kind", message
+        return None if unchosen is None else (NOT_SELECTED, "/key", unchosen[1])
+
+    def _not_chosen(
+        self, log: LogView, m: Milestone, at: str | None, local: str
+    ) -> tuple[bool, str] | None:
+        """Whether a person's saved choice leaves ``at`` out, and the refusal's message.
+
+        None when ``m``'s keys are not the list a person point saves, or the choice lists
+        ``at``. The flag is True when a choice is saved (so ``not_selected`` comes before
+        ``requires_unmet``: no order being met will let the save through), False before any.
+        """
         source = m.for_each
         if at is None or source is None or source.origin == "source":
             return None
@@ -645,12 +664,17 @@ class AgentController:
         keys = keys_of(log, source, kind=listed)
         if keys is not None and at in keys:
             return None
-        chosen = ", ".join(keys) if keys else "nothing yet"
+        if keys is None:
+            chosen = "nothing yet"
+        elif not keys:
+            chosen = "no keys (the person chose none)"
+        else:
+            chosen = ", ".join(keys)
         message = (
             f"{at} is not among the keys the person chose: {source.name} lists {chosen}. "
             f"Save {local} only for a chosen key; only the person changes the choice."
         )
-        return NOT_SELECTED, "/key", message
+        return keys is not None, message
 
     # --- the stop gate -----------------------------------------------------------------
 
