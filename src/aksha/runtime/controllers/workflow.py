@@ -22,6 +22,7 @@ the same events, byte for byte, as it did then.
 | ``listed_key_refusal`` | ``tasks.keys.listed_key_refusal`` over the tree |
 | ``declared_reads`` | ``context.reads.declared_versions`` over the tree |
 | ``approval_view`` | ``TaskView`` over the tree, as the approval request built it |
+| ``order_refusal`` | None: the scheduler enters a Task only once its ``needs`` are met |
 | ``offer_bound`` | Sixteen, plus four per instance of the run |
 """
 
@@ -145,6 +146,12 @@ class WorkflowController:
     def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
         """The Task's one interrupt; a Task has no named points, so ``point`` must be absent."""
         return self.task(actor).interrupt if point is None else None
+
+    def order_refusal(
+        self, log: LogView, actor: InstanceRef, kind: str, key: str | None
+    ) -> tuple[str, str, str] | None:
+        """None: the scheduler enters a Task only once its ``needs`` are met (ADR-P15)."""
+        return None
 
     def offer_bound(self, view: StopView, run: str) -> int:
         """Sixteen offers, plus four per instance the run has."""

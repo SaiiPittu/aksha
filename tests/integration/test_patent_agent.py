@@ -15,6 +15,10 @@
    shipped workflow Patent definition is loaded unchanged beside it; only the runtime may
    save its selection, and its ``ask`` names one of its two points.
 6. A request that names no agent is not routed to it.
+7. Its order (ADR-P32 D18), on the conversation's own log: a form for C1 before the
+   person's selection is refused ``requires_unmet`` and allowed after it, a form for a
+   candidate not selected is refused ``not_selected``, the checklist before the selection
+   marks the forms blocked, and the fake model's run never needed a refusal.
 """
 
 from __future__ import annotations
@@ -40,6 +44,8 @@ from aksha.runtime.canonical import thaw
 from aksha.runtime.controllers.agent import AgentController
 from aksha.runtime.definitions.hashing import file_hashes
 from aksha.runtime.definitions.loader import load_agents
+from aksha.runtime.projections.view import load_view
+from aksha.runtime.tasks.types import InstanceRef
 from tests.support.evals import FIXTURES, OPEN, SUITES
 from tests.support.events import START
 from tests.support.session import env
@@ -219,3 +225,38 @@ def test_a_request_that_names_no_agent_is_never_routed_to_it() -> None:
     from aksha.runtime.router.fake import words
 
     assert not words(REQUEST) & words(AGENT.purpose)
+
+
+def test_a_form_waits_for_the_selection_and_only_a_selected_candidate_gets_one(
+    agent_run: Path,
+) -> None:
+    """The order rule on the conversation's log: the risk was a form before the selection."""
+    (_, loaded) = load_agents(
+        [DEFAULT_AGENTS / "patent", DEFAULT_AGENTS / "patent_agent"], [DEFAULT_EXTENSIONS]
+    )
+    controller = AgentController(loaded.agent)
+    store = open_store(agent_run / "var" / "aksha.sqlite", FakeClock(START), writer=False)
+    try:
+        view = load_view(store, OWNER)
+    finally:
+        store.close()
+    (selection,) = [e for e in view.events if e.type == "artifact.saved"
+                    and e.payload["kind"] == "patent_agent.selection"]  # fmt: skip
+    forms = [e for e in view.events if e.type == "artifact.saved"
+             and e.payload["kind"] == "patent_agent.form"]  # fmt: skip
+    assert forms and all(f.seq > selection.seq for f in forms)
+    key = str(forms[0].payload["key"])
+    assert key.startswith("C1~")
+    before = view.upto(selection.seq - 1)
+    main = InstanceRef("R-0001", "main")
+    early = controller.order_refusal(before, main, "patent_agent.form", key)
+    assert early is not None and early[0] == "requires_unmet"
+    assert early[2].startswith("forms[C1] comes after selection, not met yet")
+    assert controller.order_refusal(view, main, "patent_agent.form", key) is None
+    other = controller.order_refusal(view, main, "patent_agent.form", key.replace("C1", "C2"))
+    assert other is not None and other[0] == "not_selected"
+    assert controller.order_refusal(view, main, "patent_agent.packet", "C3")[0] == "not_selected"
+    checklist = controller.checklist(controller.stop_gate(before, "R-0001"))
+    assert "[blocked by order: after selection]" in checklist
+    codes = {e.payload.get("code") for e in view.events if e.type == "step.completed"}
+    assert not codes & {"requires_unmet", "not_selected"}

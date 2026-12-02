@@ -17,6 +17,10 @@ enforces it is removed:
 6. A save builds on the latest version ``main`` read of each artifact: reading ``v2``
    after ``v1`` supersedes the ``v1`` read, and a save that never re-read ``v2`` is still
    refused ``read_invalidated`` (ADR-P32 T5).
+7. Order rules (ADR-P32 D18): a save before its milestone's ``after`` is met is refused
+   ``requires_unmet`` and succeeds once it is met; a save at a key the person did not
+   choose is refused ``not_selected``; both refusals re-derive from the log, and the
+   pinned checklist marks the item the order blocks.
 
 Every run is also held to the invariant of (1) by :func:`_never_complete_with_a_failing_gate`.
 """
@@ -46,7 +50,7 @@ from aksha.runtime.loop.rederive import rederive_decisions
 from aksha.runtime.models.types import GenerationRequest, GenerationResult, ToolCall
 from aksha.runtime.stop_policy.types import Verdict
 from aksha.runtime.tasks.tree import compile_tree
-from aksha.runtime.tasks.types import InstanceRef, artifact_keys
+from aksha.runtime.tasks.types import CheckResult, InstanceRef, artifact_keys
 from tests.support.agent_bench import RUN, AgentBench, copy_toy_agent, step, toy_fake
 from tests.support.loop import Recorder
 from tests.support.steps import Crash
@@ -355,7 +359,7 @@ def test_the_checklist_is_pinned_in_every_turn_and_rederives_from_the_log(make: 
         "- [unmet] lines: 0 of 2 keys met\n"
         "  - [unmet] lines[n1]: save one line for note n1\n"
         "  - [unmet] lines[n2]: save one line for note n2\n"
-        "- [unmet] summary: save the summary\n"
+        "- [unmet] summary: save the summary [blocked by order: after lines[n1], lines[n2]]\n"
         "- [unmet] tone: ask the person to choose a tone\n"
         "- [unmet] summary_saved (completion check): save the summary\n"
         "Next: lines[n1]: save one line for note n1."
@@ -660,8 +664,10 @@ def test_the_approval_facts_read_the_controllers_approval_view(
     make: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The rule's ``facts`` reads ``approval_view``: a summary saved first is in the body."""
+    lines = [_call("save_artifact", n, kind="line", key=k, content={"line": k})
+             for n, k in ((7, "n1"), (8, "n2"))]  # fmt: skip
     summary = _call("save_artifact", 1, kind="summary", content={"text": "S"})
-    model = Recorder([_reply(summary), _reply(_call("publish", 2, text="S"))])
+    model = Recorder([_reply(*lines, summary), _reply(_call("publish", 2, text="S"))])
     b = make(model)
     assert b.drive().state == "held"
     (requested,) = [e.payload for e in b.events("approval.requested")]
@@ -805,10 +811,14 @@ def test_rederivation_catches_a_controller_that_decides_differently(
 
 
 def _revise_then_summarise(*, reread: bool) -> list[GenerationResult]:
-    """The live run's shape: save line n1, read it, save it again, maybe read it again,
-    then save the summary that builds on it; then only talk."""
+    """The live run's shape: save lines n1 and n2, read them, save n1 again, maybe read it
+    again, then save the summary that builds on it (after every line: its order); then
+    only talk."""
     turns = [
-        _reply(_call("save_artifact", 1, kind="line", key="n1", content={"line": "draft"})),
+        _reply(
+            _call("save_artifact", 1, kind="line", key="n1", content={"line": "draft"}),
+            _call("save_artifact", 9, kind="line", key="n2", content={"line": "other"}),
+        ),
         _reply(_call("recall", 1)),
         _reply(_call("save_artifact", 2, kind="line", key="n1", content={"line": "final"})),
         *([_reply(_call("recall", 2))] if reread else []),
@@ -860,6 +870,116 @@ def test_a_save_that_never_read_the_new_version_is_still_refused(make: Any) -> N
                 if e.payload["kind"] == "toy_agent.summary"]  # fmt: skip
     found = rederive_decisions(b.setup, RUN)
     assert found and [r.walk for r in found if not r.same] == []
+
+
+# --- 7. order rules (D18) -----------------------------------------------------------------
+
+
+def _post_saved(view: Any) -> CheckResult:
+    """A post was saved for this tone."""
+    return CheckResult(view.own("post") is not None, f"save the post for tone {view.key}")
+
+
+def _with_posts(b: AgentBench) -> None:
+    """The toy plus ``posts``: one post per tone the person chose, after ``tone``."""
+    post = ArtifactKind("post", {"type": "object"}, keyed=True)
+    posts = Milestone("posts", writes=("post",), check=_post_saved,
+                      for_each=artifact_keys("tone", "tone"), after=("tone",))  # fmt: skip
+    agent = replace(b.agent, artifacts=(*b.agent.artifacts, post),
+                    milestones=(*b.agent.milestones, posts))  # fmt: skip
+    b.controller = AgentController(agent)
+    kinds = {**b.loaded.kinds, "toy_agent.post": post}
+    b.setup = replace(b.setup, controller=b.controller, agent=agent, kinds=kinds,
+                      artifacts=ArtifactStore(kinds))  # fmt: skip
+
+
+def _ordered_run(make: Any) -> tuple[AgentBench, Recorder]:
+    """A post before the tone is chosen, then one for an unchosen tone, then the chosen one."""
+    early = _call("save_artifact", 1, kind="post", key="plain", content={"text": "P"})
+    ask = _call("ask", 2, question="Which tone?")
+    unchosen = _call("save_artifact", 3, kind="post", key="warm", content={"text": "W"})
+    chosen = _call("save_artifact", 4, kind="post", key="plain", content={"text": "P"})
+    lines = [_call("save_artifact", n, kind="line", key=k, content={"line": k})
+             for n, k in ((5, "n1"), (6, "n2"))]  # fmt: skip
+    summary = _call("save_artifact", 7, kind="summary", content={"text": "n1; n2"})
+    finish = _call("finish", 9, summary="done")
+    model = Recorder([_reply(early, ask), _reply(_call("recall", 8), unchosen, chosen),
+                      _reply(*lines, summary), _reply(finish)])  # fmt: skip
+    b = make(model, start=False, recall=True)
+    _with_posts(b)
+    b.start()
+    assert b.drive().state == "held"
+    b.answer_tone("plain")
+    result = b.drive()
+    assert (result.state, result.outcome) == ("ended", "complete")
+    return b, model
+
+
+def _shown_text(found: Mapping[str, Any]) -> str:
+    return str(found["value"]["view"]["text"])
+
+
+def test_a_save_before_its_after_is_met_is_refused_and_succeeds_once_it_is(make: Any) -> None:
+    """``posts[plain]`` comes after ``tone``: refused before the choice, saved after it."""
+    b, _ = _ordered_run(make)
+    early = b.completed(step(1, 1))
+    assert (early["outcome"], early["code"]) == ("error", "requires_unmet")
+    text = _shown_text(early)
+    assert "posts[plain] comes after tone, not met yet: tone:" in text
+    assert "Meet tone first, then save post again." in text
+    assert json.loads(text.split("\n", 1)[0])["paths"] == ["/kind"]
+    assert b.completed(step(2, 3))["outcome"] == "ok"
+    posts = [(e.payload["key"], e.payload["version"]) for e in b.events("artifact.saved")
+             if e.payload["kind"] == "toy_agent.post"]  # fmt: skip
+    assert posts == [("plain", 1)]  # the refused save committed nothing
+
+
+def test_a_save_for_a_key_the_person_did_not_choose_is_refused_not_selected(make: Any) -> None:
+    b, _ = _ordered_run(make)
+    unchosen = b.completed(step(2, 2))
+    assert (unchosen["outcome"], unchosen["code"]) == ("error", "not_selected")
+    text = _shown_text(unchosen)
+    assert "warm is not among the keys the person chose: tone lists plain." in text
+    assert json.loads(text.split("\n", 1)[0])["paths"] == ["/key"]
+    # Before any choice, the order refuses first; a key the choice lists is allowed.
+    main = InstanceRef(RUN, "main")
+    assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "plain") is None
+    assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "plain~x") is None
+    assert b.controller.order_refusal(b.view(), main, "toy_agent.post", "warm~x")[0] == (
+        "not_selected"
+    )
+    assert b.controller.order_refusal(b.view(), main, "toy_agent.note", "warm") is None
+
+
+def test_the_order_refusals_are_a_pure_function_of_the_log_and_replay_rederives(
+    make: Any,
+) -> None:
+    """Each refusal recomputes from the log before its step; every decision re-derives."""
+    b, _ = _ordered_run(make)
+    view = b.view()
+    main = InstanceRef(RUN, "main")
+    for at, key, code in ((step(1, 1), "plain", "requires_unmet"),
+                          (step(2, 2), "warm", "not_selected")):  # fmt: skip
+        (started,) = [e for e in view.events if e.type == "step.started" and e.step == at]
+        again = b.controller.order_refusal(view.upto(started.seq - 1), main, "toy_agent.post", key)
+        assert again is not None and again[0] == code == b.completed(at)["code"]
+        assert again[2] in _shown_text(b.completed(at))
+    assert [r.walk for r in rederive_decisions(b.setup, RUN) if not r.same] == []
+
+
+def test_the_checklist_marks_the_item_an_order_blocks(make: Any) -> None:
+    """Before the choice ``posts`` waits for ``tone``; after it, ``posts[plain]`` is free."""
+    b, model = _ordered_run(make)
+    first, second = (_users(r)[-1] for r in model.requests[:2])
+    assert (
+        "- [unmet] posts: tone has no record yet, so posts has no keys to check "
+        "[blocked by order: after tone]"
+    ) in first.splitlines()
+    assert "  - [unmet] posts[plain]: save the post for tone plain" in second.splitlines()
+    assert "blocked by order" not in second.split("posts", 1)[1]
+    gate = b.controller.stop_gate(b.view().upto(0), RUN)
+    assert b.controller.blocked_by(gate, "posts", None)[0].item == "tone"
+    assert b.controller.blocked_by(gate, "lines", "n1") == ()
 
 
 # --- the sentinel tree and the refusals -------------------------------------------------

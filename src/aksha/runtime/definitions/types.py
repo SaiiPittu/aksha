@@ -88,8 +88,9 @@ class Milestone:
     ``name`` is local and also the slot owner of the kinds it ``writes`` under the agent
     controller. ``check`` is a completion check, the same function a Task's ``done=``
     names; it decides from saved outputs, never from a step. ``for_each`` runs one check
-    per key, as ``Task.per`` does. ``after`` documents an order: the workflow controller's
-    scheduler enforces it (as ``Task.needs``), the agent controller does not. ``asks`` is a
+    per key, as ``Task.per`` does. ``after`` is an order: the workflow controller's
+    scheduler enforces it (as ``Task.needs``), and the agent controller refuses a save of
+    the milestone's kinds until it is met (``requires_unmet``, ADR-P32 D18). ``asks`` is a
     person point named after the milestone. ``on_item_blocked``, ``finalizer`` and
     ``required`` mean what ``Task.on_child_blocked`` and ``Task.finalizer`` mean, and whether
     ``finish`` runs the check. Under the workflow controller milestones are derived from

@@ -406,6 +406,10 @@ def _dispatched(
             request, refusal = _own_key(setup, view, ref, asked, name, writes)
             if refusal is not None:
                 return _shown(ToolOutcome(refusal), cap)
+            ordered = controller.order_refusal(view, ref, name, request.key)  # ADR-P32 D18
+            if ordered is not None:
+                code, pointer, message = ordered
+                return _shown(ToolOutcome(Err(code, message, paths=(pointer,))), cap)
             try:
                 saved = store.save(
                     view, request, writer=writer, run=ref.run, instance=ref.instance,
