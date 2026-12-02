@@ -1,6 +1,6 @@
 # One runtime, two controllers
 
-*As of 1 Dec 2026. Design record: [ADR-P32](../design/adr/ADR-P32-one-runtime-two-controllers.md) (Proposed; its open decisions T1 to T12 carry recommended defaults pending owner review). Index: [architecture, in layers](README.md).*
+*As of 2 Dec 2026. Design record: [ADR-P32](../design/adr/ADR-P32-one-runtime-two-controllers.md) (Proposed; its open decisions T1 to T12 carry recommended defaults pending owner review). Index: [architecture, in layers](README.md).*
 
 Aksha runs every agent on one runtime. What differs between agents is who decides the next step. Under the **workflow controller** code decides: the agent declares a Task tree and the scheduler walks it. Under the **agent controller** the model decides, turn by turn: it calls tools, asks the person at a declared point, saves outputs and calls `finish`. A definition names its controller in one field, `Agent.controller`, and `workflow` is the permanent default.
 
@@ -29,7 +29,7 @@ Caption: both controllers hand the kernel the same kind of decision, so both pas
 |---|---|---|
 | Who acts next? | The scheduler's pick in the Task tree | `main`, the model taking the log's turns |
 | What may that actor do? | Its declared `Task` | One synthesised `Task`: every listed tool, every milestone's kinds, every milestone's person point (named, through `ask(point=...)`, when there are several; at most one saves a choice) |
-| When is it done? | The Task's completion check | The stop gate: every required milestone's check and the agent's completion checks, run when the model calls `finish` |
+| When is it done? | The Task's completion check | The stop gate: every required milestone's check and the agent's completion checks, run when the model calls `finish` (a text-only reply is a message to the person, not a finish) |
 | What does a check or an approval read? | A `TaskView` of the instance | A `MilestoneView` of `main` |
 | How does a run end short? | Blocked Tasks and unknowns from the scheduler | `main` blocked, and every unmet required milestone as an `unverified` unknown |
 
@@ -48,7 +48,10 @@ The code is [`runtime/controllers/workflow.py`](../../src/aksha/runtime/controll
 | Outbox | One entry per effect, keyed by meaning; never sent twice | Same code, nothing new |
 | Citations | Verified on every save against the cite policy of the kind | Same code: the save path verifies spans and statements whoever proposed the save |
 | Invalidation | A changed input reopens what cites it; rebuild runs | Not built: a definition that opts in is refused `invalidation_unbuilt` (stage 10) |
-| Checks and stop gate | Each Task's completion check | The stop gate on `finish`; the root runs it again before a wake ends `complete`, so no wake ends complete while a milestone check fails |
+| Checks and stop gate | Each Task's completion check; a text-only reply is a finish | The stop gate on an explicit `finish` only; a refused finish returns the to-do list (what is unmet, what is next). The root runs the gate again before a wake ends `complete`, so no wake ends complete while a milestone check fails |
+| Replies to the person | A text-only reply is a finish request, judged by the completion check | A text-only reply is a message: the thread shows it, no gate runs, no refusal is counted, and the next turn carries the runtime's nudge (`stop.decided{reply: true}`) |
+| What the model is shown of its progress | The recitation, once results are masked | The pinned milestone checklist at the end of every turn's context: each required milestone met or unmet with its check's reason, per key, and the next item, derived from the log before the turn, so masking never drops it and replay rebuilds it |
+| A model that works without progress | Turn limits a Task declares (none by default), the stop-veto limit and the budget | The no-progress limit: eight model turns in a row (a controller setting) that save nothing, ask nothing, receive nothing from a person and change no milestone end `main`, DONE if the gate passes, else FAIL with the limit `no_progress`; the stop-veto limit counts explicit finishes only; the budget bounds everything |
 | Finalization reserve | Held back for the finalizer Tasks | Same code, held back for the finalizer milestones |
 | Headless | Every deny holds; asks become allows; a sandbox is required | Same start rule and gate code; not yet exercised by an agent-controller test |
 | Resume | Recovery resumes a run from its recorded decisions | Same driver: a kill inside a model step or after a send lands resumes to the same outputs and never sends twice |
@@ -65,6 +68,8 @@ The words are exact. **Built**: in main, tested, and run by a shipped agent. **B
 | The workflow controller | Built: Research and Patent run under it, unchanged | [#129](https://github.com/SaiiPittu/aksha/pull/129); `runtime/controllers/workflow.py` |
 | The definition field and milestones | Built: `Agent.controller`, `Milestone`, the loader's refusals and the contract table. A milestone's `after` is not enforced | Stage 3, [#130](https://github.com/SaiiPittu/aksha/pull/130); `runtime/definitions/` |
 | The agent controller, one wake | Built: kernel since [#131](https://github.com/SaiiPittu/aksha/pull/131); bound in the session since the example agent. The CLI path is tested end to end; HTTP and the web app use the same session but have no agent-controller test | Stage 7 first cut; `runtime/controllers/agent.py`, `aksha.app.session_agent` |
+| Working autonomously on real models: a reply is a message, the to-do list on a refused finish, the no-progress limit | Built: run by `notes_triage`, and by `research_agent` and `patent_agent` by name. Tested offline with scripted fake models; not yet re-run on a live model since the change | ADR-P32 amendment of 2 Dec 2026; `runtime/controllers/agent.py`, `tests/integration/test_agent_controller.py` |
+| The pinned block (the milestone checklist) | Built, within one wake; rolling summaries across wakes are still stage 8 | Part of stage 8, ahead of the rest; `Frame.pinned` in `runtime/context/assembly.py` |
 | The example agent `notes_triage` | Built | [`src/aksha/agents/notes_triage/`](../../src/aksha/agents/notes_triage/), [example conversation](../../examples/agent-controller-conversation.md) |
 | Child logs for subagents | Designed | Stage 9; T2, T3 |
 | Invalidation in agent mode | Designed | Stage 10; T4, T5, T11 |
@@ -74,7 +79,16 @@ The words are exact. **Built**: in main, tested, and run by a shipped agent. **B
 | Patent in agent style, `patent_agent` | Built but dark: run by name only; the router keeps serving the workflow `patent` until the switch (stage 16). The Patent eval set passes under it; the portfolio set passes three of its four checks, and `portfolio.board_only` fails until child logs (stage 9) | Stage 14; [`src/aksha/agents/patent_agent/`](../../src/aksha/agents/patent_agent/), [example conversation](../../examples/patent-agent-conversation.md); T10, T12 |
 | `run_workflow` composition | Planned | Stages 17 and 18; T7, T9 |
 
-What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs are stage 8); no child logs; no invalidation; at most one person point per actor that saves a choice; no order rules; a milestone's `on_item_blocked="partial"` is not applied (every key a source lists, less those its `unless` leaves out, is checked); a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
+What the agent controller does not do yet, all stated in [`runtime/controllers/agent.py`](../../src/aksha/runtime/controllers/agent.py): one wake per log and `main` the only actor (wakes across runs and rolling summaries are stage 8); no child logs; no invalidation; at most one person point per actor that saves a choice; no order rules; a milestone's `on_item_blocked="partial"` is not applied (every key a source lists, less those its `unless` leaves out, is checked); a person's `Finalize` of an agent run's budget interrupt, and a steer aimed at one instance, are refused `controller_unbuilt`.
+
+## Working autonomously on a real model
+
+A model on a real provider often answers the person in plain text in the middle of the work. On 1 Dec 2026 both agent-style example agents ended `blocked` within minutes on `gpt-6.2-sol` that way: each text reply was read as a finish, refused, and the third refusal ended the run with most milestones unmet ([live mode](../live-mode.md)). Under the agent controller now:
+
+1. A text-only reply is a message to the person. The thread shows it like any reply; it runs no stop gate and counts no refusal, and `main` takes another turn whose context ends with the runtime's nudge: the reply did not end the work, what is unmet, and the item to work on next.
+2. Only an explicit `finish` call reaches the stop gate. A refused finish returns the same to-do list.
+3. Every turn's context ends with the pinned milestone checklist, a pure function of the log as it stood before the turn: each required milestone and completion check met or unmet with its check's first line, per key for a `for_each` milestone, and the next item. It sits after the turns, so masking never drops it, and replay rebuilds it byte for byte.
+4. The no-progress limit replaces the role the refusal limit was wrongly playing. Eight model turns in a row (`AgentController.no_progress_turns`) that save nothing, ask nothing, receive nothing from a person and leave every milestone met or unmet as it was end `main`: DONE when the gate passes, else FAIL with the limit `no_progress`, so the wake ends `blocked`. The refusal limit still applies to explicit finishes, and the run budget bounds everything.
 
 ## The example agent
 
@@ -101,7 +115,7 @@ The real output of those commands is [examples/agent-controller-conversation.md]
 
 1. `checks.discover_done` (T8): an empty comparison accounts for every record `main` read except those a reading step classified as a kind that does not sell, because `main` also reads the notes it scopes from and the review exports it counts. A record read without a recorded kind decision still counts (fail closed).
 2. `read_artifact`, a read tool of its own: a workflow Task is shown the artifacts it declares it reads, and `main` declares none, so the report reads the profiles and the competitors before it cites them. The runtime's general artifact tools are stage 6.
-3. Its context policy turns masking and summaries off: one conversation holds the whole job, and what carries an agent log past masking (the pinned block, rolling summaries) is stage 8.
+3. Its context policy turns masking and summaries off: one conversation holds the whole job. The pinned milestone checklist is built and survives masking, but rolling summaries, the rest of what carries an agent log past masking, are stage 8.
 
 Its outputs for the example request are the workflow agent's, span IDs aside, and the Research eval set passes under it case for case ([`tests/integration/test_research_agent.py`](../../tests/integration/test_research_agent.py)). Not built for it yet: invalidation and rebuild after an input changes (the workflow Research rebuilds; this definition runs with invalidation off), child logs for the per-company work, and `on_item_blocked="partial"` (a company with no profile fails the stop gate instead of leaving an explicit unknown).
 

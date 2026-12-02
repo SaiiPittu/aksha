@@ -594,7 +594,8 @@ ATTEMPT_DISCARDED = EventTypeSpec(
 # and limit reducers read ``verdict``, ``cause``, ``candidate``, ``candidate_instance``,
 # ``turn`` and ``resumes_turn`` (``budgets/records.py``): a CONTINUE charges a turn, a
 # ``cause: resume`` record is a resume record (recovery writes it, ADR-P02 D7), a
-# ``candidate: finish`` CONTINUE of the finishing instance is a veto. ``pops`` (and the
+# ``candidate: finish`` CONTINUE of the finishing instance is a veto, unless it carries
+# ``reply`` (ADR-P32: a text-only reply read as a message to the person). ``pops`` (and the
 # older single ``pop``) are the instances the evaluation popped DONE or FAIL, which the
 # Task status projection reads (ADR-P15 D6). The rest is the trail ``inspect`` and replay
 # read: the stack as derived, each policy's verdict in order, who decided, which limit
@@ -646,6 +647,8 @@ STOP_DECIDED = EventTypeSpec(
             "interrupt": {"type": "string", "minLength": 1},
             # ADR-P27 D4: the person's pending inputs a CONTINUE turned a finish into.
             "inputs": {"type": "array", "items": _INPUT_ID, "minItems": 1},
+            # ADR-P32: a text-only reply the agent controller read as a message, not a finish.
+            "reply": {"type": "boolean"},
         },
         "required": ["walk", "verdict"],
         "additionalProperties": False,

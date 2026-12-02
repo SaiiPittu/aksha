@@ -109,6 +109,12 @@ PERSON_INPUT = "person_input"
 """The code of a CONTINUE a person's pending follow-up or steer turned a finish into."""
 
 
+REPLY = "reply"
+"""The code of a CONTINUE a controller gives a text-only reply it reads as a message to the
+person, not a finish (ADR-P32, amendment of 2 Dec 2026). The record says ``reply: true``, and
+the stop-veto limit does not count it: only an explicit ``finish`` is a finish request."""
+
+
 def person_reason(waiting: tuple[QueuedInput, ...]) -> str:
     """Why a finish waits for a person's pending input: their words, in queue order."""
     parts = [

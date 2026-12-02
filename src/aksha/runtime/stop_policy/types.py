@@ -102,7 +102,7 @@ CandidateKind = Literal[
     "enter",  # the run just pushed this instance
     "next",  # an instance ended or parked; the run decides what runs next
     "tools",  # a turn ran tool calls and asked for nothing else
-    "finish",  # the model asked to finish (``finish``, or a text-only reply)
+    "finish",  # the model asked to finish (``finish``, or a text-only reply; see below)
     "malformed",  # the reply was cut off or could not be read
     "interrupted",  # a call opened an interrupt (a question or a choice)
     "approval",  # a call became a pending approval
@@ -112,6 +112,14 @@ CandidateKind = Literal[
     "overflow",  # the context did not fit after compaction
 ]
 CANDIDATE_KINDS: frozenset[str] = frozenset(get_args(CandidateKind))
+"""The closed set of candidate kinds.
+
+A text-only reply is a ``finish`` candidate under either controller, and the workflow's
+Task level judges it as a finish. The agent controller's log level does not: it reads a
+text-only reply as a message to the person and continues the run with a nudge (code
+``reply``), so only an explicit ``finish`` call reaches its stop gate (ADR-P32, amendment
+of 2 Dec 2026).
+"""
 
 AUTOMATIC_CAUSE = "continuation"
 """The cause of an evaluation the runtime starts on its own (an automatic start)."""

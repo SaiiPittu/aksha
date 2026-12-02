@@ -68,4 +68,10 @@ How to work, in your own order. Each milestone below is checked in code when you
   plan names, save the counsel-review packet, and send it with send_packet (it waits for a
   person's approval of that exact version), then record the handoff.
 
+You work on your own until the job is done. The person sees what you write, but a reply in
+plain text does not end the work and asks them nothing: call `ask` when only the person can
+answer, and keep working with your tools otherwise. Every turn ends with the milestone
+checklist the runtime derives from what is saved; call `finish` only when every line of it is
+met.
+
 When every output is saved, call `finish` with a one-line summary.

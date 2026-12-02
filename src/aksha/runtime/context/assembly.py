@@ -26,8 +26,10 @@ The order keeps the stable prefix first, so a provider's prefix cache stays warm
    consumes them (``input.consumed``) and records the person's answers as statement
    reads, with its result.
 5. ``user``: the change notice (decision 32), the recitation (only once something is
-   masked), each stop policy's recitation as fenced data (``Prep.data``, ``Recite``) and
-   the reason the runtime refused the last finish.
+   masked), each stop policy's recitation as fenced data (``Prep.data``, ``Recite``), the
+   controller's pinned messages (``Frame.pinned``: the agent controller's milestone
+   checklist; none under the workflow controller) and the reason the runtime refused the
+   last finish (or, under the agent controller, its nudge after a text-only reply).
 6. The tools the stop policies left (``Prep.tools``), and the ``tool_choice`` hint.
 
 The controller supplies its own part of the window (ADR-P32, ``Controller.frame``): the
@@ -216,6 +218,10 @@ class Frame:
     compaction: Compaction | None
     reads: RenderedReads
     key_reads: tuple[InputRef, ...] = ()
+    pinned: tuple[Message, ...] = ()
+    """Messages the controller pins to the end of the window, before the refused-finish
+    reason: never masked, summarised or trimmed, and rebuilt from the log every turn. The
+    workflow controller pins nothing; the agent controller pins its milestone checklist."""
 
 
 def workflow_frame(
@@ -270,13 +276,16 @@ def agent_frame(
     inputs: AssemblyInputs,
     contract: str,
     blobs: BlobStore | None,
+    pinned: str = "",
 ) -> Frame:
     """The agent controller's frame for ``instance``'s ``turn`` (ADR-P32 D6, stage 7).
 
     The head is the person's request, then ``contract``: the milestones the stop gate
     checks on ``finish``, printed from the definition. The turns shown are every turn the
-    actor recorded in this run since its latest summary. One wake, one log: the rolling
-    summaries and the pinned block across wakes are stage 8.
+    actor recorded in this run since its latest summary. ``pinned`` is the milestone
+    checklist the controller derives from the log as it stood before the turn, placed at
+    the end of the window so masking and summaries never drop it. One wake, one log: the
+    rolling summaries across wakes are stage 8.
     """
     compaction = latest_compaction(view, instance.run, instance.instance)
     covered = compaction.through_turn if compaction else 0
@@ -287,8 +296,9 @@ def agent_frame(
     )
     head = tuple(Message("user", text) for text in (inputs.request, contract) if text)
     return Frame(
-        head=head, session=(), notice=None, turns=turns, compaction=compaction, reads=NO_READS
-    )
+        head=head, session=(), notice=None, turns=turns, compaction=compaction, reads=NO_READS,
+        pinned=(Message("user", pinned),) if pinned else (),
+    )  # fmt: skip
 
 
 def _system(inputs: AssemblyInputs, prep: Prep) -> tuple[Message, ...]:
@@ -436,6 +446,7 @@ def assemble_context(
         reads=reads,
         tail=(
             *(Message("user", recitation(d)) for d in prep.data if d),
+            *frame.pinned,
             *((Message("user", reason),) if reason else ()),
         ),
         tools=kept,

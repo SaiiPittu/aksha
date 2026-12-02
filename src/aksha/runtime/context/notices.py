@@ -338,8 +338,13 @@ def person_messages(inputs: Iterable[QueuedInput]) -> str:
 
 
 def continue_reason(view: LogView, instance: InstanceRef, turn: int) -> str:
-    """Why the runtime refused the instance's finish after the previous turn, if it did."""
-    reason = ""
+    """Why the runtime refused the instance's finish after the previous turn, if it did.
+
+    A text-only reply the agent controller read as a message to the person (``reply`` on
+    the decision, ADR-P32) is no refused finish: its reason, the runtime's nudge naming
+    what is unmet and what to do next, is shown as it was recorded.
+    """
+    reason, reply = "", False
     for e in view.events:
         p = e.payload
         if (
@@ -349,4 +354,7 @@ def continue_reason(view: LogView, instance: InstanceRef, turn: int) -> str:
             and p.get("after_turn") == turn - 1
         ):
             reason = str(p.get("reason", "")) if p.get("verdict") == "continue" else ""
-    return f"The runtime did not accept your finish: {reason}" if reason else ""
+            reply = bool(p.get("reply"))
+    if not reason or reply:
+        return reason
+    return f"The runtime did not accept your finish: {reason}"
