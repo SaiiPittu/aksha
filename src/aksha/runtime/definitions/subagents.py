@@ -10,8 +10,8 @@ re-record of stage 16 (ADR-P32 stage 9 amendment, decision 8).
 
 One subagent is::
 
-    {"name": "liner", "brief": "prompts/liner.md", "tools": ("save_artifact",),
-     "writes": ("line",), "gate": "lines", "takes_input": True}
+    {"name": "summariser", "brief": "prompts/summariser.md", "tools": ("save_artifact",),
+     "writes": ("summary",), "gate": "summaries", "takes_input": True}
 
 ``name`` is a local name; ``brief`` a prompt file in the agent folder; ``tools`` a subset
 of the agent's listed tools; ``writes`` kinds a milestone writes, which the child's saves
@@ -30,7 +30,7 @@ reads the files.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -87,7 +87,7 @@ def read_subagents(
         message = "only an agent-controller definition declares subagents"
         out.add(FIELD, "subagents_need_agent_controller", message)
         return (), out.items
-    if not isinstance(value, tuple | list) or not value:
+    if not isinstance(value, tuple) or not value:  # a tuple, as the module doc says
         out.add(FIELD, "subagents_invalid", "SUBAGENTS is a non-empty tuple of mappings")
         return (), out.items
     found: list[Subagent] = []
@@ -196,8 +196,3 @@ def _answer_kinds(agent: Agent) -> frozenset[str]:
         for m in agent.milestones
         if m.asks is not None and m.asks.saves is not None
     )
-
-
-def subagent_names(subagents: Sequence[Subagent]) -> tuple[str, ...]:
-    """The declared names, in declared order: what ``spawn_subagent`` takes."""
-    return tuple(s.name for s in subagents)

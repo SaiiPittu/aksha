@@ -132,10 +132,13 @@ class Controller(Protocol):
         """More offers than one stop evaluation of ``run`` can need: a bound on a bug."""
         ...
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The person point ``actor``'s ``ask`` raises at, by ``point`` name when it has several.
 
         None when ``point`` names no point of ``actor`` (or is missing where one is needed).
+        ``log`` is read as :meth:`task` reads it, for an actor the definition does not name.
         """
         ...
 

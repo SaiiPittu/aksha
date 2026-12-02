@@ -506,13 +506,13 @@ def _asked(
 ) -> StepOutput:
     """The ``ask`` call: ``interrupt.raised`` on this instance, committed with the step."""
     point = args.get("point")
-    declared = setup.control().declared_choice(ref, None if point is None else str(point))
+    now = setup.view()  # one read: a child's Task and point are scoped by its recorded spawn
+    declared = setup.control().declared_choice(ref, None if point is None else str(point), now)
     if declared is None:  # the gate offers ask only with a declared interrupt
-        if setup.task(ref, setup.view()).interrupt is None:
+        if setup.task(ref, now).interrupt is None:
             return _shown(ToolOutcome(Err("not_in_task", "this Task declares no interrupt")), cap)
         message = f"no person point named {point!r}: ask at one the milestones declare"
         return _shown(ToolOutcome(Err(POINT_UNKNOWN, message)), cap)
-    now = setup.view()
     ident = f"I-{highest(now.events, 'I') + 1:04d}"
     options = None
     drawn: tuple[str, ...] = ()

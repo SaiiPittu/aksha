@@ -143,9 +143,11 @@ class WorkflowController:
         """A ``TaskView`` of ``actor`` over the tree."""
         return TaskView(log, self.tree, actor)
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The Task's one interrupt; a Task has no named points, so ``point`` must be absent."""
-        return self.task(actor).interrupt if point is None else None
+        return self.task(actor, log).interrupt if point is None else None
 
     def order_refusal(
         self, log: LogView, actor: InstanceRef, kind: str, key: str | None

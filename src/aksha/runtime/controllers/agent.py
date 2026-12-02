@@ -575,14 +575,19 @@ class AgentController:
         """A ``MilestoneView`` of ``actor``, its kinds owned by their milestones."""
         return MilestoneView(log, self._scope, actor, owners=self._owners)
 
-    def declared_choice(self, actor: InstanceRef, point: str | None) -> DeclaredInterrupt | None:
+    def declared_choice(
+        self, actor: InstanceRef, point: str | None, log: LogView | None = None
+    ) -> DeclaredInterrupt | None:
         """The person point ``ask`` raises at: by name when ``main`` has several (module doc).
 
         With one point (or none), ``point`` must be absent and the answer is ``main``'s
         ``Task.interrupt``. With several, ``point`` names the milestone; None when it is
-        absent or names no milestone that asks.
+        absent or names no milestone that asks. A child a recorded ``child.spawned`` in
+        ``log`` names has no person point (T7.2): None. Any other actor is refused
+        ``actor_unknown``, as :meth:`task` refuses it.
         """
         if actor.key is None and actor.task_path != MAIN:
+            self.task(actor, log)  # refuses an actor no recorded spawn names
             return None  # a child has no person point (T7.2)
         task = self.task(actor)
         if not self._points:

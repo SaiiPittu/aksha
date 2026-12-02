@@ -115,10 +115,24 @@ def test_a_childs_save_goes_to_the_milestones_slot_and_it_has_no_person_point(ma
     b = make()
     child = _spawn(b)
     assert b.controller.writer(child, f"{AGENT}.line") == WriterId(AGENT, "lines", None)
-    assert b.controller.declared_choice(child, None) is None
+    assert b.controller.declared_choice(child, None, b.view()) is None
     assert b.controller.declared_choice(MAIN, None) is not None
     view = b.controller.check_view(b.view(), child)
     assert view.instance == child and view.latest("line") is None
+
+
+def test_only_a_recorded_spawn_makes_an_actor_a_child_with_no_person_point(make: Any) -> None:
+    """``declared_choice`` refuses an actor no ``child.spawned`` names, as ``task`` does."""
+    b = make()
+    for before in (None, b.view()):
+        with pytest.raises(ControllerRefused) as found:
+            b.controller.declared_choice(CHILD, None, before)
+        assert found.value.code == "actor_unknown"
+    _spawn(b)
+    with pytest.raises(ControllerRefused) as found:
+        b.controller.declared_choice(CHILD, None)  # no log to read the spawn from
+    assert found.value.code == "actor_unknown"
+    assert b.controller.declared_choice(CHILD, None, b.view()) is None
 
 
 def test_a_childs_levels_are_its_own_log_policy(make: Any) -> None:

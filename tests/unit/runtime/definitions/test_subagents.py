@@ -110,6 +110,14 @@ def test_subagents_move_only_the_declaring_definitions_tools_hash(tmp_path: Path
                                invalidation_keys=agent.invalidation_keys,
                                controller=agent.controller)  # fmt: skip
     assert rehashed != loaded.definition_hash
+    # the same inputs with the full registry give the loaded hash: only the tools hash moved
+    same = definition_hash(loaded.folder, (), API_VERSION,
+                           tools_hash=loaded.registry.canonical_hash(),
+                           context_hash=policy_hash(agent.context_policy),
+                           invalidation=agent.invalidation,
+                           invalidation_keys=agent.invalidation_keys,
+                           controller=agent.controller)  # fmt: skip
+    assert same == loaded.definition_hash
     assert API_VERSION == "3.5"
 
 
@@ -146,6 +154,7 @@ def _drop_approval(folder: Path) -> None:
         ('"brief": "prompts/liner.md",', '"brief": "../liner.md",', "prompt_missing"),
         (GATE, '"gate": "lines", "asks": True,', "subagents_invalid"),
         (GATE, '"gate": "lines", "takes_input": "yes",', "subagents_invalid"),
+        (GATE, '"gate": "lines", "recite": "lines",', "subagents_invalid"),
     ],
 )
 def test_the_loader_refuses_a_subagent_by_its_code(
@@ -176,6 +185,10 @@ def test_a_subagent_is_declared_once_and_subagents_is_a_tuple(tmp_path: Path) ->
     path = folder / "agent.py"
     text = path.read_text(encoding="utf-8")
     path.write_text(text[: text.index("SUBAGENTS = (")] + "SUBAGENTS = ()\n", encoding="utf-8")
+    assert _refused(folder) == ["subagents_invalid"]
+    folder = _copy(tmp_path / "list")  # a list is not the tuple the declaration is
+    _edit(folder, "SUBAGENTS = (\n", "SUBAGENTS = [\n")
+    _edit(folder, "    },\n)\n", "    },\n]\n")
     assert _refused(folder) == ["subagents_invalid"]
 
 
