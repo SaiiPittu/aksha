@@ -1928,8 +1928,12 @@ CORRECTION_APPLIED = EventTypeSpec(
 # wake's run, so every key is per run; from stage 8 they move to the log (ADR-P32 stage 9
 # amendment). All three payloads are closed: the shapes stay in recorded logs for good.
 
-_CHILD_NAME = {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
-"""A child's name: one instance segment, ``sub_t03_c01`` for a model spawn (call position)."""
+_CHILD_NAME = {"type": "string", "pattern": "^sub_t[0-9]{2,}_c[0-9]{2,}$"}
+"""A child's name: one instance segment, ``sub_t03_c01``, the model spawn's call position.
+
+Pinned to the spawn name so ``main``, a step segment (``t03``, ``end``) or another actor can
+never be recorded as a child; a stage that names children otherwise widens it, which stays
+valid for records already kept, where narrowing it later would not."""
 
 CHILD_SPAWNED = EventTypeSpec(
     name="child.spawned",

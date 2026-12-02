@@ -149,3 +149,18 @@ def test_each_fact_is_refused_outside_its_boundary(bench: Bench) -> None:
         bench.store.append(OWNER, "U2", (_started(),))
     with pytest.raises(BoundaryNotAllowed):
         bench.store.append(OWNER, "U2", (_returned(),))
+
+
+@pytest.mark.parametrize("name", ["main", "t03", "end", "board", "sub_t3_c1", "sub_t03"])
+def test_a_child_name_is_only_ever_a_spawn_name(bench: Bench, name: str) -> None:
+    # A child named ``main`` or a step segment would make the readers treat the run's own
+    # actor or a step as a child (``is_child``, ``is_sealed``); every fact refuses it.
+    for event, boundary in (
+        (_spawned(name), "U2"),
+        (NewEvent("child.started", {"name": name}, run=RUN), "U3"),
+        (_returned(name), "U3"),
+    ):
+        with pytest.raises(PayloadInvalid) as e:
+            bench.store.append(OWNER, boundary, (event,))
+        assert e.value.path == "$.name"
+    assert not any(t.startswith("child.") for t in bench.types())
