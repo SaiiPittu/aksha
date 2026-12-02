@@ -1,0 +1,76 @@
+{
+  "content": {
+    "findings": [
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "The lights went off while I was sitting alone reading for half an hour.",
+              "span": "EX-0113"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Counts drift when two people pass the door together.",
+              "span": "EX-0119"
+            }
+          }
+        ],
+        "label": "inference",
+        "statement": "False vacancy is a launch risk; distinguish stationary-person detection from exact counting."
+      },
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "7 years at 1 report per 10 minutes; 14 months at 1 report per minute",
+              "span": "EX-0075"
+            }
+          },
+          {
+            "cite": {
+              "quote": "We replace batteries every 14 months across 300 doors.",
+              "span": "EX-0120"
+            }
+          }
+        ],
+        "label": "inference",
+        "statement": "Evaluate battery life at the reporting cadence needed by booking and lighting rather than comparing headline years."
+      },
+      {
+        "evidence": [
+          {
+            "cite": {
+              "quote": "Installation requires a PoE cable run to every sensor.",
+              "span": "EX-0020"
+            }
+          },
+          {
+            "cite": {
+              "quote": "Our works council wanted written proof that no image leaves the sensor.",
+              "span": "EX-0128"
+            }
+          }
+        ],
+        "label": "inference",
+        "statement": "Include installation and privacy approval in procurement, not just sensor price."
+      }
+    ],
+    "unknowns": [
+      {
+        "unknown": {
+          "question": "Which systems integrate with the target booking and lighting stack and at what latency?",
+          "reason": "not_checked"
+        }
+      },
+      {
+        "unknown": {
+          "question": "What are firm EU installed quotes, including current Corvane and Noctra prices?",
+          "reason": "not_checked"
+        }
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.findings@v1"
+}

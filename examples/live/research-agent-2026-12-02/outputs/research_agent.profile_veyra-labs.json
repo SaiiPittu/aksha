@@ -1,0 +1,73 @@
+{
+  "content": {
+    "cells": {
+      "accuracy": [
+        {
+          "cite": {
+            "quote": "so seated people stay counted",
+            "span": "EX-0028"
+          },
+          "label": "vendor_claim",
+          "value": "so seated people stay counted"
+        }
+      ],
+      "battery": [
+        {
+          "cite": {
+            "quote": "Mains powered (USB-C, 5 V)",
+            "span": "EX-0033"
+          },
+          "label": "fact",
+          "value": "Mains powered (USB-C, 5 V)"
+        }
+      ],
+      "installation": [
+        {
+          "cite": {
+            "quote": "Mains powered (USB-C, 5 V)",
+            "span": "EX-0033"
+          },
+          "label": "fact",
+          "value": "Mains powered (USB-C, 5 V)"
+        }
+      ],
+      "privacy": [
+        {
+          "unknown": {
+            "question": "What data is retained?",
+            "reason": "not_checked"
+          }
+        }
+      ]
+    },
+    "conflicts": [],
+    "flags": [],
+    "key": "veyra-labs",
+    "name": "Veyra Labs",
+    "pages": [
+      "https://veyra.example/product"
+    ],
+    "prices": [
+      {
+        "basis": "one-off",
+        "cite": {
+          "quote": "EUR 319 per unit",
+          "span": "EX-0031"
+        },
+        "label": "fact",
+        "value": "EUR 319 per unit"
+      },
+      {
+        "basis": "billed monthly",
+        "cite": {
+          "quote": "EUR 9 per sensor per month",
+          "span": "EX-0032"
+        },
+        "label": "fact",
+        "value": "EUR 9 per sensor per month"
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "research_agent.profile/veyra-labs@v1"
+}

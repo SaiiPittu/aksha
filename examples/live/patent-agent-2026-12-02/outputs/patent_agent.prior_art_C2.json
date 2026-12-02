@@ -1,0 +1,24 @@
+{
+  "content": {
+    "candidate": "C2",
+    "families": [
+      {
+        "id": "SYN-PRI-2019-0630"
+      }
+    ],
+    "publications": [
+      {
+        "cite": {
+          "quote": "computing, for each candidate mount point, a footprint of a ceiling sensor at a working height",
+          "span": "EX-0195"
+        },
+        "number": "SYN-PUB-0010",
+        "source": "SYN-Office-1 register",
+        "status": "Granted - in force"
+      }
+    ],
+    "query": "footprint"
+  },
+  "freshness": "current",
+  "ref": "patent_agent.prior_art/C2@v1"
+}

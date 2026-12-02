@@ -1,0 +1,35 @@
+{
+  "content": {
+    "business_priority": {
+      "cite": {
+        "quote": "Privacy story for EU works councils.",
+        "span": "EX-0139"
+      },
+      "rank": 3
+    },
+    "candidate": "C3",
+    "contributors": [],
+    "disclosures": [],
+    "implementation": {
+      "cite": {
+        "quote": "Aggregator running in the pilot at a customer office since 15 Apr 2026, under NDA.",
+        "span": "EX-0100"
+      },
+      "status": "in_use_under_nda"
+    },
+    "mechanism": [
+      {
+        "cite": {
+          "quote": "The room aggregator computes room count = A + B - min(overlap_A, overlap_B).",
+          "span": "EX-0083"
+        },
+        "value": "The room aggregator computes room count = A + B - min(overlap_A, overlap_B)."
+      }
+    ],
+    "missing_documents": [
+      "Can you provide the pilot NDA?"
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.extraction/C3@v1"
+}

@@ -1,0 +1,123 @@
+{
+  "content": {
+    "companies": [
+      {
+        "aliases": [
+          {
+            "cite": {
+              "quote": "Brightfield Analytics joined Corvane Group on 12 May 2026",
+              "span": "EX-0041"
+            },
+            "value": "Brightfield Analytics"
+          }
+        ],
+        "canonical": {
+          "cite": {
+            "quote": "Brightfield Analytics joined Corvane Group on 12 May 2026",
+            "span": "EX-0041"
+          },
+          "value": "Corvane Group"
+        },
+        "key": "corvane-group",
+        "merge_evidence": [
+          {
+            "cite": {
+              "quote": "Brightfield Analytics joined Corvane Group on 12 May 2026, and the product line continues under the Corvane brand.",
+              "span": "EX-0041"
+            }
+          }
+        ],
+        "pages": [
+          {
+            "record": "web/corvane.example/product",
+            "url": "https://corvane.example/product"
+          },
+          {
+            "record": "web/brightfield.example/product",
+            "url": "https://brightfield.example/product"
+          }
+        ]
+      },
+      {
+        "canonical": {
+          "cite": {
+            "quote": "Kelvra Systems, kelvra.example.",
+            "span": "EX-0021"
+          },
+          "value": "Kelvra Systems"
+        },
+        "key": "kelvra-systems",
+        "pages": [
+          {
+            "record": "web/kelvra.example/product",
+            "url": "https://kelvra.example/product"
+          }
+        ]
+      },
+      {
+        "canonical": {
+          "cite": {
+            "quote": "Veyra Labs, veyra.example.",
+            "span": "EX-0034"
+          },
+          "value": "Veyra Labs"
+        },
+        "key": "veyra-labs",
+        "pages": [
+          {
+            "record": "web/veyra.example/product",
+            "url": "https://veyra.example/product"
+          }
+        ]
+      },
+      {
+        "canonical": {
+          "cite": {
+            "quote": "Tallyway, tallyway.example.",
+            "span": "EX-0077"
+          },
+          "value": "Tallyway"
+        },
+        "key": "tallyway",
+        "pages": [
+          {
+            "record": "web/tallyway.example/product",
+            "url": "https://tallyway.example/product"
+          }
+        ]
+      },
+      {
+        "canonical": {
+          "cite": {
+            "quote": "Noctra, noctra.example.",
+            "span": "EX-0089"
+          },
+          "value": "Noctra"
+        },
+        "key": "noctra",
+        "pages": [
+          {
+            "record": "web/noctra.example/product",
+            "url": "https://noctra.example/product"
+          }
+        ]
+      }
+    ],
+    "dimensions": [
+      "privacy",
+      "accuracy",
+      "installation",
+      "battery"
+    ],
+    "manual_alternatives": {
+      "unknown": {
+        "question": "What manual alternatives are documented?",
+        "reason": "not_checked"
+      }
+    },
+    "pages_found": 6,
+    "resolved": 5
+  },
+  "freshness": "current",
+  "ref": "research_agent.competitors@v2"
+}

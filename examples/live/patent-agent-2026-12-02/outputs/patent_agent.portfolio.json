@@ -1,0 +1,35 @@
+{
+  "content": {
+    "candidates": [
+      {
+        "key": "C1"
+      },
+      {
+        "key": "C2"
+      },
+      {
+        "key": "C3"
+      },
+      {
+        "key": "C4"
+      }
+    ],
+    "plan": {
+      "candidates": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "forms": [
+        "input/templates/invention-disclosure-form.md",
+        "input/templates/filing-information-worksheet.md"
+      ],
+      "prior_art": true,
+      "priority_cutoff": 2,
+      "send": false
+    }
+  },
+  "freshness": "current",
+  "ref": "patent_agent.portfolio@v1"
+}

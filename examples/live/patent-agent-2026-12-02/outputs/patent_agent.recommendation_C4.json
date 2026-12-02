@@ -1,0 +1,32 @@
+{
+  "content": {
+    "business_importance": {
+      "from_research": "unknown",
+      "note": "Research outputs support business importance only; they are not evidence of technical novelty or prior art.",
+      "summary": {
+        "cite": {
+          "quote": "Battery install with no cabling.",
+          "span": "EX-0137"
+        }
+      }
+    },
+    "candidate": "C4",
+    "next_action": "collect_more_evidence",
+    "why": [
+      {
+        "cite": {
+          "quote": "Power profile not yet measured.",
+          "span": "EX-0125"
+        }
+      },
+      {
+        "cite": {
+          "quote": "Full description of event-driven sampling, the 60 second window and the 15 minute heartbeat",
+          "span": "EX-0147"
+        }
+      }
+    ]
+  },
+  "freshness": "current",
+  "ref": "patent_agent.recommendation/C4@v1"
+}

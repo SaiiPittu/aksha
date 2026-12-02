@@ -1,0 +1,42 @@
+{
+  "content": {
+    "candidate": "C1",
+    "families": [
+      {
+        "id": "SYN-PRI-2021-0412",
+        "members": [
+          "SYN-PUB-0001"
+        ]
+      }
+    ],
+    "publications": [
+      {
+        "cite": {
+          "quote": "SYN-PUB-0001",
+          "span": "EX-0156"
+        },
+        "description": {
+          "cite": {
+            "quote": "During periods of low activity, the background frame is updated as a running average of recent frames.",
+            "span": "EX-0172"
+          }
+        },
+        "number": "SYN-PUB-0001",
+        "priority": "SYN-PRI-2021-0412",
+        "status_observations": [
+          {
+            "cite": {
+              "quote": "Published application",
+              "span": "EX-0150"
+            },
+            "source": "SYN-Office-1 register",
+            "wording": "Published application"
+          }
+        ]
+      }
+    ],
+    "query": "baseline | footprint | overlap | heartbeat"
+  },
+  "freshness": "current",
+  "ref": "patent_agent.prior_art/C1@v1"
+}
