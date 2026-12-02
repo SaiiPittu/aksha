@@ -17,6 +17,7 @@ import sys
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -645,3 +646,90 @@ def test_an_ordinary_429_is_still_retried_after_its_retry_after(
     assert out.result is not None and out.result.text == "ok" and len(lib.calls) == 2
     assert _waits(h) == [(True, 12_000)]
     h.close()
+
+
+# --- the attempt deadline (connect included) -----------------------------------------------
+
+
+class _Blackhole:
+    """A listening socket whose accept queue is full: a new connect hangs, never answers.
+
+    The kernel drops a SYN to a full queue, so the client retransmits for minutes, the way
+    a connect over a dead IPv6 route sits until the system gives up. Loopback only.
+    """
+
+    def __init__(self) -> None:
+        import socket
+
+        self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(0)
+        self.address = self.server.getsockname()
+        self.fillers: list[socket.socket] = []
+        for _ in range(16):  # fill the queue until a connect no longer completes
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(0.2)
+            self.fillers.append(s)
+            try:
+                s.connect(self.address)
+            except TimeoutError:
+                break
+
+    def close(self) -> None:
+        for s in self.fillers:
+            s.close()
+        self.server.close()
+
+
+class _ConnectingLiteLLM(StubLiteLLM):
+    """A LiteLLM whose ``completion`` opens a TCP connection with no connect timeout."""
+
+    def __init__(self, address: tuple[str, int]) -> None:
+        super().__init__()
+        self.address = address
+
+    def completion(self, **kwargs: Any) -> stub_errors.StubResponse:
+        import socket
+
+        self.calls.append(dict(kwargs))
+        with socket.create_connection(self.address, timeout=None):
+            pass
+        raise AssertionError("the blackhole answered")
+
+
+def test_an_attempt_that_cannot_connect_fails_within_its_timeout_as_transient() -> None:
+    import threading
+    import time
+
+    hole = _Blackhole()
+    try:
+        lib = _ConnectingLiteLLM(hole.address)
+        env = {**ENV, "AKSHA_LIVE_TIMEOUT_S": "0.5"}
+        model = LiteLLMGenerationModel("generate", env, lib)
+        seen: list[BaseException] = []
+
+        def attempt() -> None:
+            try:
+                model.generate(REQUEST)
+            except BaseException as e:
+                seen.append(e)
+
+        started = time.monotonic()
+        t = threading.Thread(target=attempt, daemon=True)
+        t.start()
+        t.join(timeout=10)
+        took = time.monotonic() - started
+        assert not t.is_alive(), "the attempt was still connecting long after its timeout"
+        (error,) = seen
+        assert isinstance(error, TransientModelError), error
+        assert error.detail is not None and error.detail["type"] == "DeadlineExceeded"
+        assert took < 5
+        assert lib.calls and lib.calls[0]["timeout"] == 0.5
+    finally:
+        hole.close()
+
+
+def test_the_deadline_hands_back_the_answer_and_the_error_of_a_call_in_time() -> None:
+    assert lite.within_deadline(lambda: 7, 1.0) == 7
+    with pytest.raises(ValueError, match="boom"):
+        lite.within_deadline(lambda: (_ for _ in ()).throw(ValueError("boom")), 1.0)

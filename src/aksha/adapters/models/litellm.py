@@ -19,7 +19,8 @@ Settings, each read per alias, then per class, then for all (:func:`live_setting
 
 ``AKSHA_LIVE_TIMEOUT_S``           one attempt's timeout, in seconds; default 240 for
                                    generation and 90 for the fast classes (thinking models
-                                   take minutes on a long context)
+                                   take minutes on a long context). It bounds the whole
+                                   call, connecting included (:func:`within_deadline`)
 ``AKSHA_LIVE_REASONING_EFFORT``    passed to LiteLLM as ``reasoning_effort`` (``minimal``,
                                    ``low``, ``medium``, ``high``, ``xhigh``; ``none`` to
                                    switch it off),
@@ -54,6 +55,15 @@ included, as providers bill it); its cost estimate, when it has a price for the 
 ``cost_micro_usd``. All three land on the step's ``usage``, so token and money budgets and
 the measurements count real numbers.
 
+The timeout bounds the whole attempt. LiteLLM hands it to the provider's HTTP client, but
+a client can still sit in a TCP connect far longer (a dead IPv6 route, a host that drops
+packets) than the read timeout it was given, so the call runs on a worker thread and the
+attempt waits for it at most the timeout plus :data:`DEADLINE_GRACE_S` (a tenth of the
+timeout, at most 5 s, so LiteLLM's own timeout, with the provider's detail, comes first
+when it fires). Past that the attempt fails as a ``TransientModelError`` (``type``
+``DeadlineExceeded``), which the model step retries; the stuck call is left to finish on
+its daemon thread and its answer is dropped.
+
 Errors. LiteLLM's own retries are off (``num_retries=0``): every retry is the model step's,
 so each attempt is a ``step.failed`` with what the provider said (``detail``: LiteLLM's
 error class, the HTTP status, the provider and a short message with anything key-shaped
@@ -85,10 +95,12 @@ call.
 from __future__ import annotations
 
 import base64
+import contextvars
 import json
 import os
 import re
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -511,6 +523,42 @@ def failure(error: BaseException, environ: Mapping[str, str] | None = None) -> E
     return PermanentModelError(LIVE_REFUSED, said, detail=detail)
 
 
+DEADLINE_GRACE_S = 5.0
+"""The most an attempt waits past its timeout for LiteLLM's own timeout (module doc)."""
+
+
+def within_deadline[T](call: Callable[[], T], timeout_s: float) -> T:
+    """``call()`` on a worker thread, waited for at most ``timeout_s`` plus a grace.
+
+    Past the deadline the attempt is a :class:`TransientModelError`; the worker is a
+    daemon, so a call stuck in a connect never holds the process open (module doc).
+    """
+    deadline = timeout_s + min(DEADLINE_GRACE_S, timeout_s / 10)
+    done = threading.Event()
+    box: dict[str, Any] = {}
+    context = contextvars.copy_context()
+
+    def work() -> None:
+        try:
+            box["value"] = context.run(call)
+        except BaseException as e:  # handed to the waiting thread below
+            box["error"] = e
+        finally:
+            done.set()
+
+    threading.Thread(target=work, name="aksha-model-call", daemon=True).start()
+    if not done.wait(deadline):
+        said = f"no answer within the {timeout_s:g} s attempt timeout (connect included)"
+        raise TransientModelError(
+            message=f"DeadlineExceeded: {said}",
+            detail={"type": "DeadlineExceeded", "message": said},
+        )
+    if "error" in box:
+        raise box["error"]
+    value: T = box["value"]
+    return value
+
+
 # --- the adapters ------------------------------------------------------------------------
 
 
@@ -546,8 +594,11 @@ class _LiteLLMModel:
             kwargs["reasoning_effort"] = self._effort
         if self._base is not None:
             kwargs["api_base"] = self._base
+        lib = self._lib
         try:
-            response = self._lib.completion(**kwargs)
+            response = within_deadline(lambda: lib.completion(**kwargs), self._timeout_s)
+        except TransientModelError:
+            raise
         except Exception as e:
             raise failure(e) from None
         return response_data(response), cost_micro_usd(response)

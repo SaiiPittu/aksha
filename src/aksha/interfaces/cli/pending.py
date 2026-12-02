@@ -6,19 +6,29 @@ command line again (the retry) reuses that ID and gets the first command's recei
 instead of committing twice. Once the receipt arrived, the next identical command line is
 a new invocation with a new ID. The file sits beside the store; it is a convenience for
 retries, never a record: deleting it loses nothing the event store holds.
+
+Two CLI processes may start at once (two ``aksha run`` in the same second), so every
+read-modify-write of the file holds an exclusive ``flock`` on ``aksha.pending.lock`` beside
+it, and every save writes a temporary file of its own in the same folder and renames it
+over the file: no writer loses another's ID, and none renames a temporary file another
+writer already moved.
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from aksha.interfaces.wire import new_command_id
 
 PENDING_FILE = "aksha.pending.json"
+LOCK_SUFFIX = ".lock"
 
 
 def invocation_key(owner: str, argv: Sequence[str]) -> str:
@@ -40,11 +50,28 @@ class PendingIds:
             return {}
         return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
 
-    def _save(self, held: dict[str, str]) -> None:
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """Hold the exclusive lock on the file's lock file (module doc)."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(held, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, self.path)
+        lock = self.path.with_name(self.path.stem + LOCK_SUFFIX)
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)  # closing the descriptor frees the lock
+
+    def _save(self, held: dict[str, str]) -> None:
+        fd, tmp = tempfile.mkstemp(prefix=self.path.name + ".", suffix=".tmp",
+                                   dir=self.path.parent)  # fmt: skip
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(held, sort_keys=True))
+            os.replace(tmp, self.path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
 
     def take(self, key: str, make: Callable[[], str] = new_command_id) -> str:
         """The pending value of ``key``, or a new one from ``make`` recorded as pending.
@@ -52,14 +79,16 @@ class PendingIds:
         The CLI keeps the command ID here, and a generated session ID beside it, so a
         retry names the same session as the command it repeats.
         """
-        held = self._load()
-        if key not in held:
-            held[key] = make()
-            self._save(held)
-        return held[key]
+        with self._locked():
+            held = self._load()
+            if key not in held:
+                held[key] = make()
+                self._save(held)
+            return held[key]
 
     def clear(self, key: str) -> None:
         """Forget ``key``'s ID: its receipt arrived."""
-        held = self._load()
-        if held.pop(key, None) is not None:
-            self._save(held)
+        with self._locked():
+            held = self._load()
+            if held.pop(key, None) is not None:
+                self._save(held)

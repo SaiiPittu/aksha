@@ -69,7 +69,15 @@ from aksha.app import (
 )
 from aksha.interfaces import wire
 from aksha.interfaces.cli import evals
-from aksha.interfaces.cli.client import Client, ServerError, find_server
+from aksha.interfaces.cli.client import (
+    Client,
+    NotCommitted,
+    RequestTimedOut,
+    ServerError,
+    StillRunning,
+    find_server,
+    still_running,
+)
 from aksha.interfaces.cli.corrections import add_parsers as add_correction_parsers
 from aksha.interfaces.cli.corrections import decide, is_correction
 from aksha.interfaces.cli.pending import PENDING_FILE, PendingIds, invocation_key
@@ -111,6 +119,8 @@ class Context:
         self.home = config.storage.sqlite_path.parent
         self.token: str | None = None
         """``AKSHA_TOKEN``: the API token sent to a server with accounts."""
+        self.wait_s: float | None = None
+        """``AKSHA_CLIENT_WAIT_S``: how long a command waits on a server; None until done."""
 
     def say(self, text: str) -> None:
         """One line of output."""
@@ -135,10 +145,20 @@ class Context:
     def server(self) -> Client | None:
         """The running server's client, or None to run embedded."""
         url = find_server(self.config.server_url, self.config.server_file())
-        return None if url is None else Client(url, self.owner, self.token)
+        return None if url is None else Client(url, self.owner, self.token, self.wait_s)
 
 
 # --- reporting -----------------------------------------------------------------------------
+
+
+def _await(ctx: Context, client: Client, run: str) -> int:
+    """Wait on the server until ``run`` yields; stopping early says the run goes on."""
+    try:
+        status = client.wait_for_yield(run)
+    except KeyboardInterrupt:
+        ctx.say(still_running(run, "(interrupted)"))
+        return wire.EXIT_OK
+    return _report(ctx, status)
 
 
 def _report(ctx: Context, run: RunStatus | None) -> int:
@@ -260,11 +280,11 @@ def _mutate(ctx: Context, build: Callable[[str], n.NamedCommand], target: Target
         if ctx.after_accept is not None:
             ctx.after_accept()
         if run is None and session_id is not None:
-            data = client.get(f"/sessions/{session_id}")
+            data = client.read(f"/sessions/{session_id}")
             if data["run"] is None:
                 return _report_session(ctx, _session_from_json(data))
             run = str(data["run"]["run"])
-        return _report(ctx, None if run is None else client.wait_for_yield(run))
+        return _report(ctx, None) if run is None else _await(ctx, client, run)
     session = _embedded(ctx)
     try:
         session.resume(ctx.owner)
@@ -717,7 +737,7 @@ def cmd_resume(ctx: Context, args: argparse.Namespace) -> int:
     client = ctx.server()
     if client is not None:
         run = args.run or _recent(client)
-        return _report(ctx, None if run is None else client.wait_for_yield(run))
+        return _report(ctx, None) if run is None else _await(ctx, client, run)
     session = _embedded(ctx)
     try:
         session.resume(ctx.owner)
@@ -1207,6 +1227,11 @@ def main(argv: Sequence[str] | None = None, *, out: TextIO | None = None,
     ctx = Context(config, args.user, stream, arguments)
     ctx.home = data_home(os.environ if env is None else env)
     ctx.token = (os.environ if env is None else env).get("AKSHA_TOKEN") or None
+    try:
+        ctx.wait_s = client_wait_s(os.environ if env is None else env)
+    except ValueError as e:
+        print(f"environment: {e}", file=stream)
+        return wire.EXIT_ENVIRONMENT
     handler: Callable[[Context, argparse.Namespace], int] = args.handler
     try:
         return handler(ctx, args)
@@ -1225,9 +1250,32 @@ def main(argv: Sequence[str] | None = None, *, out: TextIO | None = None,
     except ServerError as e:
         ctx.say(f"server: {e.status} {e.code}: {e.message}")
         return _server_exit(e.status)
+    except NotCommitted as e:
+        ctx.say(e.message)
+        return wire.EXIT_ENVIRONMENT
+    except StillRunning as e:
+        ctx.say(e.message)
+        return wire.EXIT_OK
+    except RequestTimedOut as e:
+        ctx.say(f"server: {e}; it may be busy with a long run, try again")
+        return wire.EXIT_ENVIRONMENT
     except AkshaError as e:
         ctx.say(f"refused: {e.code}: {e.message}")
         return wire.EXIT_REFUSED
+
+
+def client_wait_s(env: Mapping[str, str]) -> float | None:
+    """``AKSHA_CLIENT_WAIT_S``: seconds above 0, or unset to wait until the run yields."""
+    raw = (env.get("AKSHA_CLIENT_WAIT_S") or "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        value = 0.0
+    if not value > 0:
+        raise ValueError("AKSHA_CLIENT_WAIT_S is seconds above 0")
+    return value
 
 
 def _command_index(arguments: Sequence[str]) -> int:

@@ -13,7 +13,7 @@ export AKSHA_LIVE_MODEL=gemini/gemini-4-neon  # LiteLLM's <provider>/<model> for
 |---|---|
 | `AKSHA_LIVE_MODEL` | one model for every alias; `AKSHA_LIVE_MODEL_<CLASS>` (`GENERATION`, `EXTRACTION`, `CLASSIFICATION`) or `AKSHA_LIVE_MODEL_<ALIAS>` overrides it |
 | `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, ... | the key, in the provider's own variable; a start without it is refused `live_key_missing`, naming the variable |
-| `AKSHA_LIVE_TIMEOUT_S` | one attempt's timeout (default 240 seconds for generation, 90 for decide and extract). The name with no suffix sets every class at once, so to change only the generation timeout set `AKSHA_LIVE_TIMEOUT_S_GENERATION`; `_<CLASS>` and `_<ALIAS>` override it |
+| `AKSHA_LIVE_TIMEOUT_S` | one attempt's timeout (default 240 seconds for generation, 90 for decide and extract). It bounds the whole call, connecting included: an attempt still waiting a tenth of the timeout (at most 5 seconds) past it, for example stuck in a TCP connect over a dead IPv6 route, fails as a transient model error and is retried. The name with no suffix sets every class at once, so to change only the generation timeout set `AKSHA_LIVE_TIMEOUT_S_GENERATION`; `_<CLASS>` and `_<ALIAS>` override it |
 | `AKSHA_LIVE_REASONING_EFFORT` | `minimal`, `low`, `medium`, `high`, `xhigh` or `none`, passed to the provider's thinking setting |
 | `AKSHA_LIVE_BASE_URL` | a local server, such as Ollama, passed as `api_base` |
 | `AKSHA_LIVE_SAMPLES` | ask each classification N times and use the votes (default 1) |
