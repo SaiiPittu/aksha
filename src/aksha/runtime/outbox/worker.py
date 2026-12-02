@@ -59,6 +59,7 @@ from aksha.runtime.events.envelope import Event, NewEvent
 from aksha.runtime.execution import facts as step_facts
 from aksha.runtime.execution.ports import Clock
 from aksha.runtime.execution.types import StepId, StepPolicy
+from aksha.runtime.execution.waiting import YieldPoint, sleep_serving
 from aksha.runtime.outbox import facts
 from aksha.runtime.outbox.errors import SystemUnknown, TransientEffectError
 from aksha.runtime.outbox.outbox import entries, pending_outbox
@@ -92,11 +93,15 @@ class OutboxWorker:
         *,
         policies: Mapping[str, StepPolicy] | None = None,
         authority: Authority | None = None,
+        yield_point: YieldPoint | None = None,
     ) -> None:
         """Run ``owner``'s entries in ``store`` (a writer), calling ``systems`` by name.
 
         ``policies`` gives each tool's retry policy (a ``StepPolicy`` by tool name;
         ``StepPolicy()`` otherwise). ``authority`` re-checks each entry before a call.
+        With ``yield_point``, a backoff is slept in slices with it run between them, so the
+        runtime thread commits queued commands meanwhile (ADR-P19 B21); the re-check before
+        the next attempt reads a stop or a revocation committed there.
         """
         self._store = store
         self._owner = owner
@@ -104,6 +109,7 @@ class OutboxWorker:
         self._systems = systems
         self._policies = policies or {}
         self._authority = authority
+        self._yield_point = yield_point
 
     @property
     def owner(self) -> str:
@@ -236,7 +242,7 @@ class OutboxWorker:
                     reason = RETRIES_EXHAUSTED if is_transient else EFFECT_EXCEPTION
                     event = facts.abandoned(entry.key, reason, attempts=attempt)
                     return self._end(entry, event)
-                self._clock.sleep(backoff / 1000)
+                sleep_serving(self._clock, backoff, self._yield_point)
                 attempt += 1
                 continue
             event = facts.completed(entry.key, receipt.ledger_id, receipt.body, attempts=attempt)

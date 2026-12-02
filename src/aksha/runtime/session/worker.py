@@ -11,8 +11,20 @@ read through the writer) and get a future of its result. The thread, in order:
 2. Drains the command queue: each command runs alone, in its own transaction.
 3. Runs one pass of one movable run per owner with open runs or pending timers (ADR-P25:
    each pass ticks the owner first, so a due timer fires with no run open). A pass is one
-   stop-policy evaluation and at most one turn, so step 2 comes round again within one turn.
+   stop-policy evaluation and at most one turn. The queue is drained again after each
+   owner's pass, so a command never waits for every other owner's turn.
 4. With nothing queued and nothing movable, waits on the queue.
+
+The writer is not held while a step waits (ADR-P19 B21). The session's ``yield_point`` is
+this thread's :meth:`RuntimeThread._serve_waiting`: while a pass waits on a model call, a
+tool body or a retry's backoff, the step executor and the outbox worker call it between
+short slices of the wait, and it drains the queue as step 2 does, on this thread, each
+command in its own transaction. So a command commits within one slice of a model call, not
+after the turn, and there is still one writer. It never runs a pass (``Session.step`` refuses
+to nest), and it serves nothing while a command runs, whether that command was served
+mid-step or between passes: a wait inside a command (an outbox retry while a correction is
+applied, an ingest) only waits, so commands never nest. It is off until every open run has
+been resumed.
 
 A pass that raises is recorded in :attr:`RuntimeThread.faults` and its owner is left
 alone until the next start, so one broken run cannot spin the writer; the event store
@@ -59,6 +71,12 @@ class RuntimeThread:
         self._faulted: set[str] = set()
         self._commanded: set[str] = set()
         """Owners a command was dispatched for since the last pass (runtime thread only)."""
+        self._session: Session | None = None
+        """The open session, once the thread is serving (runtime thread only)."""
+        self._in_command = False
+        """Whether a queued command is running (runtime thread only): a wait inside one
+        serves nothing, so the yield point never nests and never runs a command inside
+        another, whichever drain served it."""
 
     def start(self, timeout_s: float | None = 30.0) -> None:
         """Start the thread and wait until its session is open; re-raise its opening error."""
@@ -79,7 +97,11 @@ class RuntimeThread:
         return self.call(run)
 
     def call[T](self, fn: Callable[[Session], T]) -> Future[T]:
-        """Run ``fn`` on the runtime thread between passes; the future holds its result."""
+        """Run ``fn`` on the runtime thread; the future holds its result.
+
+        ``fn`` runs between passes or while a step waits (module doc), so it reads or
+        dispatches; a pass started from it raises.
+        """
         future: Future[T] = Future()
         if self._stopping.is_set():
             future.set_exception(RuntimeError("the runtime thread is stopping"))
@@ -105,8 +127,10 @@ class RuntimeThread:
             self._ready.set_exception(e)
             return
         try:
+            session.yield_point = self._serve_waiting
             for owner in session.store.owners_with_open_runs():
                 self._guard(owner, partial(session.resume, owner))
+            self._session = session
             self._ready.set_result(None)
             while not self._stopping.is_set():
                 drained = self._drain(session)
@@ -116,6 +140,12 @@ class RuntimeThread:
         finally:
             self._fail_queued()
             session.store.close()
+
+    def _serve_waiting(self) -> None:
+        """Drain the queue while a step waits (module doc); never nested, off until serving."""
+        if self._session is None or self._in_command:
+            return
+        self._drain(self._session)
 
     def _drain(self, session: Session) -> bool:
         drained = False
@@ -134,14 +164,16 @@ class RuntimeThread:
             return
         self._run(session, fn, future)
 
-    @staticmethod
-    def _run(session: Session, fn: Callable[[Session], Any], future: Future[Any]) -> None:
+    def _run(self, session: Session, fn: Callable[[Session], Any], future: Future[Any]) -> None:
         if not future.set_running_or_notify_cancel():
             return
+        self._in_command = True
         try:
             future.set_result(fn(session))
         except BaseException as e:  # the caller gets the error; the writer keeps running
             future.set_exception(e)
+        finally:
+            self._in_command = False
 
     def _pass(self, session: Session) -> bool:
         moved = False
@@ -153,6 +185,7 @@ class RuntimeThread:
             if owner in self._faulted:
                 continue
             moved = bool(self._guard(owner, partial(session.step, owner))) or moved
+            moved = self._drain(session) or moved
         return moved
 
     def _guard(self, owner: str, fn: Callable[[], object]) -> object:

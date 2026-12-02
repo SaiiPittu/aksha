@@ -10,6 +10,7 @@ import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -700,3 +701,155 @@ def test_a_started_step_is_never_skipped(h: Harness) -> None:
         ex.step(S1, "tool", "t", HASH, Script().crash("t"), StepPolicy())
     with pytest.raises(StepMismatch, match="never skipped"):
         h.restart().skip(S1, "tool", "t", "after_finish")
+
+
+# --- ADR-P19 B21: the writer serves its queue while a step waits --------------------------
+
+
+def test_the_yield_point_commits_while_the_attempt_runs(h: Harness) -> None:
+    """A fact committed by the yield point lands between the step's start and its result."""
+    served = threading.Event()
+
+    def serve() -> None:
+        if not served.is_set():
+            stop(h.store, "o", "R-0002", command_id="c-other")  # another command's commit
+            served.set()
+
+    def work(deadline: Deadline) -> StepOutput:
+        assert served.wait(5), "the calling thread never served while the attempt ran"
+        return StepOutput({"done": True})
+
+    steps = StepExecutor(h.store, "o", h.clock, yield_point=serve)
+    result = steps.step(S1, "model", "draft", HASH, work, StepPolicy())
+    assert (result.outcome, result.value) == ("ok", {"done": True})
+    kinds = [(t, s) for t, s, _ in log(h.store)][1:]
+    assert kinds[0] == ("step.started", str(S1))
+    assert kinds[-1] == ("step.completed", str(S1))
+    assert "command.refused" in [t for t, _ in kinds[1:-1]]
+
+
+def test_a_stop_served_during_an_attempt_skips_the_next_step(h: Harness) -> None:
+    served = threading.Event()
+
+    def serve() -> None:
+        if not served.is_set():
+            stop(h.store, "o", "R-0001", command_id="c-1")  # the person stops mid-call
+            served.set()
+
+    def work(deadline: Deadline) -> StepOutput:
+        assert served.wait(5)
+        return StepOutput({"done": True})
+
+    steps = StepExecutor(h.store, "o", h.clock, yield_point=serve)
+    first = steps.step(S1, "model", "draft", HASH, work, StepPolicy())
+    second = steps.step(S2, "tool", "fetch", HASH, Script().ok("two"), StepPolicy())
+    assert first.outcome == "ok"
+    assert (second.outcome, second.code) == ("skipped", "run_stopped")
+
+
+def test_a_backoff_is_served_in_slices_that_sum_to_it(h: Harness) -> None:
+    calls: list[float] = []
+    script = Script()
+    work = script.raises("f", TransientStepError(), TransientStepError())
+
+    def serve() -> None:
+        calls.append((h.clock.now() - START).total_seconds())
+
+    steps = StepExecutor(h.store, "o", h.clock, yield_point=serve)
+    result = steps.step(S1, "tool", "fetch", HASH, work, FAST)
+    assert (result.outcome, result.attempts) == ("ok", 3)
+    assert (h.clock.now() - START).total_seconds() == 1.5  # as without a yield point
+    assert len(calls) >= 30  # 500 ms and 1000 ms backoffs in 50 ms slices
+    assert calls == sorted(calls)
+
+
+def _crash_after_serving(
+    h: Harness, serve_command: bool
+) -> list[tuple[str, str | None, dict[str, Any]]]:
+    """A step crashes mid-attempt, after (or with no) command served; then it resumes."""
+    served = threading.Event()
+
+    def serve() -> None:
+        if not served.is_set():
+            if serve_command:
+                stop(h.store, "o", "R-0002", command_id="c-other")
+            served.set()
+
+    def crashes(deadline: Deadline) -> StepOutput:
+        assert served.wait(5)
+        raise Crash("the process dies mid-call")
+
+    with pytest.raises(Crash):
+        StepExecutor(h.store, "o", h.clock, yield_point=serve).step(
+            S1, "model", "draft", HASH, crashes, StepPolicy()
+        )
+    resumed = h.restart().step(S1, "model", "draft", HASH, Script().ok("two"), StepPolicy())
+    assert (resumed.outcome, resumed.value, resumed.replayed) == ("ok", {"label": "two"}, False)
+    return log(h.store)
+
+
+def test_a_crash_after_a_command_served_mid_step_resumes_to_the_same_log(tmp_path: Path) -> None:
+    """The same step ID, the same facts: the log differs only by the served command."""
+    with_command = Harness(tmp_path / "a.sqlite")
+    without = Harness(tmp_path / "b.sqlite")
+    try:
+        served = _crash_after_serving(with_command, serve_command=True)
+        plain = _crash_after_serving(without, serve_command=False)
+    finally:
+        with_command.store.close()
+        without.store.close()
+    command = [e for e in served if e[1] is None and e[0].startswith("command.")]
+    assert len(command) == 1
+    assert [e for e in served if e not in command] == plain
+    started = [i for i, e in enumerate(served) if e[0] == "step.started"]
+    assert started == [served.index(command[0]) - 1]  # committed inside the open step
+
+
+class RecordingUnit:
+    """A killable unit that only records what the kill boundary asked of it."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def request_settle(self) -> None:
+        self.asked.append("settle")
+
+    def terminate(self) -> None:
+        self.asked.append("terminate")
+
+    def settled(self) -> bool:
+        self.asked.append("settled?")
+        return False
+
+    def wait(self, seconds: float) -> bool:
+        return False
+
+
+def test_a_unit_that_finishes_while_the_yield_point_serves_keeps_its_result(
+    h: Harness,
+) -> None:
+    """The kill boundary's watch serves a Stop for the run while the unit's work ends: the
+    finished work is recorded ``ok`` with its value, and the unit is never sent a kill."""
+    go = threading.Event()
+    served = threading.Event()
+
+    def serve() -> None:
+        if served.is_set():
+            return
+        served.set()
+        stop(h.store, "o", "R-0001", command_id="c-1")  # the person stops mid-step
+        go.set()
+        step_thread = next(t for t in threading.enumerate() if t.name == f"step {S1}")
+        step_thread.join(5)  # the work has returned before control comes back
+
+    def work(deadline: Deadline) -> StepOutput:
+        assert go.wait(5)
+        return StepOutput({"done": True})
+
+    unit = RecordingUnit()
+    steps = StepExecutor(h.store, "o", h.clock, kill=QUICK, yield_point=serve)
+    result = steps.step(S1, "tool", "run_tests", HASH, work, StepPolicy(), unit=unit)
+    assert (result.outcome, result.value) == ("ok", {"done": True})
+    assert unit.asked == []
+    after = steps.step(S2, "tool", "fetch", HASH, Script().ok("two"), StepPolicy())
+    assert (after.outcome, after.code) == ("skipped", "run_stopped")  # read by the next check

@@ -79,6 +79,7 @@ from aksha.runtime.execution.executor import StepExecutor
 from aksha.runtime.execution.ids import LogIdSource, highest
 from aksha.runtime.execution.ports import Clock, DurableStepExecutor, IdSource
 from aksha.runtime.execution.recovery import RecoveryReport, recover_on_startup, resume_owner
+from aksha.runtime.execution.waiting import YieldPoint
 from aksha.runtime.grounding.ports import RecordReader
 from aksha.runtime.grounding.types import ReturnedText
 from aksha.runtime.inputs.commands import steer
@@ -336,6 +337,14 @@ class Session:
         self.rebuilds = rebuilds
         self.corrections = corrections or CorrectionRouting()
         self._executors: dict[str, StepExecutor] = {}
+        self.yield_point: YieldPoint | None = None
+        """Run between slices of a step's wait (ADR-P19 B21); set it before the first pass.
+
+        The runtime thread sets it to commit its queued commands while a model call or a
+        tool body runs. Executors and outbox workers take it when they are made.
+        """
+        self._passing = False
+        """Whether a :meth:`step` is on the stack (a command served mid-step never nests one)."""
         self._inputs_checked: set[str] = set()
         self._unavailable: dict[str, dict[str, str]] = {}
         self._answers = FastAnswers()
@@ -580,7 +589,10 @@ class Session:
                                     approve=command.approve, by=command.by, version_now=now,
                                     kinds=self._kinds(), note=command.note,
                                     command_id=command.command_id)  # fmt: skip
-        if receipt.accepted:
+        if receipt.accepted and not self._passing:
+            # Served while a step waits (ADR-P19 B21), the correction is applied by the
+            # next pass instead: applying it can drain the owner's outbox, whose worker may
+            # be the one waiting.
             self.apply_corrections(owner)
         return receipt
 
@@ -760,7 +772,20 @@ class Session:
         that waits on a person and has a pending stop gets the one ``resume`` candidate
         ADR-P18 D3 gives it, so a stop sent while a run is held ends it ``stopped`` without
         waiting for an answer that will never come.
+
+        A pass never nests: a command the :attr:`yield_point` serves while a step waits
+        commits facts only, and a pass started from inside one raises ``RuntimeError``.
         """
+        if self._passing:
+            raise RuntimeError("a pass is already running: a command served mid-step drives "
+                               "nothing")  # fmt: skip
+        self._passing = True
+        try:
+            return self._step(owner)
+        finally:
+            self._passing = False
+
+    def _step(self, owner: str) -> bool:
         ticked = self.tick(owner).wrote
         ticked = self.apply_corrections(owner) or ticked
         blocked = self._blocked(owner)
@@ -901,7 +926,7 @@ class Session:
         held = self._executors.get(owner)
         if held is None:
             held = StepExecutor(self.store, owner, self.clock, outbox=self._outbox(owner),
-                                blobs=self.blobs)  # fmt: skip
+                                blobs=self.blobs, yield_point=self.yield_point)  # fmt: skip
             self._executors[owner] = held
         return held
 
@@ -944,7 +969,8 @@ class Session:
             own = self._approval_tools(agent, entry.run, instance)
             return approval_authority(own, own_hash)(entry, view)
 
-        return OutboxWorker(self.store, owner, self.clock, self.systems, authority=authority)
+        return OutboxWorker(self.store, owner, self.clock, self.systems, authority=authority,
+                            yield_point=self.yield_point)  # fmt: skip
 
 
 def _snake(name: str) -> str:
