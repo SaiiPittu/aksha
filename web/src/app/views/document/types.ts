@@ -42,51 +42,56 @@ export interface DocHeaderBlock {
   type: "doc_header"; title: string; subtitle?: string; kind: string; ref?: string; version?: string; versions?: number
   freshness?: string; writer?: { agent?: string; task_path?: string }; saved_at?: string; run?: string
 }
+/** A block's (or a row's) `pointer` is the JSON pointer of the content value it shows, so a
+ *  person can propose a correction to exactly that value. Absent where a block shows no one
+ *  value (a summary, a count, a cite). Never rendered as text. */
+export type Pointer = string
+
 export interface HeadingBlock { type: "heading"; text: string; level: 2 | 3; count?: number }
-export interface ParagraphBlock { type: "paragraph"; text: Inline[]; tone?: "normal" | "muted" }
-export interface PullQuoteBlock { type: "pull_quote"; text: string; cite?: Inline[]; pill?: Inline }
-export interface PropertiesBlock { type: "properties"; rows: { label: string; value: Inline[]; provenance?: Inline[] }[] }
+export interface ParagraphBlock { type: "paragraph"; text: Inline[]; tone?: "normal" | "muted"; pointer?: Pointer }
+export interface PullQuoteBlock { type: "pull_quote"; text: string; cite?: Inline[]; pill?: Inline; pointer?: Pointer }
+export interface PropertiesBlock { type: "properties"; rows: { label: string; value: Inline[]; provenance?: Inline[]; pointer?: Pointer }[] }
 export interface StatStripBlock { type: "stat_strip"; items: { label: string; value: string; tone?: Tone }[] }
 export interface ProgressBlock { type: "progress"; segments: { label: string; count: number; tone: Tone }[] }
 export interface CalloutBlock { type: "callout"; tone: Tone; title: string; body?: Block[]; icon?: string }
-export interface ListBlock { type: "list"; items: Inline[][]; ordered?: boolean; checklist?: boolean }
+export interface ListBlock { type: "list"; items: Inline[][]; ordered?: boolean; checklist?: boolean; /** One per item (undefined: no one value). */ pointers?: (Pointer | undefined)[] }
 export interface FieldListBlock {
   type: "field_list"
-  fields: { label: string; value: Inline[]; blocks?: Block[]; status?: string; required?: boolean; note?: Inline[]; source?: Inline[] }[]
+  fields: { label: string; value: Inline[]; blocks?: Block[]; status?: string; required?: boolean; note?: Inline[]; source?: Inline[]; pointer?: Pointer }[]
 }
 export interface TableBlock {
   type: "table"
   columns: { id: string; label: string; sticky?: boolean; width?: string }[]
-  rows: { cells: Record<string, Inline[]>; href?: string }[]
+  rows: { cells: Record<string, Inline[]>; href?: string; /** Column id → the pointer of that cell's value. */ pointers?: Record<string, Pointer> }[]
   caption?: string
   narrow: "cards" | "scroll"
 }
-export interface CardsBlock { type: "cards"; items: { title: Inline[]; meta?: Inline[]; body: Block[]; href?: string }[]; layout: "gallery" | "list" }
+export interface CardsBlock { type: "cards"; items: { title: Inline[]; meta?: Inline[]; body: Block[]; href?: string; /** The title's value. */ pointer?: Pointer }[]; layout: "gallery" | "list" }
 export interface QuoteListBlock { type: "quote_list"; quotes: { text: string; meta?: string[]; cite?: Cite }[]; show: number }
 export interface ClaimBlock {
   type: "claim"; text: string; label: "fact" | "inference" | string; evidence: Cite[]
   /** The finding's id, when it has one; anything else it carries (a test's threshold, priority). */
-  id?: string; details?: Block[]
+  id?: string; details?: Block[]; pointer?: Pointer
 }
 export interface EntryLineBlock {
   type: "entry_line"; value: string; label?: string; date?: string; page?: string; cite?: Cite; from_artifact?: string
   /** A short muted line under the value (a price's item and terms). */
-  note?: string
+  note?: string; pointer?: Pointer
 }
 export interface UnknownBlock {
   type: "unknown"; question: string; reason?: string; cite?: Cite
   /** The records looked in before saying "not found", shown by host and path. */
   checked?: string[]
   /** Any other fields the unknown carries. */
-  extra?: Inline[]
+  extra?: Inline[]; pointer?: Pointer
 }
 export interface AbsenceBlock { type: "absence"; statement: string; scope?: string; /** Adds that not found is not new (a novelty search). */ not_new?: boolean }
-export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string }[] }
+export interface TimelineBlock { type: "timeline"; events: { date: string; label: string; tone?: Tone; detail?: string; pointer?: Pointer }[] }
 export interface StateGridBlock {
   type: "state_grid"
   rows: { id: string; label: string }[]
   cols: { id: string; label: string; starred?: boolean }[]
-  cells: Record<string, Record<string, { state: string; detail?: Block[] }>>
+  cells: Record<string, Record<string, { state: string; detail?: Block[]; pointer?: Pointer }>>
   legend?: boolean
   row_flag?: string
 }

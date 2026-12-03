@@ -44,22 +44,23 @@ FIELDS: Final[Mapping[str, Mapping[str, bool]]] = {
                    "versions": False, "freshness": False, "writer": False, "saved_at": False,
                    "run": False},
     "heading": {"text": True, "level": True, "count": False},
-    "paragraph": {"text": True, "tone": False},
-    "pull_quote": {"text": True, "cite": False, "pill": False},
+    "paragraph": {"text": True, "tone": False, "pointer": False},
+    "pull_quote": {"text": True, "cite": False, "pill": False, "pointer": False},
     "properties": {"rows": True},
     "stat_strip": {"items": True},
     "progress": {"segments": True},
     "callout": {"tone": True, "title": True, "body": False, "icon": False},
-    "list": {"items": True, "ordered": False, "checklist": False},
+    "list": {"items": True, "ordered": False, "checklist": False, "pointers": False},
     "field_list": {"fields": True},
     "table": {"columns": True, "rows": True, "caption": False, "narrow": True},
     "cards": {"items": True, "layout": True},
     "quote_list": {"quotes": True, "show": True},
-    "claim": {"text": True, "label": True, "evidence": True, "id": False, "details": False},
+    "claim": {"text": True, "label": True, "evidence": True, "id": False, "details": False,
+              "pointer": False},
     "entry_line": {"value": True, "label": False, "date": False, "page": False, "cite": False,
-                   "from_artifact": False, "note": False},
+                   "from_artifact": False, "note": False, "pointer": False},
     "unknown": {"question": True, "reason": False, "cite": False, "checked": False,
-                "extra": False},
+                "extra": False, "pointer": False},
     "absence": {"statement": True, "scope": False, "not_new": False},
     "timeline": {"events": True},
     "state_grid": {"rows": True, "cols": True, "cells": True, "legend": False, "row_flag": False},
@@ -77,7 +78,15 @@ FIELDS: Final[Mapping[str, Mapping[str, bool]]] = {
     "date": {"iso": True, "relative": False},
 }  # fmt: skip
 """Every block and inline type the shell renders, with its fields, exactly as
-``web/src/app/views/document/types.ts`` declares them (a test parses that file and compares)."""
+``web/src/app/views/document/types.ts`` declares them (a test parses that file and compares).
+A block's ``pointer`` (a list's ``pointers``, one per item) is the JSON pointer of the content
+value it shows, never shown as text; the expander sets it (:data:`POINTER_FIELD`)."""
+
+POINTER_FIELD: Final[Mapping[str, str]] = {
+    "paragraph": "text", "pull_quote": "text", "claim": "text", "entry_line": "value",
+    "unknown": "question",
+}  # fmt: skip
+"""The field whose bound value a block's ``pointer`` names, for the blocks that carry one."""
 
 INLINE_TYPES: Final[frozenset[str]] = frozenset({"text", "pill", "cite", "ref", "file", "date"})
 """The inline runs a cell, a property value or a list item holds."""

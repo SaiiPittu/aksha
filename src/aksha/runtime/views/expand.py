@@ -18,12 +18,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from aksha.runtime.views import formatters
-from aksha.runtime.views.entries import Env, Shape, cite_run, entry_blocks, inline
+from aksha.runtime.views.entries import Env, Shape, cite_run, entry_blocks, inline, value_pointer
 from aksha.runtime.views.pointers import MISSING, child, escape, get, tokens
 from aksha.runtime.views.spec import (
     BLOCK_TYPES,
     NONEMPTY,
     OTHER_FIELDS,
+    POINTER_FIELD,
     REQUIRED,
     STRINGS,
     operator_of,
@@ -367,8 +368,30 @@ def _eval(t: Any, frame: _Frame, ctx: _Ctx) -> Any:
                 v = out.pop(k)
                 if isinstance(v, int | float) and not isinstance(v, bool):
                     out[k] = str(v)
+        if isinstance(kind, str) and kind in POINTER_FIELD and "pointer" not in out:
+            found = _bound_pointer(t.get(POINTER_FIELD[kind]), frame, ctx)
+            if found:
+                out["pointer"] = found
         return out if _typed_complete(out) else MISSING
     return _binding(t, op, frame, ctx)
+
+
+def _bound_pointer(t: Any, frame: _Frame, ctx: _Ctx) -> str | None:
+    """The content pointer of the one value template ``t`` binds, or None.
+
+    ``$path``, ``$first`` (the alternative that held a value) and ``$inline`` bind one value;
+    a default, a join or anything computed binds none, and so does a value from a read.
+    """
+    if not isinstance(t, dict):
+        return None
+    op = operator_of(t)
+    if op in ("$path", "$first"):
+        value, where = _value_binding(t, op, frame, ctx)
+    elif op == "$inline":
+        value, where = _source(t[op], frame, ctx)
+    else:
+        return None
+    return None if value is MISSING else value_pointer(value, where)
 
 
 def _binding(t: Mapping[str, Any], op: str, frame: _Frame, ctx: _Ctx) -> Any:

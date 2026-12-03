@@ -1,0 +1,50 @@
+{
+  "corrections": [
+    {
+      "id": "K-0005", "state": "failed",
+      "target": {"kind": "record", "id": "crm/accounts/c01", "pointer": null, "source": "crm"},
+      "route": "outbox",
+      "old_value": null, "new_value": "Seats: 12\n",
+      "evidence": ["The signed order form says 12 seats."], "cite": null, "cites": [],
+      "reason": null, "proposed_by": "user:u-0002", "owner_role": "person", "decided_by": "user:u-0001",
+      "note": null, "proposed_at": "2026-12-03T09:00:00Z", "decided_at": "2026-12-03T09:02:00Z", "impact_seq": null
+    },
+    {
+      "id": "K-0003", "state": "proposed",
+      "target": {"kind": "artifact", "id": "patent.extraction/C1@v2", "pointer": "/conception/date", "source": null},
+      "route": "artifact",
+      "old_value": "2025-09-14", "new_value": "2025-08-30",
+      "evidence": ["The lab notebook entry is dated 30 Aug 2025."], "cite": null, "cites": [],
+      "reason": null, "proposed_by": "user:u-0002", "owner_role": "counsel", "decided_by": null,
+      "note": null, "proposed_at": "2026-12-03T08:30:00Z", "decided_at": null, "impact_seq": null
+    },
+    {
+      "id": "K-0002", "state": "proposed",
+      "target": {"kind": "record", "id": "input/disclosures/history.csv", "pointer": null, "source": null},
+      "route": "upload",
+      "old_value": "id,date,event\nDISC-05,2026-01-05,consultant email\n", "new_value": "id,date,event\nDISC-05,2025-11-21,consultant email\n",
+      "evidence": ["The email header shows 21 Nov 2025.", "The consultant confirmed the date by phone."], "cite": null, "cites": [],
+      "reason": null, "proposed_by": "user:u-0002", "owner_role": "person", "decided_by": null,
+      "note": null, "proposed_at": "2026-12-03T08:00:00Z", "decided_at": null, "impact_seq": null
+    },
+    {
+      "id": "K-0001", "state": "applied",
+      "target": {"kind": "artifact", "id": "research.needs@v1", "pointer": "/needs/0/phrase", "source": null},
+      "route": "artifact",
+      "old_value": "7 of 40 reviews in this sample", "new_value": "8 of 40 reviews in this sample",
+      "evidence": ["Review R-031 also names the battery; the count missed it."],
+      "cite": "input/reviews/reviews.json", "cites": ["input/reviews/reviews.json"],
+      "reason": null, "proposed_by": "user:u-0001", "owner_role": "person", "decided_by": "person",
+      "note": null, "proposed_at": "2026-12-02T09:12:00Z", "decided_at": "2026-12-02T09:20:00Z", "impact_seq": 4100
+    },
+    {
+      "id": "K-0004", "state": "rejected",
+      "target": {"kind": "artifact", "id": "research.profile/c02-noctra@v1", "pointer": "/name", "source": null},
+      "route": "artifact",
+      "old_value": "Noctra", "new_value": "Noctra Inc.",
+      "evidence": ["The site footer says Noctra Inc."], "cite": null, "cites": [],
+      "reason": null, "proposed_by": "user:u-0002", "owner_role": "person", "decided_by": "person",
+      "note": "The brand name is what buyers search for.", "proposed_at": "2026-12-01T10:00:00Z", "decided_at": "2026-12-01T10:05:00Z", "impact_seq": null
+    }
+  ]
+}

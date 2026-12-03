@@ -39,6 +39,9 @@ export function useViewer(): Viewer {
   return v
 }
 
+/** The viewer inside the signed-in app; null outside it (a renderer under test, a public page). */
+export const useViewerOrNull = (): Viewer | null => useContext(ViewerContext)
+
 // ---- role rules (the server enforces them; the UI hides what would be refused) -------
 
 export const canManageOrg = (r: Role) => r === "owner" || r === "admin"

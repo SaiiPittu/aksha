@@ -3,9 +3,9 @@ export { API_BASE, ApiError, Command, command, getCsrfToken, isApiError, newComm
 export type { UploadPart } from "./client"
 export * as endpoints from "./endpoints"
 export { inviteLink, sessionEventsUrl } from "./endpoints"
-export type { GraphQuery, ImpactQuery } from "./endpoints"
+export type { GraphQuery, ImpactQuery, ProposeCorrectionArgs } from "./endpoints"
 export * from "./queries"
 export type {
-  ApiToken, ArtifactDetail, Graph, GraphEdge, GraphNode, Impact, ArtifactDiff, ArtifactRow, AuditEntry, AuthStatus, DocumentRow, Invite, InvitePreview, InviteState,
+  ApiToken, ArtifactDetail, ArtifactDiff, ArtifactRow, AuditEntry, AuthStatus, CorrectionDetail, CorrectionRow, CorrectionTarget, DocumentRow, Graph, GraphEdge, GraphNode, Impact, Invite, InvitePreview, InviteState,
   Lineage, Me, Member, Receipt, Role, SessionRow, SessionStatus, UploadResponse, Waiting,
 } from "./schemas"

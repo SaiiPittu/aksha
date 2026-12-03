@@ -135,6 +135,31 @@ def _plain_text(v: Json) -> str | None:
     return None
 
 
+def value_pointer(v: Any, pointer: str | None) -> str | None:
+    """The pointer of the content value a person sees for ``v`` at ``pointer``, or None.
+
+    A sourced value's own ``value`` (or its ``statement``), else ``v`` itself when it is a
+    scalar. None for a cite, an object with no one value, and the content root. A block
+    carries it as ``pointer``, so a correction can name exactly that value (ADR-P05 C1);
+    the web shell's generic expander computes the same pointer (``valuePointer``).
+    """
+    if not pointer:
+        return None
+    if _is_obj(v):
+        if is_cite(v):
+            return None
+        if v.get("value") is not None:
+            return child(pointer, "value")
+        return child(pointer, "statement") if isinstance(v.get("statement"), str) else None
+    return pointer if _scalar(v) else None
+
+
+def _with_pointer(block: Json, pointer: str | None) -> Json:
+    if pointer:
+        block["pointer"] = pointer
+    return block
+
+
 def _hook(hook: Hook | None, v: Json, pointer: str | None) -> str | None:
     got = hook(v, pointer) if hook is not None else None
     return got if isinstance(got, str) and got else None
@@ -356,7 +381,7 @@ def entry_blocks(
         chip = cite_run(u.get("cite"), child(pointer, "cite"), env)
         if chip:
             block["cite"] = chip
-        return [block]
+        return [_with_pointer(block, pointer)]
     value = _text(v, pointer, shape) if _is_obj(v) else None
     if value is not None:
         line: Json = {"type": "entry_line", "value": value}
@@ -374,6 +399,8 @@ def entry_blocks(
         chip = cite_run(v.get("cite"), child(pointer, "cite"), env, highlight=hl, meta=meta)
         if chip:
             line["cite"] = chip
-        return [line]
+        return [_with_pointer(line, value_pointer(v, pointer))]
     runs = inline(v, pointer, env, shape=shape, seen=seen)
-    return [{"type": "paragraph", "text": runs}] if runs else []
+    if not runs:
+        return []
+    return [_with_pointer({"type": "paragraph", "text": runs}, value_pointer(v, pointer))]

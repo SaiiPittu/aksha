@@ -72,6 +72,9 @@ export const runtime = {
  * Session commands. Each returns a `Command`: make one per click, call `send()`; a retry
  * of that click calls `send()` on the same object, so the command ID stays the same.
  */
+/** `ProposeCorrection`'s args: `target` is a record ID or `kind[/key][@vN]#/pointer`. */
+export interface ProposeCorrectionArgs { target: string; value: unknown; evidence: string[]; cites?: string[]; reason?: string }
+
 export const commands = {
   sendMessage: (session: string, body: { text: string; agent?: string }) =>
     command(`/sessions/${enc(session)}/messages`, body, S.ReceiptBody),
@@ -93,6 +96,12 @@ export const commands = {
     command("/commands", { command: "GrantBudget", args: { interrupt_id: interrupt, extra } }, S.ReceiptBody),
   finalize: (interrupt: string) =>
     command("/commands", { command: "Finalize", args: { interrupt_id: interrupt } }, S.ReceiptBody),
+  /** ADR-P05 C1: propose a new value for a record (its full text) or an artifact value at a pointer. */
+  proposeCorrection: (args: ProposeCorrectionArgs) =>
+    command("/commands", { command: "ProposeCorrection", args }, S.ReceiptBody),
+  /** The domain owner decides; `by` is the owner's role the correction names (not an identity). */
+  decideCorrection: (correction: string, approve: boolean, by: string, note?: string) =>
+    command("/commands", { command: "DecideCorrection", args: { correction_id: correction, approve, ...(note ? { note } : {}) }, by }, S.ReceiptBody),
   /** Any named command, for kinds without a dedicated route (budget, review and so on). */
   named: (name: string, args: Record<string, unknown>) =>
     command("/commands", { command: name, args }, S.ReceiptBody),
@@ -130,4 +139,6 @@ export const reads = {
   impact: (q: ImpactQuery) =>
     request("GET", "/impact", { query: { since_seq: q.sinceSeq, correction: q.correction }, schema: S.Impact }),
   document: (docKey: string, version?: number) => requestText(`/documents/${enc(docKey)}`, { version }),
+  corrections: () => request("GET", "/corrections", { schema: S.Corrections }),
+  correction: (id: string) => request("GET", `/corrections/${enc(id)}`, { schema: S.OneCorrection }),
 }

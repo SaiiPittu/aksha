@@ -3,7 +3,7 @@
 // quote into a link.
 
 import { createContext, useContext, type ReactNode } from "react"
-import { FileText, Link2, Quote } from "lucide-react"
+import { FileText, Link2, PencilLine, Quote } from "lucide-react"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { cn } from "@/lib/utils"
 import { enumLabel } from "./labels"
@@ -15,6 +15,9 @@ export interface DocActions {
   openRef?: (ref: string) => void
   openFile?: (path: string) => void
   openRaw?: (pointer: string) => void
+  /** "Propose a correction" to the content value at `pointer`, named `label`. Absent: the
+   *  document offers none (a viewer, an older version, a test). */
+  proposeCorrection?: (pointer: string, label: string) => void
 }
 export const DocContext = createContext<DocActions>({})
 export const useDoc = () => useContext(DocContext)
@@ -133,6 +136,30 @@ export function formatDate(iso: string): string {
   if (!m) return iso
   const d = `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`
   return m[4] ? `${d}, ${m[4]}:${m[5]} UTC` : d
+}
+
+const unesc = (k: string) => k.replace(/~1/g, "/").replace(/~0/g, "~")
+
+/** A pointer as a person reads it: "/needs/0/phrase" → "needs › 1 › phrase". */
+export function pointerLabel(pointer: string): string {
+  return pointer.split("/").slice(1).map((k) => (/^\d+$/.test(k) ? String(Number(k) + 1) : unesc(k).replace(/_/g, " "))).join(" › ") || "the whole content"
+}
+
+/** The "Propose a correction" affordance for one rendered value. It shows on hover of the
+ *  nearest `group/field` and on keyboard focus (always, on a device without hover). */
+export function ProposeButton({ pointer, label, className }: { pointer?: string; label?: string; className?: string }) {
+  const { proposeCorrection } = useDoc()
+  if (!proposeCorrection || !pointer) return null
+  const name = label?.trim() || pointerLabel(pointer)
+  return (
+    <button type="button" data-propose-correction={pointer} aria-label={`Propose a correction to ${name}`} title="Propose a correction"
+      onClick={(e) => { e.stopPropagation(); proposeCorrection(pointer, name) }}
+      className={cn("mx-0.5 inline-grid size-5 shrink-0 place-items-center rounded align-middle text-muted-foreground opacity-0 transition-opacity",
+        "group-hover/field:opacity-100 focus-visible:opacity-100 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "[@media(hover:none)]:opacity-70", className)}>
+      <PencilLine className="size-3" aria-hidden />
+    </button>
+  )
 }
 
 export function InlineRun({ run }: { run: Inline }) {

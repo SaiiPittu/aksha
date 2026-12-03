@@ -340,9 +340,12 @@ def test_entries_resolve_to_entry_lines_with_from_artifact() -> None:
         "date": "2026-10-14",
         "page": "web/a.example/p",
         "cite": b["cite"],
+        "pointer": "/v/1/value",
     }
     assert b["cite"]["target"] == "EX-2" and b["cite"]["highlight"] == "PoE"
-    assert c == {"type": "unknown", "question": "Q?", "reason": "not_found"}
+    assert c == {"type": "unknown", "question": "Q?", "reason": "not_found", "pointer": "/v/2"}
+    # A value read from another artifact is not this content's: it carries no pointer.
+    assert "pointer" not in a
     assert d["type"] == "paragraph" and d["text"][0]["type"] == "ref"
 
 
@@ -478,3 +481,42 @@ def test_only_blocks_of_the_vocabulary_leave_the_expander_even_from_an_unchecked
     spec = {"blocks": [{"$path": "/x"}, {"foo": 1}, {"type": "text", "text": "inline"}, para("ok")]}
     doc = expand(spec, {"x": {"type": "iframe", "src": "x"}})
     assert [b["type"] for b in doc.blocks] == ["paragraph"]
+
+
+# --- content pointers (a correction names the value a block shows) --------------------
+
+
+def test_a_block_carries_the_pointer_of_the_one_value_it_binds() -> None:
+    content = {
+        "verdict": "file_now",
+        "needs": [{"phrase": "battery life", "count": 7}],
+        "price": {"value": 199, "cite": {"span": "EX-1", "quote": "199"}},
+        "gone": {"question": "Who signed?", "reason": "not_found"},
+    }
+    got = blocks(
+        [
+            {"type": "pull_quote", "text": {"$path": "/verdict", "$fmt": "enum_label"}},
+            {"$each": "/needs", "do": {"type": "paragraph", "text": {"$inline": "/phrase"}}},
+            {"type": "pull_quote", "text": {"$first": ["/missing", "/needs/0/count"]}},
+            {"type": "pull_quote", "text": {"$path": "/absent", "default": "none"}},
+            {"type": "pull_quote", "text": {"$join": [{"$path": "/verdict"}, "!"]}},
+            {"$entries": "/price"},
+            {"$entries": "/gone"},
+        ],
+        content,
+    )
+    assert [b.get("pointer") for b in got] == [
+        "/verdict",
+        "/needs/0/phrase",
+        "/needs/0/count",
+        None,  # a default is no content value
+        None,  # nor is a join
+        "/price/value",
+        "/gone",
+    ]
+
+
+def test_a_pointer_the_spec_writes_is_kept() -> None:
+    template = [{"type": "paragraph", "text": {"$inline": "/a"}, "pointer": "/b"}]
+    got = blocks(template, {"a": "x", "b": "y"})
+    assert got[0]["pointer"] == "/b"

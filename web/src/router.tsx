@@ -6,6 +6,7 @@ import { SignIn } from "@/app/auth/SignIn"
 import { TryAksha } from "@/app/auth/TryAksha"
 import { ChatRoute } from "@/app/chat/ChatRoute"
 import { EvalsPage, FilesPage, InboxPage, SessionsPage } from "@/app/pages/Pages"
+import { CorrectionDetailPage, CorrectionsPage } from "@/app/corrections/CorrectionsPages"
 import { AuditPage } from "@/app/settings/AuditPage"
 import { InvitesPage } from "@/app/settings/InvitesPage"
 import { MembersPage } from "@/app/settings/MembersPage"
@@ -30,6 +31,8 @@ export const routes: RouteObject[] = [
       { path: "/sessions", element: <SessionsPage /> },
       { path: "/files", element: <FilesPage /> },
       { path: "/evals", element: <EvalsPage /> },
+      { path: "/corrections", element: <CorrectionsPage /> },
+      { path: "/corrections/:id", element: <CorrectionDetailPage /> },
       { path: "/settings", element: <Navigate to="/settings/profile" replace /> },
       { path: "/settings/profile", element: <ProfilePage /> },
       { path: "/settings/members", element: <MembersPage /> },

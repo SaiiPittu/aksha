@@ -249,6 +249,52 @@ test("an uploaded PDF opens in the view panel from a blob: URL, and nothing is d
   expect(downloads).toEqual([])
 })
 
+test("a correction on a rendered field: proposed, approved by its owner, applied, and listed", async ({ page }) => {
+  // The server lists corrections (GET /corrections) once the change-impact reads land (PR A
+  // of the change-impact work); until then this flow has nothing to list or decide from.
+  test.skip(true, "needs GET /corrections from the change-impact reads PR; unskip once it is merged")
+  await page.goto("/files")
+  await page.getByRole("row").filter({ hasText: "patent.extraction/C1" }).first().click()
+  const panel = page.getByRole("complementary", { name: "View panel" })
+  await expect(panel.getByRole("button", { name: "Rendered", exact: true })).toHaveAttribute("aria-pressed", "true")
+  // The action shows on hover of its value, and takes the keyboard.
+  const action = panel.locator('[data-propose-correction="/contributors/0/role"]').first()
+  await action.locator("xpath=..").hover()
+  await expect(action).toBeVisible()
+  await action.focus()
+  await page.keyboard.press("Enter")
+  const dialog = page.getByRole("dialog", { name: "Propose a correction" })
+  await expect(dialog.getByTestId("correction-target")).toContainText("#/contributors/0/role")
+  await dialog.getByRole("textbox", { name: "New value" }).fill("firmware lead and project owner")
+  await dialog.getByRole("textbox", { name: "Evidence 1" }).fill("The org chart names P-01 as the project owner since January.")
+  await shot(page, "18-propose-correction")
+  await dialog.getByRole("button", { name: "Send for approval" }).click()
+  // Sent: the dialog now reads "Correction proposed".
+  await expect(page.getByRole("dialog", { name: "Correction proposed" })).toBeVisible()
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click()
+
+  // The owner (local mode: this user, the default role) decides it in Waiting on you.
+  await page.goto("/inbox")
+  const row = page.getByRole("row").filter({ hasText: "contributors" }).filter({ hasText: /K-\d{4}/ })
+  await expect(row).toBeVisible()
+  await shot(page, "19-correction-inbox")
+  const id = (await row.getByRole("link", { name: /^K-\d{4}$/ }).innerText()).trim()
+  await row.getByRole("button", { name: `Approve ${id}` }).click()
+  await expect(row).toHaveCount(0)
+
+  // Applied, and listed so.
+  await page.goto("/corrections")
+  await expect.poll(async () => {
+    await page.reload()
+    return page.locator(`[data-correction-id="${id}"]`).getAttribute("data-correction-state")
+  }, { timeout: 60_000 }).toBe("applied")
+  await shot(page, "20-corrections-list")
+  await page.getByRole("link", { name: id, exact: true }).click()
+  await expect(page.getByRole("heading", { name: `Correction ${id}` })).toBeVisible()
+  await expect(page.getByText("firmware lead and project owner").first()).toBeVisible()
+  await shot(page, "21-correction-detail")
+})
+
 const OWNER = { name: "Olive Owner", email: "owner@example.test", password: "e2e-only-Pass-2026!", org: "Example Lab" }
 const VIEWER = { name: "Vic Viewer", email: "viewer@example.test", password: "e2e-only-View-2026!" }
 
