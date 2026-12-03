@@ -454,15 +454,8 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       // A Task that ended folds its group: "pops": [["scope", "done"]] (ADR-P16 D3), or the
       // older single "pop": "done" for the envelope's instance. A "fail" pop ended it blocked.
       const pops = act.taskPops(e.instance, p)
-      if (!run) {
-        // The scheduler's last pop after run.ended carries no run: the Task it closes is the
-        // one still open in a run's checklist. The thread's groups already folded at run end.
-        for (const [inst, how] of pops) {
-          const r = act.runOfOpenTask(s, inst)
-          if (r) act.taskPopped(s, r, inst, how, at)
-        }
-        return st
-      }
+      // Every stop.decided the runtime writes carries its run (stop_policy/evaluation.py).
+      if (!run) return st
       for (const [inst, how] of pops) {
         const key = `${run}|${inst}`
         leaveTask(st, key)

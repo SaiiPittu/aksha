@@ -14,7 +14,7 @@ import { stream } from "@/features/session/__fixtures__/load"
 import type { PanelState, SessionCommands } from "@/features/session/types"
 import type { StreamMessage, WireEvent } from "@/features/session/wire"
 import { ChatScreenView } from "@/app/chat/ChatScreenView"
-import { LANE_ROWS, LANES_SHOWN } from "./ActivityView"
+import { CHILD_ROWS, LANE_ROWS, LANES_SHOWN } from "./ActivityView"
 
 const live = stream("conversation.live.jsonl")
 const isEvent = (m: StreamMessage): m is WireEvent => m.kind === "event"
@@ -175,6 +175,17 @@ describe("the step timeline", () => {
     expect(screen.queryByRole("tooltip")).toBeNull()
     act(() => (lane("scope").querySelector(`[data-step="${step.step}"]`) as HTMLElement).focus())
     expect(screen.getByRole("tooltip")).toHaveTextContent("Listed inputs")
+  })
+
+  it("caps a wide fan-out in the checklist at the first rows and offers the rest", () => {
+    // A Task fanned out to 30 keyed instances, as a wide run records them.
+    const extra: WireEvent[] = [ev(33.1, "task.entered", {}, { instance: "fan" })]
+    for (let i = 1; i <= 30; i++) extra.push(ev(33.1 + i / 1000, "task.entered", {}, { instance: `fan[K${String(i).padStart(2, "0")}]` }))
+    screenAt(foldMessages(upTo(33), extra))
+    const kids = () => milestonesEl().querySelectorAll('[data-milestone^="fan["]')
+    expect(kids()).toHaveLength(CHILD_ROWS)
+    fireEvent.click(within(milestonesEl()).getByRole("button", { name: `Show ${30 - CHILD_ROWS} more` }))
+    expect(kids()).toHaveLength(30)
   })
 
   it("stays one screen for a long Task: an open lane lists the latest steps and offers the rest", () => {

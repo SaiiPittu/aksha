@@ -70,7 +70,7 @@ describe("the milestone checklist", () => {
     expect(taskPops("scope", { pops: [["a", "done"], ["b", "nope"], [3, "done"]], pop: "done" })).toEqual([["a", "done"], ["scope", "done"]])
   })
 
-  it("closes the last Task with the scheduler's run-less pop after run.ended", () => {
+  it("closes the last Task with the scheduler's final pop after run.ended (it carries its run)", () => {
     expect(find(milestones(tl(upTo(895))), "send[C1]")?.state).toBe("done") // the run completed
     expect(find(milestones(tl(upTo(896))), "send[C1]")?.endedAt).toBe(live.filter(isEvent).find((e) => e.seq === 896)!.at)
   })

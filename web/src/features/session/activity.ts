@@ -87,13 +87,6 @@ export function taskPops(instance: string | null | undefined, p: Record<string, 
   return raw.flatMap(([inst, how]) => (typeof inst === "string" && (how === "done" || how === "fail") ? [[inst, how] as [string, "done" | "fail"]] : []))
 }
 
-/** The run a run-less stop.decided pops in: the last one with that Task still open. */
-export function runOfOpenTask(s: SessionState, instance: string): string | undefined {
-  const runs = Object.values(s.activity ?? {})
-  for (let i = runs.length - 1; i >= 0; i--) if (runs[i].tasks.some((x) => x.instance === instance && x.state === "active")) return runs[i].run
-  return undefined
-}
-
 // ---- reading it: the checklist --------------------------------------------------
 
 export interface Milestone {
