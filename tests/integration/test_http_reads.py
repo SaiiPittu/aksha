@@ -535,7 +535,10 @@ def test_the_session_graph_shows_the_changed_records_and_the_rebuilt_versions(
     assert {e["type"] for e in g["edges"]} <= {"cite", "primary_input", "read", "revision_of",
                                               "supersedes"}  # fmt: skip
     assert any(n["type"] == "query" for n in nodes.values())  # C1's search found the new family
-    assert conv.get("/graph", run="R-0001") == g
+    # The runtime thread may commit more facts between the two reads (the session read and the
+    # run read are separate requests), so read the run's graph at the session read's own log
+    # position: equal there, whatever came after.
+    assert conv.get("/graph", run="R-0001", as_of_seq=g["as_of_seq"]) == g
     during = conv.get("/graph", session=SESSION, as_of_seq=conv.snap["review_seqs"][-1])
     held = {n["id"]: n for n in during["nodes"]}[f"{PACKET}@v1"]
     assert held["freshness"] == "pending_revision" and held["pending_revision"] == f"{PACKET}@v2"
