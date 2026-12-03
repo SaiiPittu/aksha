@@ -1,9 +1,12 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { Graph } from "@/api/schemas"
 import { impactFixture } from "@/test/fixtures/impact"
+import { json, mockFetch, renderRoutes } from "@/test/utils"
 import { ArtifactGraph } from "./ArtifactGraph"
-import { buildGraphModel, fitPadding, layoutModel, visibleInset } from "./model"
+import { GraphPage } from "./GraphPage"
+import { buildGraphModel, fitPadding, layoutModel, NODE_W, visibleInset } from "./model"
 
 // The zoom controls' props, to read the fit button's options.
 const controls = vi.hoisted(() => [] as { fitViewOptions?: { padding?: unknown } }[])
@@ -58,5 +61,59 @@ describe("ArtifactGraph fit", () => {
     render(<div style={{ width: W, height: H }}><ArtifactGraph graph={graph} cover={{ right: 480 }} /></div>)
     expect(controls.at(-1)?.fitViewOptions?.padding).toEqual(fitPadding(visibleInset({ right: 480 })))
     expect(controls.at(-1)?.fitViewOptions?.padding).toEqual({ top: "24px", right: "552px", bottom: "24px", left: "24px" })
+  })
+})
+
+/** Two nodes, one edge: small enough to fit, so the fit centres it in what is visible. */
+function smallGraph() {
+  const raw = impactFixture("graph") as { as_of_seq: number; nodes: { id: string }[]; edges: { from: string; to: string }[] }
+  const edge = raw.edges[0]
+  return { ...raw, nodes: raw.nodes.filter((n) => n.id === edge.from || n.id === edge.to), edges: [edge] }
+}
+/** The graph's right edge on screen under the applied viewport. */
+function rightEdge(container: HTMLElement, g: ReturnType<typeof smallGraph>) {
+  const v = viewport(container)
+  const at = [...layoutModel(buildGraphModel(Graph.parse(g))).values()]
+  return v.x + Math.max(...at.map((p) => p.x + NODE_W)) * v.zoom
+}
+
+describe("the opening fit keeps clear of a covering panel", () => {
+  it("centres a graph that fits in what the panel leaves visible, not under it", async () => {
+    const g = smallGraph()
+    const { container } = render(<div style={{ width: W, height: H }}><ArtifactGraph graph={Graph.parse(g)} cover={{ right: 400 }} /></div>)
+    await vi.waitFor(() => expect(viewport(container).x).not.toBe(0))
+    const edge = W - visibleInset({ right: 400 }).right
+    await vi.waitFor(() => expect(rightEdge(container, g)).toBeLessThanOrEqual(edge + 0.5))
+  })
+
+  it("GraphPage measures a peek panel and the graph refits clear of it", async () => {
+    const g = smallGraph()
+    mockFetch({ "GET /api/v1/graph": json(g) })
+    // jsdom has no layout: a ResizeObserver that reports a panel at once (and nothing else), and a peek panel 400px wide.
+    const ro = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) { this.cb = cb }
+      observe(el: Element) { if (el.matches("aside")) this.cb([], this as unknown as ResizeObserver) }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true, get() { return (this as HTMLElement).matches("aside[data-mode=peek]") ? 400 : 0 },
+    })
+    try {
+      const user = userEvent.setup()
+      const { container } = renderRoutes([{ path: "/s/:session/graph", element: <GraphPage /> }], "/s/S-1/graph")
+      await user.click((await screen.findAllByRole("button", { name: /^Open / }))[0])
+      await user.click(await screen.findByRole("button", { name: "Unpin panel" }))
+      await waitFor(() => expect(container.querySelector("aside[data-mode=peek]")).not.toBeNull())
+      const edge = W - visibleInset({ right: 400 }).right
+      await waitFor(() => expect(rightEdge(container, g)).toBeLessThanOrEqual(edge + 0.5))
+    } finally {
+      globalThis.ResizeObserver = ro
+      if (offset) Object.defineProperty(HTMLElement.prototype, "offsetWidth", offset)
+      else Reflect.deleteProperty(HTMLElement.prototype, "offsetWidth")
+    }
   })
 })
