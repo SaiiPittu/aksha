@@ -28,13 +28,14 @@ export function ViewIcon({ kind, className }: { kind: ViewKind; className?: stri
     case "json": return <Braces className={c} />
     case "document": return <ScrollText className={c} />
     case "uploads": return <Paperclip className={c} />
+    case "activity": return <Activity className={c} />
     default: return <Puzzle className={c} />
   }
 }
 
 export const kindLabel = (k: ViewKind) =>
   ({ pdf: "PDF", json: "JSON", markdown: "Markdown", table: "Table", diff: "Diff", web: "Web page", embed: "Embed", html: "HTML page",
-     "ui-spec": "View", trace: "Trace", image: "Image", text: "Text", document: "Document", uploads: "Uploads" } as Record<string, string>)[k] ?? k.replace("plugin:", "Plugin · ")
+     "ui-spec": "View", trace: "Trace", image: "Image", text: "Text", document: "Document", uploads: "Uploads", activity: "Run activity" } as Record<string, string>)[k] ?? k.replace("plugin:", "Plugin · ")
 
 export const fmtMs = (ms?: number) => ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
 
