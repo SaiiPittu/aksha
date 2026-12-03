@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 
 from aksha import data
 from aksha.app import DEFAULT_AGENTS, open_blob_store, open_reader, open_session
+from aksha.interfaces.http.impact import impact_router
 from aksha.interfaces.http.reads import InMemorySessionMeta, reads_router
 from aksha.runtime.projections.view import load_view
 from aksha.runtime.session import named as n
@@ -143,6 +144,9 @@ def conv(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Conversation]:
     app.include_router(reads_router(lambda: open_reader(cfg), lambda: open_blob_store(cfg.storage),
                                     header_tenant, submit=runtime.submit,
                                     session_meta=InMemorySessionMeta()))  # fmt: skip
+    app.include_router(
+        impact_router(lambda: open_reader(cfg), lambda: open_blob_store(cfg.storage), header_tenant)
+    )
     files = world_files("stillroom")
     v2 = world_files("stillroom-v2")
     changed = {
@@ -214,6 +218,17 @@ def _drive(c: Conversation) -> None:
     s["accept"] = (ok.status_code, ok.json())
     s["reviews_after_accept"] = c.get("/reviews")
     _settled(c, 3)
+    store = c.reader()
+    try:
+        view = load_view(store, OWNER)
+    finally:
+        store.close()
+    s["change_seq"] = next(e.seq for e in view.events if e.type == "source.changed")
+    s["review_seqs"] = [
+        e.seq
+        for e in view.events
+        if e.type == "interrupt.raised" and e.payload.get("kind") == "review"
+    ]
 
 
 # --- uploads ---
@@ -435,6 +450,101 @@ def test_invalidation_lists_stale_refs_and_open_rebuilds(conv: Conversation) -> 
     assert after["invalidated"] or after["dirty"] or after["rebuilding"]
     final = conv.get("/invalidation")
     assert all(isinstance(final[k], list) for k in keys)
+
+
+# --- change impact and the artifact graph (ADR-P05 I1) ---
+
+
+def test_the_reuploads_impact_names_why_each_output_reopened(conv: Conversation) -> None:
+    seq = conv.snap["change_seq"]
+    found = conv.get("/impact", since_seq=seq)
+    change = found["change"]
+    assert change["kind"] == "source_change" and change["seq"] == seq and change["id"] is None
+    moved = {r["id"]: r for r in change["records"]}
+    history = moved["input/disclosures/history.csv"]
+    assert (history["from"], history["to"], history["kind"]) == (1, 2, "record")
+    assert history["doc_key"].startswith("D-") and history["gone"] is False
+    docs = {d["path"]: d for d in conv.get("/documents")["documents"]}
+    assert history["doc_key"] == docs["disclosures/history.csv"]["doc_key"]
+    stale = {s["ref"]: s for s in found["stale"]}
+    extraction = stale["patent.extraction/C1@v1"]
+    assert extraction["freshness"] == "invalidated"
+    records = {w["record"] for w in extraction["why"] if w["via"] in ("cite", "read")}
+    assert records & set(moved), extraction
+    packet = stale[f"{PACKET}@v1"]
+    assert packet["freshness"] == "dirty" and packet["rebuilt_as"] == f"{PACKET}@v2"
+    assert all(w["via"] == "downstream" and w["through"] in stale for w in packet["why"])
+    # The packet's rebuild waits on a fresh approval (A-0001 covered v1 only).
+    assert packet["status"] == "waiting_approval"
+    # The handoff is written once the person approves the send: its run waits on that.
+    waiting = {r for r, x in stale.items() if x["status"] == "rebuilding"}
+    assert waiting == {"patent.handoff/C1@v1"}
+    assert {x["status"] for r, x in stale.items() if r not in waiting} <= {
+        "rebuilt",
+        "waiting_approval",
+    }
+    kept = {k["ref"]: k for k in found["kept"]}
+    assert kept and not set(kept) & set(stale)
+    assert all(k["detail"] for k in kept.values())
+    assert any(k["why"] == "early_cutoff_equal" for k in kept.values())
+    counts = found["counts"]
+    assert counts["stale"] == len(stale) and counts["kept"] == len(kept)
+    assert counts["rebuilt"] == len(stale) - 1 and counts["approvals_waiting"] == 1
+    running = [p for p in found["plan"] if p["state"] == "running"]
+    assert [p["reworks"] for p in running] == [["patent.handoff/C1"]]
+    assert counts["if_keyed_on_every_read"] >= counts["stale"]
+    assert {p["agent"] for p in found["plan"]} == {"patent"}
+    assert conv.get("/impact", since_seq=0)["change"]["seq"] == seq
+
+
+def test_the_impact_as_of_each_point_of_the_rebuild(conv: Conversation) -> None:
+    seq = conv.snap["change_seq"]
+    end = conv.get("/impact", since_seq=seq)["change"]["end_seq"]
+    then = conv.get("/impact", since_seq=seq, as_of_seq=end)
+    assert {s["status"] for s in then["stale"]} <= {"pending", "rebuilding"}
+    assert then["counts"]["rebuilt"] == 0 and then["plan"] == []
+    first_review = conv.snap["review_seqs"][0]
+    during = conv.get("/impact", since_seq=seq, as_of_seq=first_review)
+    assert during["counts"]["reviews_open"] == 1
+    (selection,) = [s for s in during["stale"] if s["ref"].startswith("patent.selection@")]
+    assert selection["status"] == "waiting_review"
+    assert selection["rebuilt_as"] == "patent.selection@v2"
+    (plan,) = during["plan"]
+    assert plan["state"] == "running" and plan["reworks"]
+
+
+def test_the_session_graph_shows_the_changed_records_and_the_rebuilt_versions(
+    conv: Conversation,
+) -> None:
+    g = conv.get("/graph", session=SESSION)
+    nodes = {n["id"]: n for n in g["nodes"]}
+    old, new = nodes["input/disclosures/history.csv@v1"], nodes["input/disclosures/history.csv@v2"]
+    assert (old["changed"], new["changed"], old["latest"], new["latest"]) == (
+        False,
+        True,
+        False,
+        True,
+    )
+    assert new["doc_key"] == old["doc_key"] and new["type"] == "record"
+    packet = nodes[f"{PACKET}@v2"]
+    assert packet["type"] == "artifact" and packet["latest"] and packet["run"] != "R-0001"
+    assert packet["label"] == "Packet · C1" and packet["pending_revision"] is None
+    edges = {(e["from"], e["to"]): e for e in g["edges"]}
+    assert edges[(f"{PACKET}@v1", f"{PACKET}@v2")]["type"] == "revision_of"
+    assert all(a in nodes and b in nodes for a, b in edges)
+    assert {e["type"] for e in g["edges"]} <= {"cite", "primary_input", "read", "revision_of",
+                                              "supersedes"}  # fmt: skip
+    assert any(n["type"] == "query" for n in nodes.values())  # C1's search found the new family
+    assert conv.get("/graph", run="R-0001") == g
+    during = conv.get("/graph", session=SESSION, as_of_seq=conv.snap["review_seqs"][-1])
+    held = {n["id"]: n for n in during["nodes"]}[f"{PACKET}@v1"]
+    assert held["freshness"] == "pending_revision" and held["pending_revision"] == f"{PACKET}@v2"
+    other = conv.client.get("/api/v1/graph", headers=OTHER, params={"session": SESSION})
+    assert other.status_code == 404
+    other = conv.client.get("/api/v1/impact", headers=OTHER, params={"since_seq": 0})
+    assert other.status_code == 404
+    assert conv.client.get("/api/v1/corrections", headers=OTHER).json() == {"corrections": []}
+    assert conv.get("/corrections") == {"corrections": []}
 
 
 # --- a bare router over a fresh store ---

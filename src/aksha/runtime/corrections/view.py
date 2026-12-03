@@ -22,7 +22,10 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import Any
 
+from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.artifacts.types import ArtifactRef, InputRef
+from aksha.runtime.artifacts.versions import version
+from aksha.runtime.canonical import thaw
 from aksha.runtime.corrections.types import (
     CORRECTION_TOOL,
     Affected,
@@ -31,10 +34,15 @@ from aksha.runtime.corrections.types import (
     Evidence,
     Target,
 )
+from aksha.runtime.errors import AkshaError
+from aksha.runtime.inputs.reducers import stored_documents
+from aksha.runtime.invalidation.impact import Change, change_end, source_change
+from aksha.runtime.invalidation.record_versions import UPLOAD_COLLECTION
 from aksha.runtime.invalidation.types import STALE_STATES
 from aksha.runtime.invalidation.view import InvalidationView, invalidation_view
 from aksha.runtime.outbox.outbox import entries
 from aksha.runtime.projections.view import LogView
+from aksha.runtime.views import pointers
 
 PROPOSED = "correction.proposed"
 DECIDED = "correction.decided"
@@ -58,6 +66,7 @@ def corrections(view: LogView) -> Mapping[str, Correction]:
             found[str(p["correction"])] = {"p": p, "seq": e.seq}
         elif e.type == DECIDED and str(p["correction"]) in found:
             found[str(p["correction"])]["d"] = p
+            found[str(p["correction"])]["ds"] = e.seq
         elif e.type == APPLIED and str(p["correction"]) in found:
             found[str(p["correction"])]["a"] = (p, e.seq)
     outbox = entries(view)
@@ -93,6 +102,7 @@ def corrections(view: LogView) -> Mapping[str, Correction]:
             reason=str(p.get("reason", "")),
             system=None if p.get("system") is None else str(p["system"]),
             decided_by=None if decided is None else str(decided["by"]),
+            decided_seq=held.get("ds"),
             note="" if decided is None else str(decided.get("note", "")),
             applied_seq=None if applied is None else int(applied[1]),
             applied=MappingProxyType({}) if applied is None else MappingProxyType(dict(applied[0])),
@@ -127,6 +137,59 @@ def outcome(view: LogView, ident: str) -> Correction | None:
     for state in reopened:
         out.append(_affected(view, now, state.ref, state.line, found, slots))
     return replace(found, affected=tuple(out))
+
+
+def applied_change(view: LogView, ident: str) -> Change | None:
+    """The change an applied correction made, for the impact projection (ADR-P05 I1).
+
+    A source correction is its ``source.changed{change_set: correction:<id>}``; an artifact
+    correction is its saved version, the transaction ending at ``correction.applied`` and
+    the confirmations after it. None while the correction is not applied.
+    """
+    found = corrections(view).get(ident)
+    if found is None or found.applied_seq is None:
+        return None
+    start = _start(view, found)
+    if found.route != "artifact":
+        change = source_change(view, start)
+        if change is not None and change.correction == ident:
+            return change
+        at = next(e.at for e in view.events if e.seq == found.applied_seq)
+        return Change("correction", found.applied_seq, found.applied_seq, at, ident)
+    new = str(found.applied.get("version"))
+    old = f"{found.target.id}@{found.target.version}"
+    at = next(e.at for e in view.events if e.seq == start)
+    end = change_end(view, found.applied_seq)
+    return Change("correction", start, end, at, ident, artifact=(old, new))
+
+
+def old_value(view: LogView, found: Correction, blobs: BlobStore | None = None) -> Any:
+    """What the target held when the correction was proposed; None when it cannot be read.
+
+    An artifact target's value at its pointer, in the version the proposer saw; a record
+    target's full text, when it is an uploaded file whose stored bytes have that version.
+    """
+    t = found.target
+    if t.kind == "artifact":
+        try:
+            ref = ArtifactRef.parse(f"{t.id}@{t.version}")
+        except ValueError:
+            return None
+        held = version(view, ref, blobs=blobs)
+        if held is None:
+            return None
+        value = pointers.get(thaw(held.content), t.path or "")
+        return None if value is pointers.MISSING else value
+    path = t.id.partition("/")[2]
+    if blobs is None or not t.id.startswith(f"{UPLOAD_COLLECTION}/"):
+        return None
+    for doc in stored_documents(view):
+        if doc.path == path and doc.blob == t.version:
+            try:
+                return blobs.get(doc.blob).decode("utf-8")
+            except (AkshaError, UnicodeDecodeError):
+                return None
+    return None
 
 
 def _start(view: LogView, c: Correction) -> int:

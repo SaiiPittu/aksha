@@ -148,6 +148,7 @@ class Correction:
     reason: str = ""
     system: str | None = None
     decided_by: str | None = None
+    decided_seq: int | None = None
     note: str = ""
     applied_seq: int | None = None
     applied: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))

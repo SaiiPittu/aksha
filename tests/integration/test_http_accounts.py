@@ -29,6 +29,7 @@ from aksha.interfaces.http.accounts.service import Accounts
 from aksha.interfaces.http.accounts.store import AccountStore
 from aksha.interfaces.http.auth import COOKIE, AuthConfig, command_tenant, read_tenant
 from aksha.interfaces.http.common import HostAllowList
+from aksha.interfaces.http.impact import impact_router
 from aksha.interfaces.http.reads import reads_router
 from aksha.interfaces.http.server import create_app
 from aksha.interfaces.http.web import mount_web
@@ -71,9 +72,11 @@ class Bench:
                              read_tenant, submit=self.runtime.submit,
                              session_meta=self.accounts.store,
                              command_tenant_dep=command_tenant)  # fmt: skip
+        impacts = impact_router(lambda: open_reader(cfg), lambda: open_blob_store(cfg.storage),
+                                read_tenant)  # fmt: skip
         self.app = create_app(self.runtime, lambda: open_reader(cfg), record, heartbeat_s=0.05,
                               auth=AuthConfig(accounts=self.accounts, **auth),
-                              extra_routers=(reads,), upload_max_bytes=upload_max_bytes,
+                              extra_routers=(reads, impacts), upload_max_bytes=upload_max_bytes,
                               allowed_hosts=HostAllowList.of([PUBLIC]))  # fmt: skip
         self.stack = ExitStack()
 
@@ -589,6 +592,26 @@ def test_an_admin_reads_a_members_work_and_each_read_is_audited(
     r = admin.get("/api/v1/runs", params={"as_user": "u-not-a-member"})
     assert r.status_code == 404
     assert org["owner"].get("/api/v1/runs", params=as_m1).status_code == 200
+
+
+def test_the_impact_reads_take_as_user_for_an_admin_audited_and_never_for_a_member(
+    bench: Bench, org: dict[str, Any]
+) -> None:
+    """ADR-P05 I1: the graph and corrections reads use the read tenant, like every read."""
+    admin, m1, m2 = org["admin"], org["m1"], org["m2"]
+    as_m1 = {"as_user": org["m1_id"]}
+    assert message(m1, "Ask first please").status_code == 200
+    wait_run(m1, lambda r: r["state"] == "waiting")
+    before = len(bench.audit("read_session_as_admin"))
+    assert admin.get("/api/v1/graph", params={"session": SESSION, **as_m1}).status_code == 200
+    assert admin.get("/api/v1/corrections", params=as_m1).json() == {"corrections": []}
+    records = bench.audit("read_session_as_admin")
+    assert len(records) == before + 2
+    assert records[0].detail["path"] == "/api/v1/corrections"
+    assert admin.get("/api/v1/graph", params={"session": SESSION}).status_code == 404  # own
+    r = m2.get("/api/v1/graph", params={"session": SESSION, **as_m1})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden_role"
+    assert m2.get("/api/v1/graph", params={"session": SESSION}).status_code == 404
 
 
 def test_an_admin_stops_a_members_run_but_never_answers_or_approves(
