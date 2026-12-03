@@ -40,6 +40,17 @@ describe("the upload line", () => {
     expect(text.startsWith("22 files · 22 stored")).toBe(true)
   })
 
+  it("reads the same folder attached again (every file unchanged) as stored, not as a re-upload", () => {
+    // A recorded walkthrough attaches the same 22 files more than once and waits for this text.
+    const again = PATHS.map((p, i) => doc(p, i + 1, 1, "unchanged")).map(rowOfView)
+    expect(uploadSummary(again)).toBe("22 files · 22 stored · publications 10 · notes 4 · disclosures 3 · templates 2 · …")
+  })
+
+  it("is a re-upload only when something changed; unchanged files beside it read as unchanged", () => {
+    const rows = [doc("disclosures/history.csv", 4, 2, "changed"), doc("notes/C1-self-calibration.md", 5, 1, "unchanged")].map(rowOfView)
+    expect(uploadSummary(rows)).toMatch(/^2 files · 1 changed \(v1 → v2\) · 1 unchanged/)
+  })
+
   it("reads a re-upload as what changed, with the version move, and what is new", () => {
     const rows = [doc("disclosures/history.csv", 4, 2), doc("disclosures/consultant-email.eml.txt", 3, 2), doc("publications/SYN-PUB-0011.json", 23, 1)].map(rowOfView)
     expect(uploadSummary(rows)).toBe("3 files · 2 changed (v1 → v2) · 1 new · disclosures 2 · publications 1")
@@ -263,6 +274,16 @@ describe("a new chat's upload", () => {
     const s = foldMessages(opt, docs)
     expect(s.state.messages).toHaveLength(1)
     expect(s.state.artifacts.filter((v) => v.source === "input")).toHaveLength(22)
+  })
+
+  it("still shows the Inputs changed notice when the first message is pending (its See the impact)", () => {
+    const seeded = foldMessages(initialStore("S-ui-0001"), [])
+    const opt = { ...seeded, state: { ...seeded.state, messages: [{ id: "opt:c1", role: "user" as const, author: "You", at: "2026-11-27T18:11:05Z", pending: true, parts: [{ type: "text" as const, text: "go" }] }] } }
+    const changed = stream("reupload.tail.jsonl").filter((m) => m.kind === "event" && m.type === "source.changed")
+    expect(changed.length).toBeGreaterThan(0)
+    const s = foldMessages(opt, changed)
+    const notice = s.state.messages.flatMap((m) => m.parts).find((p) => p.type === "notice" && p.text.startsWith("Inputs changed"))
+    expect(notice).toBeTruthy()
   })
 })
 

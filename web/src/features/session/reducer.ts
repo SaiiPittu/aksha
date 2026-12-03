@@ -268,6 +268,13 @@ function mapView(s: SessionState, id: string, fn: (v: ViewRef) => ViewRef) {
  */
 const started = (s: SessionState) => s.messages.some((m) => (m.role === "user" || m.role === "agent") && !m.pending)
 
+/**
+ * A session has begun, counting a pending first message too. For source.changed: the "Inputs
+ * changed" notice (and its "See the impact") must show even when the first message is still
+ * pending, because no other part of the thread says what changed.
+ */
+const begun = (s: SessionState) => s.messages.some((m) => m.role === "user" || m.role === "agent")
+
 function systemMessage(st: SessionStore, at: string, parts: Part[]): string {
   const id = newId(st.idx, "sys")
   st.state.messages.push({ id, role: "system", author: "Aksha", at, parts })
@@ -548,7 +555,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     }
 
     case "source.changed": {
-      if (!started(s)) return st
+      if (!begun(s)) return st
       const paths = [...new Set(Object.keys(obj(p.records)).map((k) => k.split("#")[0].replace(/^input\//, "")))]
       if (!paths.length) return st
       const text = `Inputs changed: ${paths.join(", ")}. Work built on them is rebuilt.`

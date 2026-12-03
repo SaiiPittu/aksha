@@ -26,15 +26,19 @@ export function rowOfView(v: ViewRef): UploadRow {
   }
 }
 
-/** True when the upload replaced files that were there before (a re-upload). */
-const isReupload = (rows: UploadRow[]) => rows.some((r) => r.status === "changed" || r.status === "unchanged")
+/**
+ * True when the upload changed a file that was there before (a re-upload). Files sent again
+ * with the same bytes ("unchanged") don't make one: attaching the same folder twice still reads
+ * "22 files · 22 stored", which a recorded walkthrough waits for.
+ */
+const isReupload = (rows: UploadRow[]) => rows.some((r) => r.status === "changed")
 
 /**
  * What a row's status reads as. A fresh upload's files are all "stored"; on a re-upload a
  * file that was not there before is "new", so the two read apart.
  */
 export function shownStatus(r: UploadRow, rows: UploadRow[]): UploadRow["status"] {
-  return r.status === "new" && !isReupload(rows) ? "stored" : r.status
+  return (r.status === "new" || r.status === "unchanged") && !isReupload(rows) ? "stored" : r.status
 }
 
 /** The status as words: "stored", "changed (v1 → v2)", "new", "refused · too_large". */
@@ -89,7 +93,7 @@ export function uploadSummary(rows: UploadRow[]): string {
     if (count("new")) parts.push(`${count("new")} new`)
     if (count("unchanged")) parts.push(`${count("unchanged")} unchanged`)
   } else {
-    parts.push(`${count("new") + count("stored")} stored`)
+    parts.push(`${count("new") + count("stored") + count("unchanged")} stored`)
   }
   if (uploading.length) {
     const pct = Math.round(uploading.reduce((a, r) => a + (r.progress ?? 0), 0) / uploading.length)
