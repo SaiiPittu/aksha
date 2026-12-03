@@ -6,7 +6,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+import pytest
+
 from aksha.agents.research import checks
+from aksha.agents.research.agent import NEEDS
+from aksha.runtime.artifacts.errors import SaveRefused
+from aksha.runtime.artifacts.store import checked_content
 
 
 @dataclass
@@ -203,6 +208,50 @@ def test_needs_must_say_n_of_m_in_this_sample() -> None:
     assert not checks.needs_done(view({**good, "needs": [miscount]})).ok
     # A scope theme with no need saved is refused by name.
     assert "battery" in checks.needs_done(view({**good, "needs": []})).message
+
+
+def test_no_feedback_found_names_the_exact_sample_fields() -> None:
+    """A sample with no review read must say its status and the listings in sample.checked."""
+    slots: dict[tuple[str, str | None], Mapping[str, Any]] = {("scope", None): _scope("EU")}
+    empty = {"rows": 0, "unique": 0, "duplicates": []}
+    slots[("needs", None)] = {"sample": {**empty, "status": "no_feedback_found"}, "needs": []}
+    message = checks.needs_done(_View(slots)).message
+    assert "sample.status" in message and "sample.checked" in message
+    found = {**empty, "status": "no_feedback_found", "checked": ["query:list_inputs?{}"]}
+    slots[("needs", None)] = {"sample": found, "needs": []}
+    assert "no customer voice" not in checks.needs_done(_View(slots)).message
+
+
+def test_a_sample_field_the_schema_does_not_name_is_refused_at_save_by_path() -> None:
+    """A misnamed sample field fails at save, naming its path and the allowed names."""
+    sample = {"status": "no_feedback_found", "reviews": [], "duplicates": [],
+              "listings_checked": ["query:list_inputs?{}"]}  # fmt: skip
+    with pytest.raises(SaveRefused) as refused:
+        checked_content(NEEDS, {"sample": sample, "needs": []})
+    assert refused.value.path == "/content/sample/listings_checked"
+    assert "'checked'" in str(refused.value)
+    del sample["listings_checked"]
+    checked_content(NEEDS, {"sample": {**sample, "checked": ["query:list_inputs?{}"]},
+                            "needs": []})  # fmt: skip
+
+
+def test_a_sample_status_other_than_no_feedback_found_and_checked_objects_save() -> None:
+    """status takes any string and checked any items: only the check reads their values."""
+    read = {"status": "complete", "reviews": ["r1", "r2"], "duplicates": []}
+    checked_content(NEEDS, {"sample": read, "needs": []})
+    objects = {"status": "no_feedback_found", "reviews": [], "duplicates": [],
+               "checked": [{"query": "list_inputs", "args": {}}, 3]}  # fmt: skip
+    checked_content(NEEDS, {"sample": objects, "needs": []})
+
+
+def test_a_top_level_field_the_schema_does_not_name_is_refused_at_save_by_path() -> None:
+    """A misnamed top-level field fails at save, naming its path."""
+    sample = {"status": "no_feedback_found", "reviews": [], "duplicates": []}
+    with pytest.raises(SaveRefused) as refused:
+        checked_content(
+            NEEDS, {"sample": sample, "needs": [], "listings_checked": ["query:list_inputs?{}"]}
+        )
+    assert refused.value.path == "/content/listings_checked"
 
 
 def test_report_needs_every_row_and_proposal_thresholds() -> None:
