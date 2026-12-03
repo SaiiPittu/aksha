@@ -252,7 +252,6 @@ test("an uploaded PDF opens in the view panel from a blob: URL, and nothing is d
 test("a correction on a rendered field: proposed, approved by its owner, applied, and listed", async ({ page }) => {
   // The server lists corrections (GET /corrections) once the change-impact reads land (PR A
   // of the change-impact work); until then this flow has nothing to list or decide from.
-  test.skip(true, "needs GET /corrections from the change-impact reads PR; unskip once it is merged")
   await page.goto("/files")
   await page.getByRole("row").filter({ hasText: "patent.extraction/C1" }).first().click()
   const panel = page.getByRole("complementary", { name: "View panel" })
