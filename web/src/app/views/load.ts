@@ -5,6 +5,7 @@
 // read sends `document`, else the shell's generic expander; an uploaded file is JSON (a tree, or a
 // table for a list of records), Markdown, CSV as a table, plain text.
 
+import { withSpanPassage } from "@/features/session/spans"
 import { API_BASE, useArtifact, useArtifactDiff, useDocument, type ArtifactDetail } from "@/api"
 import type { ArtifactCitation, Freshness, ViewRef } from "@/features/session/types"
 import { fromServer } from "./document/server"
@@ -138,7 +139,7 @@ export function useLoadedView(view: ViewRef | undefined, version?: string): Load
     return { view: { ...view, url }, loading: false }
   }
   if (isDoc) {
-    if (doc.data) return { view: contentView({ ...view, version: version ?? view.version }, doc.data.text, doc.data.mediaType || view.mediaType), loading: false }
+    if (doc.data) return { view: withSpanPassage(contentView({ ...view, version: version ?? view.version }, doc.data.text, doc.data.mediaType || view.mediaType), doc.data.text), loading: false }
     return { view, loading: doc.isLoading, error: errOf(doc.error) }
   }
   return { view, loading: false }

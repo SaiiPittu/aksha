@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { SpanPassage } from "@/app/views/SpanPassage"
 import type { ReactNode } from "react"
 import {
   Check, ChevronDown, Download, ExternalLink, GitCompare, Maximize2, MessageSquareQuote, Minimize2, Pin, PinOff, Radar, X,
@@ -295,6 +296,8 @@ export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, 
       {loaded?.error && (
         <Bar tone="wait"><span aria-hidden className="text-[9px]">◆</span>Could not load this view: <span className="font-mono">{loaded.error.code}</span> · {loaded.error.message}</Bar>
       )}
+
+      {full.span && !comparing && tab !== "lineage" && tab !== "citations" && <SpanPassage span={full.span} loading={loaded?.loading} />}
 
       <div className="relative min-h-0 flex-1">
         {comparing

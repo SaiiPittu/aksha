@@ -12,7 +12,7 @@ import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
 import { StatusChip } from "@/app/shell/Status"
 import { Banner, type BannerProps as ChatBanner } from "@/app/shell/Banner"
 import { ViewPanel } from "@/app/panel/ViewPanel"
-import type { Interrupt, Message as Msg, PanelState, Part, Run, SessionHandle, StreamState, ViewRef } from "@/features/session/types"
+import type { Interrupt, Message as Msg, PanelState, Part, Run, SessionHandle, SpanRef, StreamState, ViewRef } from "@/features/session/types"
 import { openRun } from "@/features/session/selectors"
 import { impactView } from "@/features/session/changeViews"
 import { SessionPulse, sessionPulse } from "@/features/session/pulse"
@@ -96,7 +96,7 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
       <div className="relative flex min-h-0 flex-1">
         <div ref={column$} className="flex min-w-0 flex-1 flex-col" onMouseDown={onThreadDown}>
           {empty ? <EmptyState loading={s.phase === "loading"} failed={s.phase === "not_found" || s.phase === "error" ? s.error : undefined} readOnly={!!readOnly} /> : (
-            <Thread messages={s.messages} interrupts={s.interrupts} onOpenView={openView} actFor={actFor} dim={s.stream === "reconnecting"} />
+            <Thread messages={s.messages} interrupts={s.interrupts} spans={s.spans} onOpenView={openView} actFor={actFor} dim={s.stream === "reconnecting"} />
           )}
           <div className={cn(column, "shrink-0 pt-2 pb-4")}>
             <WaitingStrip interrupts={s.interrupts} />
@@ -206,7 +206,7 @@ function StreamBanner({ state, cursor }: { state: StreamState; cursor: number | 
 type ActFor = (i: Interrupt) => OnAct | undefined
 type Interrupts = Record<string, Interrupt>
 
-function Thread({ messages, interrupts, onOpenView, actFor, dim }: { messages: Msg[]; interrupts: Interrupts; onOpenView: OpenView; actFor: ActFor; dim?: boolean }) {
+function Thread({ messages, interrupts, spans, onOpenView, actFor, dim }: { messages: Msg[]; interrupts: Interrupts; spans?: Record<string, SpanRef>; onOpenView: OpenView; actFor: ActFor; dim?: boolean }) {
   return (
     <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
       <MessageScroller className="min-h-0 flex-1">
@@ -214,7 +214,7 @@ function Thread({ messages, interrupts, onOpenView, actFor, dim }: { messages: M
           <MessageScrollerContent className={cn(column, "gap-7 pt-6 pb-4 transition-opacity", dim && "opacity-60")}>
             {messages.map((m) => (
               <MessageScrollerItem key={m.id} messageId={m.id}>
-                <ThreadMessage m={m} ctx={{ interrupts, onOpenView, actFor }} />
+                <ThreadMessage m={m} ctx={{ interrupts, spans, onOpenView, actFor }} />
               </MessageScrollerItem>
             ))}
           </MessageScrollerContent>
@@ -225,7 +225,7 @@ function Thread({ messages, interrupts, onOpenView, actFor, dim }: { messages: M
   )
 }
 
-type Ctx = { interrupts: Interrupts; onOpenView: OpenView; actFor: ActFor }
+type Ctx = { interrupts: Interrupts; onOpenView: OpenView; actFor: ActFor; spans?: Record<string, SpanRef> }
 
 const fmtAt = (iso: string) => {
   const d = new Date(iso)
@@ -270,7 +270,7 @@ function ThreadMessage({ m, ctx }: { m: Msg; ctx: Ctx }) {
 function PartView({ p, ctx, align }: { p: Part; ctx: Ctx; align?: "end" }) {
   const { onOpenView } = ctx
   switch (p.type) {
-    case "text": return <TextPart text={p.text} citations={p.citations} streaming={p.streaming} onOpenView={onOpenView} />
+    case "text": return <TextPart text={p.text} citations={p.citations} spans={ctx.spans} streaming={p.streaming} onOpenView={onOpenView} />
     case "tool": return <ToolRow t={p} onOpenView={onOpenView} />
     case "step-group": return <StepGroup label={p.label} steps={p.steps} saved={p.saved} onOpenView={onOpenView} />
     case "artifact": return <ArtifactChip view={p.view} note={p.note} onOpenView={onOpenView} />

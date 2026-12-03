@@ -46,6 +46,8 @@ export interface ViewRef {
   spec?: UiSpecNode
   pages?: string[][]
   highlight?: string
+  /** A cited span inside this document: shown as the passage at these character offsets. */
+  span?: { id: string; start?: number; end?: number; version?: string; passage?: string }
   embedProvider?: string
   spans?: TraceSpan[]
   /** kind "graph": the session or run whose artifact graph to draw. */
@@ -78,6 +80,22 @@ export interface TraceSpan {
 }
 
 export interface Citation { n: number; label: string; view: ViewRef }
+
+/**
+ * One minted span as the stream carries it: a locator (record, version, character offsets).
+ * The quoted text itself never goes on the stream (ADR-P19 B5), so nothing here holds it.
+ */
+export interface SpanRef {
+  /** "EX-0239". */
+  id: string
+  /** An input path (`input/notes/a.md`), a world-web page (`web/host/path`) or a statement's interrupt. */
+  recordId: string
+  /** "inputs", "web" or "statement". */
+  source?: string
+  version?: string
+  start?: number
+  end?: number
+}
 
 export type ToolPart = {
   type: "tool"; name: string; summary: string; state: "running" | "done" | "refused" | "error"
@@ -183,6 +201,8 @@ export interface SessionState {
   interrupts: Record<string, Interrupt>
   /** Inputs and artifacts the session knows, by view ID. */
   artifacts: ViewRef[]
+  /** Minted excerpt spans by span ID (excerpts.minted), for the `[EX-0012]` chips in model text. */
+  spans?: Record<string, SpanRef>
   /** A view the agent suggested last; the panel opens it only under Follow agent. */
   suggestedView?: string
   stream: StreamState

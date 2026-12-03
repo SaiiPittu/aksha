@@ -573,8 +573,24 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       return st
     }
 
+    case "excerpts.minted": {
+      // The span IDs the model may write ([EX-0239]): where each span sits, so the thread can
+      // turn an ID into a chip that locates the cited passage. The stream leaves the span's
+      // text out (ADR-P19 B5); the chip never needs it.
+      const spans = arr(p.spans).map(obj).filter((x) => str(x.span_id) && str(x.record_id))
+      if (!spans.length) return st
+      s.spans = { ...s.spans }
+      for (const x of spans) {
+        s.spans[x.span_id as string] = {
+          id: x.span_id as string, recordId: x.record_id as string, source: str(x.source), version: str(x.version),
+          start: num(x.start), end: num(x.end),
+        }
+      }
+      return st
+    }
+
     default:
-      // Bookkeeping (stop.decided, completion_check.evaluated, read.recorded, excerpts.*,
+      // Bookkeeping (stop.decided, completion_check.evaluated, read.recorded, excerpts.shown,
       // query.reexecuted, outbox.claimed) and unknown types: nothing visible.
       return st
   }
