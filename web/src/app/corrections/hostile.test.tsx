@@ -24,7 +24,7 @@ describe("hostile correction strings render as text", () => {
     const { container } = at("/corrections/K-0002", "/corrections/:id", <CorrectionDetailPage />)
     await screen.findAllByText(/onerror/)
     expect(container.querySelector("img,script")).toBeNull()
-    expect((window as any).__pwned).toBeUndefined()
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()
   })
   it("list and inbox", async () => {
     mockFetch({ "GET /api/v1/corrections": json({ corrections: [evil] }), "GET /api/v1/sessions": json({ sessions: [] }) })
