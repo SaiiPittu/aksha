@@ -42,8 +42,11 @@ export function hostPath(url: string): string {
   }
 }
 
-/** An input ref without its "input/" prefix; other refs (web/…, artifacts) as they are. */
-const refName = (ref: string) => clip(ref.replace(/^input\//, ""), 80)
+/** A ref or path with no query, fragment or user:password@ (a web/ ref can carry all three). */
+const bare = (ref: string) => ref.split(/[?#]/)[0].replace(/^(web\/|[a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1")
+
+/** An input ref without its "input/" prefix; other refs (web/…, artifacts) bare. */
+const refName = (ref: string) => clip(bare(ref).replace(/^input\//, ""), 80)
 
 /** "lines 1–30" from offset and limit, or "section 2". */
 function lineWindow(a: Record<string, unknown>): string | undefined {
@@ -112,12 +115,12 @@ export const FORMATTERS: Record<string, Formatter> = {
   },
   read_artifact: (a) => {
     const ref = str(a.ref) ?? str(a.kind)
-    return ref ? { verbs: READ, target: clip(ref, 80) } : undefined
+    return ref ? { verbs: READ, target: refName(ref) } : undefined
   },
   list_sources: (a) => ({ verbs: LIST, target: "sources", note: str(a.folder) ? `in ${clip(str(a.folder)!, 40)}` : undefined }),
   read_source: (a) => {
     const path = str(a.path)
-    return path ? { verbs: READ, target: clip(path, 80) } : undefined
+    return path ? { verbs: READ, target: refName(path) } : undefined
   },
   search_publications: (a, r) => {
     const q = terms(a)
@@ -142,7 +145,7 @@ export const FORMATTERS: Record<string, Formatter> = {
     const key = str(a.key) ?? str(a.candidate)
     const fields = arr(a.fields).length
     const note = [key ? `for ${clip(key, 30)}` : undefined, fields ? plural(fields, "field") : undefined].filter(Boolean).join(" · ")
-    return { verbs: ["Fill a form", "Filling a form", "Filled a form"], target: saved ? clip(saved, 60) : t ? refName(t) : undefined, note: note || undefined }
+    return { verbs: ["Fill a form", "Filling a form", "Filled a form"], target: saved ? clip(bare(saved), 60) : t ? refName(t) : undefined, note: note || undefined }
   },
   send_packet: (a) => {
     const packet = str(a.packet)
@@ -175,3 +178,19 @@ export function toolLine(name: string, args: unknown, state: State, result?: str
 
 /** One line of text for a tool line: "Reading noctra.example/product". */
 export const lineText = (l: ToolLine) => [l.verb, l.target].filter(Boolean).join(" ")
+
+/**
+ * Tools whose target is the model's own free text (a question, a summary, a search query): the
+ * header names what they do without quoting it, so no model-written words reach the header.
+ */
+const NEUTRAL: Record<string, string> = {
+  ask: "Asking you a question", finish: "Finishing up", web_search: "Searching the web",
+  search_inputs: "Searching inputs", search_publications: "Searching publications",
+}
+
+/** What a running call does, for the chat header: "Reading noctra.example/product". */
+export function toolActivity(name: string, args: unknown): string {
+  if (NEUTRAL[name]) return NEUTRAL[name]
+  const line = toolLine(name, args, "running")
+  return line ? lineText(line) : `Running ${name}`
+}

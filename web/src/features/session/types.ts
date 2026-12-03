@@ -160,6 +160,8 @@ export type StepGroupPart = {
   type: "step-group"; label: string; steps: ToolPart[]; saved?: ViewRef[]; done?: boolean
   /** The run is still in this Task: the group stays open between tools. */
   active?: boolean
+  /** The Task ended blocked (stop.decided popped it with "fail"). */
+  blocked?: boolean
   /** The first and the last recorded time of the group's steps, for its duration. */
   startedAt?: string
   endedAt?: string

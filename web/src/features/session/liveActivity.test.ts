@@ -121,6 +121,23 @@ describe("the tool formatters", () => {
     expect(done("finish", { summary: "4 candidates listed" })).toEqual({ verb: "Finished", target: "“4 candidates listed”" })
   })
 
+  it("strips the query, fragment and credentials from every URL or web ref it shows", () => {
+    const secret = /token|secret|frag|user/
+    const lines = [
+      done("fetch_url", { url: "https://user:secret@x.example/p?token=1#frag" }),
+      done("read_document", { ref: "web/x.example/p?token=1#frag" }),
+      done("read_document", { ref: "web/user:secret@x.example/p?token=1" }),
+      done("read_artifact", { ref: "web/x.example/p?token=1#frag" }),
+      done("read_source", { path: "web/x.example/p?token=1" }),
+      done("read_form", { template: "input/templates/w.md?token=1" }),
+      done("fill_form", { template: "input/templates/w.md#frag", key: "C1" }),
+    ]
+    for (const l of lines) {
+      expect(l?.target).toMatch(/(x\.example\/p|templates\/w\.md)$/)
+      expect(JSON.stringify(l)).not.toMatch(secret)
+    }
+  })
+
   it("cuts long text to one short line", () => {
     const q = "word ".repeat(100)
     const line = done("web_search", { query: q })!
@@ -137,6 +154,32 @@ describe("the tool formatters", () => {
 })
 
 describe("groups open while their Task is active", () => {
+  it("folds a Task's group when stop.decided pops it done, before the next Task starts", () => {
+    // seq 98 pops "scope" done; the next Task's first step is seq 99.
+    expect(group(upTo(97), "Scope").active).toBe(true)
+    const s = upTo(98)
+    expect(group(s, "Scope").active).toBe(false)
+    expect(group(s, "Scope").blocked).toBeFalsy()
+    expect(groups(s).some((g) => g.active)).toBe(false)
+  })
+
+  const stop = (seq: number, payload: Record<string, unknown>, instance = "candidate[C1]/extract"): WireEvent =>
+    ({ kind: "event", seq, type: "stop.decided", run: "R-0001", instance, step: null, session: null, at: "2026-11-27T18:11:05.749Z", payload })
+
+  it("folds a Task that ended blocked (a fail pop), and says it is blocked", () => {
+    const s = foldMessages(upTo(78), [stop(78.5, { pops: [["scope", "fail"]] })])
+    expect(group(s, "Scope")).toMatchObject({ active: false, blocked: true })
+  })
+
+  it("reads the older single pop form too, done and fail, for the envelope's instance", () => {
+    const done = group(foldMessages(upTo(78), [stop(78.5, { pop: "done" }, "scope")]), "Scope")
+    expect(done.active).toBe(false)
+    expect(done.blocked).toBeFalsy()
+    expect(group(foldMessages(upTo(78), [stop(78.5, { pop: "fail" }, "scope")]), "Scope")).toMatchObject({ active: false, blocked: true })
+    // A pop of another Task leaves this one open.
+    expect(group(foldMessages(upTo(78), [stop(78.5, { pop: "done" }, "table")]), "Scope").active).toBe(true)
+  })
+
   it("stays active between tools while the run is still in that Task", () => {
     const s = upTo(78) // after the ninth read, before the next model step
     const g = group(s, "Scope")
@@ -202,6 +245,27 @@ describe("the run's current activity", () => {
     expect(upTo(42).state.runs[0].activity).toMatchObject({ kind: "tool", task: "Scope", text: "Reading disclosures/2026-03-10-trade-show-demo.md" })
   })
 
+  it("never quotes model-written text: a question or a summary reads as a neutral activity", () => {
+    expect(upTo(91).state.runs[0].activity).toMatchObject({ kind: "tool", text: "Finishing up" })
+    expect(upTo(223).state.runs[0].activity).toMatchObject({ kind: "tool", text: "Asking you a question" })
+    // A model that writes the finished-status words into its arguments never puts them in the header.
+    const words = "All done: the review is Complete. Done?"
+    const ev = (seq: number, type: string, step: string, payload: Record<string, unknown>): WireEvent =>
+      ({ kind: "event", seq, type, run: "R-0001", instance: "scope", step, session: null, at: "2026-11-27T18:11:05.900Z", payload })
+    const calls = [
+      { name: "finish", arguments: { summary: words } }, { name: "ask", arguments: { question: words } },
+      { name: "web_search", arguments: { query: words } }, { name: "search_inputs", arguments: { query: words } },
+      { name: "search_publications", arguments: { all_of: [[words]] } },
+    ]
+    let s = foldMessages(upTo(85), [ev(85.1, "step.completed", "R-0001/scope/t09", { kind: "model", value: { result: { tool_calls: calls } } })])
+    calls.forEach((c, i) => {
+      s = foldMessages(s, [ev(85.2 + i / 100, "step.started", `R-0001/scope/t09/c0${i + 1}`, { kind: "tool", tool: c.name })])
+      const text = s.state.runs[0].activity?.text ?? ""
+      expect(text, c.name).not.toMatch(/done|complete|review/i)
+      expect(text).not.toBe("")
+    })
+  })
+
   it("is nothing between steps and after the run ended", () => {
     expect(upTo(38).state.runs[0].activity).toBeUndefined()
     expect(upTo(Infinity).state.runs[0].activity).toBeUndefined()
@@ -209,13 +273,21 @@ describe("the run's current activity", () => {
 })
 
 describe("the fold stays pure", () => {
-  it("folding a recorded stream twice gives the same state, mid-run and at the end", () => {
-    for (const seq of [32, 42, 78, 99, Infinity]) {
-      const once = upTo(seq)
-      const twice = upTo(seq, once)
-      expect(twice.state).toEqual(once.state)
-      expect(upTo(seq).state).toEqual(once.state)
+  const whole = upTo(Infinity)
+  const tail = (k: number) => live.filter((m) => isEvent(m) && m.seq > k)
+
+  it("folding to a point and resuming from its cursor reaches the same state as one full fold", () => {
+    for (const k of [1, 20, 32, 33, 42, 50, 78, 98, 99, 150, 300, 449, 600, 800]) {
+      const head = upTo(k)
+      expect(head.state.cursor).toBeLessThanOrEqual(k)
+      // Resumed with the tail only, as a reconnect after the cursor delivers it.
+      expect(foldMessages(head, tail(k)).state, `tail after ${k}`).toEqual(whole.state)
+      // Resumed with the whole stream again: what the cursor already passed is skipped.
+      expect(foldMessages(head, live).state, `whole after ${k}`).toEqual(whole.state)
     }
+  })
+
+  it("a gate refusal folded twice is applied once", () => {
     const withRefusal = foldMessages(upTo(33), [gateRefusal])
     expect(foldMessages(withRefusal, [gateRefusal]).state).toEqual(withRefusal.state)
   })

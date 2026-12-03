@@ -211,6 +211,7 @@ export function StepGroup({ g, onOpenView }: { g: StepGroupPart; onOpenView: Ope
           <span className="font-medium text-foreground">{label}</span>
           <span>· {steps.length} {steps.length === 1 ? "step" : "steps"}</span>
           {live ? <span className="text-status-run">· running</span>
+            : g.blocked ? <span className="text-status-bad">· blocked</span>
             : refused > 0 ? <span className="text-status-bad">· {refused} refused</span> : <span className="text-status-ok">· done</span>}
           {ms != null && <span className="tabular-nums">· {ms < 1000 ? fmtMs(ms) : fmtSpan(ms)}</span>}
         </button>

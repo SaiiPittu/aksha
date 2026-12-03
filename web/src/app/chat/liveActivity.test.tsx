@@ -130,6 +130,13 @@ describe("the header's current activity", () => {
     expect(document.querySelector("header [data-run-activity]")).toHaveTextContent("Reading disclosures/2026-03-10-trade-show-demo.md…")
   })
 
+  it("never quotes the model's own text (the question it asks, the summary it finishes with)", () => {
+    screenAt(upTo(223)) // the ask tool runs: "C2: the note leaves Minimum distance from a vent undecided. What is it?"
+    const header = document.querySelector("header")!
+    expect(header.querySelector("[data-run-activity]")).toHaveTextContent("Asking you a question…")
+    expect(header).not.toHaveTextContent(/Minimum distance|undecided/)
+  })
+
   it("is gone when nothing runs and once the run ended", () => {
     screenAt(upTo(38))
     expect(document.querySelector("header [data-run-activity]")).toBeNull()

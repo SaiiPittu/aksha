@@ -9,7 +9,7 @@ import type {
   ArtifactCitation, Interrupt, Message, NowLine, Part, Run, RunActivity, SessionState, Status, StepGroupPart, ToolPart, ViewKind, ViewRef,
 } from "./types"
 import { emptySessionState } from "./state"
-import { lineText, toolLine } from "./toolLines"
+import { toolActivity, toolLine } from "./toolLines"
 import { KNOWN_EVENT_TYPES, type LocalAction, type StreamMessage, type WireEvent } from "./wire"
 
 const KNOWN: ReadonlySet<string> = new Set(KNOWN_EVENT_TYPES)
@@ -436,11 +436,17 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     }
 
     case "stop.decided": {
-      // A Task that finished ("pops": [["scope", "done"]]) folds its group.
+      // A Task that ended folds its group: "pops": [["scope", "done"]] (ADR-P16 D3), or the
+      // older single "pop": "done" for the envelope's instance. A "fail" pop ended it blocked.
       if (!run) return st
-      for (const pop of arr(p.pops)) {
-        const [inst, how] = arr(pop)
-        if (typeof inst === "string" && how === "done") leaveTask(st, `${run}|${inst}`)
+      const pops: [unknown, unknown][] = arr(p.pops).map((x) => arr(x) as [unknown, unknown])
+      if (e.instance && (p.pop === "done" || p.pop === "fail")) pops.push([e.instance, p.pop])
+      for (const [inst, how] of pops) {
+        if (typeof inst !== "string" || (how !== "done" && how !== "fail")) continue
+        const key = `${run}|${inst}`
+        leaveTask(st, key)
+        const g = idx.groups[key]
+        if (how === "fail" && g) patchGroup(st, g, (x) => ({ ...x, blocked: true }))
       }
       return st
     }
@@ -791,7 +797,7 @@ function toolStep(st: SessionStore, e: WireEvent, p: Record<string, unknown>, ru
     st.idx.steps[stepId] = loc
     if (e.type === "step.started") {
       const task = st.idx.tasks[`${run}|${instance}`] ?? taskLabel(instance)
-      openActivity(st, run, stepId, { kind: "tool", task, text: line ? lineText(line) : `Running ${name}`, since: at })
+      openActivity(st, run, stepId, { kind: "tool", task, text: toolActivity(name, call?.arguments), since: at })
     }
   } else if (st.idx.current[run] === `${run}|${instance}`) {
     patchGroup(st, loc, (g) => ({ ...g, endedAt: at || g.endedAt }))
