@@ -91,7 +91,7 @@ describe("the served shapes' additions (query reads, statuses, kept not_tracked,
     expect(statusTone("settled")).toBe("ok")
     expect(statusText("pending")).toBe("waiting to rebuild")
     expect(statusTone("pending")).toBe("idle")
-    expect(keptText("not_tracked")).toBe("Not rebuilt on input changes: its agent does not track them")
+    expect(keptText("not_tracked")).toBe("Not rebuilt on input changes: its agent does not rebuild outputs when inputs change")
   })
 
   it("keeps settled out of the live status and lists pending after what waits on a person", () => {

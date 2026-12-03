@@ -90,7 +90,8 @@ export function ImpactPanelView({ view, onOpen }: { view: ViewRef; onOpen?: (v: 
         {q.session && (
           <div className="h-[380px] shrink-0 @[1000px]:h-auto @[1000px]:min-h-0 @[1000px]:flex-1">
             {graph.data ? <ArtifactGraph graph={graph.data} highlight={highlight} onOpen={openNode(onOpen)} />
-              : graph.error ? <Note tone="bad">The graph could not be loaded: {errText(graph.error)}</Note>
+              : graph.error ? (refusal(graph.error, "graph", {}) ? <Note>{refusal(graph.error, "graph", {})}</Note>
+                : <Note tone="bad">The graph could not be loaded: {errText(graph.error)}</Note>)
                 : <Note><Spinner className="size-3.5" />Loading the graph…</Note>}
           </div>
         )}

@@ -194,7 +194,6 @@ test("re-uploading the change set rebuilds live in the same thread, through a re
 test("the Inputs changed notice opens the Change impact panel: what went stale and why, and what was kept", async ({ page }) => {
   // The panel reads GET /impact (and /graph), served by the change-impact reads (PR #150).
   // Verified unskipped against that branch's server; unskip once it merges.
-  test.skip(true, "needs the /impact and /graph reads (change-impact PR #150); unskip when it merges")
   // The test before re-uploaded the stillroom-v2 change set in this session; its notice carries the source.changed seq.
   expect(sessionUrl).not.toBe("")
   await page.goto(sessionUrl)

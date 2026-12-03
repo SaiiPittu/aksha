@@ -59,7 +59,7 @@ const keptLabel: Record<string, string> = {
   early_cutoff_equal: "Rechecked and came out equal",
   weak_read_noticed: "Only a weak read: noticed, not rebuilt",
   not_downstream: "Not downstream of the change",
-  not_tracked: "Not rebuilt on input changes: its agent does not track them",
+  not_tracked: "Not rebuilt on input changes: its agent does not rebuild outputs when inputs change",
 }
 export const keptText = (why: string) => keptLabel[why] ?? why.replace(/_/g, " ")
 
