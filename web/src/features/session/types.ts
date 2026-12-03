@@ -10,7 +10,7 @@ export type Status = "wait" | "run" | "ok" | "bad" | "idle"
 
 export type ViewKind =
   | "markdown" | "pdf" | "text" | "json" | "table" | "diff" | "image"
-  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | `plugin:${string}`
+  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | "graph" | "impact" | `plugin:${string}`
 
 /** Anything the view panel can open: an input file, an artifact, a URL, a citation, a tool result, a run. */
 export interface ViewRef {
@@ -48,6 +48,10 @@ export interface ViewRef {
   highlight?: string
   embedProvider?: string
   spans?: TraceSpan[]
+  /** kind "graph": the session or run whose artifact graph to draw. */
+  graph?: { session?: string; run?: string }
+  /** kind "impact": one change, by its source.changed seq or an applied correction's id. */
+  impact?: { sinceSeq?: number; correction?: string; session?: string }
 }
 
 export type Freshness = "current" | "invalidated" | "dirty" | "current_by_cutoff"
@@ -90,7 +94,8 @@ export type Part =
   /** Interrupts live in `SessionState.interrupts`; a message part only points at one. */
   | { type: "interrupt"; interruptId: string }
   | { type: "ui-spec"; spec: UiSpecNode }
-  | { type: "notice"; tone: Status; text: string }
+  /** `impact`: the source.changed seq, so the notice can open the Change impact panel. */
+  | { type: "notice"; tone: Status; text: string; impact?: number }
 
 export interface Message {
   id: string

@@ -53,6 +53,8 @@ src/
                        artifact's JSON into a readable block document (Rendered | Raw JSON)
     settings/          profile, members, invites, tokens, audit, runtime
     pages/             inbox, sessions, files (over the reads API), evals
+    graph/             the artifact graph (page and panel view) and the Change impact panel; loaded
+                       on demand with the graph library (@xyflow/react, laid out by @dagrejs/dagre)
     shell/             app shell, banners, status chips, small shared pieces
   components/ui/       shadcn/ui primitives
   components/ai-elements/  chat components copied in as our own code
@@ -65,7 +67,8 @@ e2e/                   Playwright: global setup (build, start the server), fixtu
 
 `/sign-in`, `/sign-up` (first user, creates the org), `/invite/:token`, `/try` (guest
 sandbox, when the server allows guests), `/` (new chat), `/s/:session` (chat; the open
-view is `?view=<view id>`), `/inbox`, `/sessions`, `/files`, `/evals`,
+view is `?view=<view id>`), `/s/:session/graph` (the session's artifact graph; `?run=R-…`
+for one run), `/inbox`, `/sessions`, `/files`, `/evals`,
 `/settings/{profile,members,invites,tokens,audit,runtime}`.
 
 The guard reads `GET /api/v1/auth/status` and `GET /api/v1/auth/me`. In local mode (a
@@ -100,3 +103,20 @@ fictional sample world, tool output trimmed).
 Response schemas follow the accounts API: they accept the documented fields and tolerate
 extra ones, and list endpoints accept a bare array or an object holding it. Errors are the
 server's `{error: {code, message, details}}`, shown inline with the code.
+
+## The artifact graph and Change impact
+
+`GET /graph` and `GET /impact` (the change-impact contract) feed two panel view kinds and a
+page. `graph` draws every input record and artifact version of a session or run, inputs on
+the left and each version to the right of what it read, with zoom, pan, fit and a freshness
+legend; a click opens the node in the panel. Past 40 nodes, untouched siblings fold into a
+group that expands on click, and a slot's older versions fold into its latest (Every
+version shows them). A recorded search whose hits a re-run changed is drawn as a search
+node (the path a change took to work that cites nothing); it does not open. `impact` opens from the "Inputs changed" notice (which carries the
+`source.changed` seq) and from an applied correction: open it with
+`impactView({ correction: "K-0001" })` or `impactView({ sinceSeq })` from
+`features/session`. It shows the counts, the graph with changed, stale and kept nodes marked,
+then the story in order: what changed, stale with why, kept with why, the rebuild plan and
+live status. It refetches `/impact` when the session's runs, reviews or approvals move.
+The model and story are pure (`app/graph/model.ts`, `app/graph/impact.ts`); tests read the
+fixtures in `src/test/fixtures/impact/`, real responses saved from `aksha serve`.

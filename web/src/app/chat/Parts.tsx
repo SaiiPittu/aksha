@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react"
-import { ChevronRight, ListTree, ArrowUpRight } from "lucide-react"
+import { ChevronRight, ListTree, ArrowUpRight, Radar } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { HoverCardTrigger } from "@/components/ui/hover-card"
@@ -184,13 +184,18 @@ export function FileChips({ files, onOpenView, align }: { files: ViewRef[]; onOp
 }
 
 // ---- a system line -------------------------------------------------------
-export function Notice({ tone, text }: { tone: Status; text: string }) {
+export function Notice({ tone, text, action }: { tone: Status; text: string; action?: { label: string; onClick: () => void } }) {
   return (
     <div className={cn("flex items-start gap-2 rounded-md border px-3 py-2 text-[13px]",
       tone === "wait" ? "border-status-wait/30 bg-status-wait-soft/60" : tone === "bad" ? "border-status-bad/30 bg-status-bad-soft/60"
         : tone === "ok" ? "border-status-ok/25 bg-status-ok-soft/50" : "bg-muted/40")}>
       <Glyph status={tone} className="mt-[5px]" />
-      <span className="text-foreground">{text}</span>
+      <span className="min-w-0 flex-1 text-foreground">{text}</span>
+      {action && (
+        <Button {...opensView} size="xs" variant="outline" className="-my-0.5 shrink-0 bg-background" onClick={action.onClick}>
+          <Radar />{action.label}
+        </Button>
+      )}
     </div>
   )
 }

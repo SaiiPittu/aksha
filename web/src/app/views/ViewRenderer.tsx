@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import type { BundledLanguage } from "shiki"
 import { ImageIcon, Minus, Plus, Puzzle } from "lucide-react"
 import type { ViewRef } from "@/features/session/types"
@@ -14,6 +14,12 @@ import { TraceView } from "./TraceView"
 import { UiSpec } from "./UiSpec"
 import { JsonView } from "./JsonView"
 import { DocumentPane } from "./document/DocumentView"
+import { Spinner } from "@/components/ui/spinner"
+
+// The graph and impact views bring the graph library; they load on first use.
+const GraphPanelView = lazy(() => import("@/app/graph/views").then((m) => ({ default: m.GraphPanelView })))
+const ImpactPanelView = lazy(() => import("@/app/graph/views").then((m) => ({ default: m.ImpactPanelView })))
+const later = <div className="flex h-full items-center justify-center gap-2 text-[13px] text-muted-foreground"><Spinner className="size-3.5" />Loading the graph…</div>
 
 // Picks the renderer by view.kind. Renderers ship in the shell; no agent code is needed.
 // `wide` is true in fullscreen, where some renderers add side furniture (an outline).
@@ -41,6 +47,8 @@ function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
     case "html": return <HtmlView html={v.html} />
     case "ui-spec": return v.spec ? <div className="h-full overflow-auto p-5"><UiSpec spec={v.spec} /></div> : <Missing what="spec" />
     case "trace": return <TraceView spans={v.spans ?? []} />
+    case "graph": return <Suspense fallback={later}><GraphPanelView view={v} onOpen={onOpen} /></Suspense>
+    case "impact": return <Suspense fallback={later}><ImpactPanelView view={v} onOpen={onOpen} /></Suspense>
     default: return <PluginMissing kind={v.kind} />
   }
 }

@@ -548,8 +548,9 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       if (!paths.length) return st
       const text = `Inputs changed: ${paths.join(", ")}. Work built on them is rebuilt.`
       const last = s.messages.at(-1)
-      if (idx.docs && last?.id === idx.docs) pushPart(s, idx.docs, { type: "notice", tone: "wait", text })
-      else systemMessage(st, at, [{ type: "notice", tone: "wait", text }])
+      const notice: Part = { type: "notice", tone: "wait", text, impact: e.seq }
+      if (idx.docs && last?.id === idx.docs) pushPart(s, idx.docs, notice)
+      else systemMessage(st, at, [notice])
       return st
     }
 

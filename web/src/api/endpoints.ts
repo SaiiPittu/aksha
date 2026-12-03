@@ -106,6 +106,9 @@ export const sessionEventsUrl = (session: string, after?: number) =>
 export const uploadInputs = (parts: UploadPart[], onProgress?: (loaded: number, total: number) => void) =>
   upload("/inputs/upload", parts, { command_id: newCommandId() }, S.UploadResponse, onProgress)
 
+export interface GraphQuery { session?: string; run?: string; asOfSeq?: number }
+export interface ImpactQuery { sinceSeq?: number; correction?: string }
+
 /** Session, artifact and document reads (the reads API). */
 export const reads = {
   session: (session: string) => request("GET", `/sessions/${enc(session)}`, { schema: S.SessionStatus }),
@@ -120,5 +123,11 @@ export const reads = {
   lineage: (ref: string, dir: "up" | "down", depth = 3) =>
     request("GET", `/artifacts/${enc(ref)}/lineage`, { query: { dir, depth }, schema: S.Lineage }),
   documents: () => request("GET", "/documents", { schema: S.Documents }),
+  /** The artifact graph of a session or a run (inputs, artifact versions and the edges between them). */
+  graph: (q: GraphQuery) =>
+    request("GET", "/graph", { query: { session: q.session, run: q.run, as_of_seq: q.asOfSeq }, schema: S.Graph }),
+  /** What one change did: an input change set (`sinceSeq`, the source.changed seq) or an applied correction. */
+  impact: (q: ImpactQuery) =>
+    request("GET", "/impact", { query: { since_seq: q.sinceSeq, correction: q.correction }, schema: S.Impact }),
   document: (docKey: string, version?: number) => requestText(`/documents/${enc(docKey)}`, { version }),
 }

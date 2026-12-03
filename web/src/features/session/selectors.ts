@@ -1,3 +1,4 @@
+import { changeViewFromId } from "./changeViews"
 import type { Part, Run, SessionState, ViewRef } from "./types"
 import { artifactView } from "./reducer"
 
@@ -35,5 +36,5 @@ export function findView(s: SessionState, id: string): ViewRef | undefined {
   }
   // A link to an artifact version this session has not shown (an older version, a shared link).
   if (id.startsWith("artifact:") && id.includes("@")) return artifactView(id.slice("artifact:".length))
-  return undefined
+  return changeViewFromId(id)
 }
