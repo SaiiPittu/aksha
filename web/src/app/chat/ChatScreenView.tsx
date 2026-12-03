@@ -21,6 +21,7 @@ import { AgentMark, type OpenView } from "./bits"
 import { ArtifactChip, Notice, StepGroup, TextPart, ToolRow, UiSpecPart } from "./Parts"
 import { UploadsLine } from "./Uploads"
 import { RunCounts } from "./RunCounts"
+import { RunActivityLine } from "./LiveActivity"
 import { InterruptCard, type OnAct } from "./Interrupts"
 import { Composer, type AgentOption } from "./Composer"
 
@@ -161,6 +162,7 @@ function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onSto
       </span>
       {r && <span className="shrink-0 rounded-md bg-muted px-1.5 py-px font-mono text-[11.5px] text-muted-foreground">{r.id}</span>}
       {r && <StatusChip status={r.status}>{r.label}</StatusChip>}
+      {r && <RunActivityLine run={r} />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {r && <RunCounts run={r} />}
         {r?.status === "run" && !stopping && onStop && <Button size="sm" variant="outline" className="h-7" onClick={() => void onStop().catch(() => undefined)}><Square className="size-3 fill-current" />Stop run</Button>}
@@ -271,7 +273,7 @@ function PartView({ p, ctx, align, msg }: { p: Part; ctx: Ctx; align?: "end"; ms
   switch (p.type) {
     case "text": return <TextPart text={p.text} citations={p.citations} spans={ctx.spans} streaming={p.streaming} onOpenView={onOpenView} />
     case "tool": return <ToolRow t={p} onOpenView={onOpenView} />
-    case "step-group": return <StepGroup label={p.label} steps={p.steps} saved={p.saved} onOpenView={onOpenView} />
+    case "step-group": return <StepGroup g={p} onOpenView={onOpenView} />
     case "artifact": return <ArtifactChip view={p.view} note={p.note} onOpenView={onOpenView} />
     case "files": {
       // One upload, one line; it opens the Uploads panel with every file.
