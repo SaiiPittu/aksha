@@ -17,7 +17,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
+from aksha.adapters.blobs.filesystem import FilesystemBlobStore
+from aksha.adapters.clock.fake import FakeClock
+from aksha.adapters.storage.sqlite import open_store
+from aksha.app import DEMO_OWNER
 from aksha.interfaces.demo.world import (
     EDITS,
     UNCITED_EDIT,
@@ -26,6 +32,9 @@ from aksha.interfaces.demo.world import (
     apply_change,
     copy_base,
 )
+from aksha.interfaces.http.impact import impact_router
+from aksha.runtime.projections.view import load_view
+from tests.support.events import START
 
 ROOT = Path(__file__).resolve().parents[2]
 C1_CHAIN = {
@@ -46,8 +55,13 @@ the research rebuild reopens the other candidates' recommendations too, and noth
 
 
 @pytest.fixture(scope="module")
-def demo(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], str]:
-    d = tmp_path_factory.mktemp("demo")
+def demo_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return tmp_path_factory.mktemp("demo")
+
+
+@pytest.fixture(scope="module")
+def demo(demo_dir: Path) -> tuple[dict[str, Any], str]:
+    d = demo_dir
     out = subprocess.run(
         [sys.executable, "-m", "aksha.interfaces.demo", "--work", str(d / "work"),
          "--json", str(d / "report.json")],
@@ -195,3 +209,46 @@ def test_the_readmes_demo_excerpt_matches_a_run(demo: tuple[dict[str, Any], str]
     for line in quoted:
         assert line in readme, line
         assert line in stdout, line
+
+
+def test_the_impact_read_counts_what_the_demo_prints(
+    demo: tuple[dict[str, Any], str], demo_dir: Path
+) -> None:
+    """ADR-P05 I1: ``GET /impact`` over the demo's own store, for the change it printed."""
+    report, stdout = demo
+    work = demo_dir / "work"
+    app = FastAPI()
+    app.include_router(impact_router(
+        lambda: open_store(work / "aksha.sqlite", FakeClock(START), writer=False),
+        lambda: FilesystemBlobStore(work / "blobs"), lambda: DEMO_OWNER))  # fmt: skip
+    store = open_store(work / "aksha.sqlite", FakeClock(START), writer=False)
+    try:
+        view = load_view(store, DEMO_OWNER)
+    finally:
+        store.close()
+    (moved,) = [e.seq for e in view.events if e.type == "source.changed"]
+    with TestClient(app) as client:  # the seq the "Inputs changed" notice carries
+        r = client.get("/api/v1/impact", params={"since_seq": moved})
+    assert r.status_code == 200, r.text
+    found = r.json()
+    assert found["change"]["seq"] == moved
+    counts, change = found["counts"], report["change"]
+    # The stillroom-v2 change set, pinned as numbers: the web and the CLI share them.
+    assert (counts["rebuilt"], counts["kept"], counts["if_keyed_on_every_read"]) == (17, 17, 27)
+    assert counts["rebuilt"] == len(report["rebuilt"])
+    assert counts["kept"] == sum(len(k) for k in report["kept"].values())
+    assert counts["if_keyed_on_every_read"] == change["read_keyed"]
+    assert counts["invalidated"] == len(change["invalidated"])
+    assert counts["downstream"] == len(change["dirty"])
+    assert {s["ref"] for s in found["stale"]} == set(change["invalidated"] + change["dirty"])
+    assert {s["rebuilt_as"] for s in found["stale"]} == set(report["rebuilt"])
+    assert found["change"]["queries"]["rerun"] == change["queries_rerun"]
+    assert len(found["change"]["queries"]["changed"]) == change["queries_changed"]
+    spans = {k: sum(r["spans"][k] for r in found["change"]["records"]) for k in ("kept",
+             "changed", "gone")}  # fmt: skip
+    assert spans == change["spans_rechecked"]
+    weak = {k["ref"] for k in found["kept"] if k["why"] == "weak_read_noticed"}
+    assert weak == {w["version"] for w in change["weak"]}
+    # The numbers are the ones the printed summary states.
+    assert f"rebuilt {counts['rebuilt']}:" in stdout
+    assert f"reopen {counts['if_keyed_on_every_read']} outputs, not {counts['stale']}" in stdout

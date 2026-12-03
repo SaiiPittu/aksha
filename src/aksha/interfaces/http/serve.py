@@ -51,6 +51,7 @@ from aksha.interfaces.http.accounts.service import Accounts
 from aksha.interfaces.http.accounts.store import AccountStore
 from aksha.interfaces.http.auth import AuthConfig, command_tenant, principal_by, read_tenant
 from aksha.interfaces.http.common import WILDCARD_BINDS, allowed_hosts, upload_max_bytes
+from aksha.interfaces.http.impact import impact_router
 from aksha.interfaces.http.reads import reads_router
 from aksha.interfaces.http.server import create_app
 from aksha.interfaces.http.web import check_dist, mount_web
@@ -190,8 +191,10 @@ def _serve_on(sock: socket.socket, config: RuntimeConfig, host: str, port: int, 
         upload_max_bytes=cap,
         views=views_for,
     )
+    impacts = impact_router(lambda: open_reader(config),
+                            lambda: open_blob_store(config.storage), read_tenant)  # fmt: skip
     app = create_app(runtime, lambda: open_reader(config), capability_record, auth=auth,
-                     extra_routers=(reads,), upload_max_bytes=cap,
+                     extra_routers=(reads, impacts), upload_max_bytes=cap,
                      allowed_hosts=allowed_hosts(host, environ))  # fmt: skip
     if dist is not None:
         mount_web(app, dist)

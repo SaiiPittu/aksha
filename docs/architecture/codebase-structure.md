@@ -172,6 +172,9 @@ src/aksha/
 │   │   ├── notices.py                       evidence.noticed in a source change's transaction (M2)
 │   │   ├── definitions.py                   DefinitionSource: each agent's alias definitions as a versioned source (M2)
 │   │   ├── view.py                          the invalidation view: four states, early cutoff, the sibling rule, supersession
+│   │   ├── record_versions.py               a source record's versions numbered 1, 2, 3 for a person (I1)
+│   │   ├── impact.py                        one change's impact: stale with why, kept with why, the plan, counts (I1)
+│   │   ├── graph.py                         the artifact graph of a session or run: versions, records, edges (I1)
 │   │   ├── reading.py                       ViewArtifactReader: a read tool's versions of its reads_kinds, as of its step
 │   │   ├── plan.py                          the rebuild plan (modes, holds, rejected writers) and F2
 │   │   ├── rebuild.py                       rebuild runs (cause rebuild, for_runs) and the rebuild brief
@@ -582,6 +585,7 @@ src/aksha/
     │   ├── status.py                        the status reads and the SSE stream per session
     │   ├── account_routes.py                /auth, /org and /tokens; the session cookie
     │   ├── reads.py                         reads_router: sessions, artifacts (with the expanded view document), documents, reviews, uploads
+    │   ├── impact.py                        impact_router: /graph, /impact, /corrections (read-only, ADR-P05 I1)
     │   ├── ports.py                         SessionMetaPort: archive state and title beside the log
     │   ├── serve.py                         aksha serve: runtime thread, uvicorn, the server file, auth settings
     │   ├── web.py                           mount_web: the built web app on the same port (aksha serve --web)
@@ -675,7 +679,7 @@ The ADR interface sections name a flat file per primitive (for example `aksha/ru
 | P14 `budgets.py` | `budgets/types.py` (values), `budgets/backoff.py` (`next_backoff_ms`), `budgets/records.py` (what each fact counts for), `budgets/meter.py` (`meter`, `Meter`), `budgets/limits.py` (`limit_reached`, `attempt_number`, `auto_start_allowed`), `budgets/facts.py`; the restart limit in `execution/recovery.py` |
 | P18 `cancel.py` and the `session.py` part (`stop`) | `cancellation/types.py` (values), `cancellation/ports.py` (`KillableUnit`), `cancellation/requests.py`, `cancellation/hold.py`, `cancellation/ending.py`, `cancellation/command.py` (`stop`), `cancellation/kill.py`; `ProcessGroupUnit` in `adapters/sandbox/process.py` |
 | P04 `artifacts.py` and the `api.py` part | `artifacts/types.py` (values), `artifacts/ports.py` (`BlobStore`), `artifacts/hashing.py`, `artifacts/versions.py`, `artifacts/lineage.py` (the `ReadRecorder` as functions), `artifacts/relations.py`, `artifacts/store.py` (`ArtifactStore`), `artifacts/blobs.py`; `FilesystemBlobStore` in `adapters/blobs/filesystem.py` |
-| P05 `invalidation.py` | `invalidation/types.py` (values), `invalidation/ports.py` (`VersionedSource`, `QueryRunner`), `invalidation/sources.py` (`record_source_changes`), `invalidation/view.py` (`invalidation_view`, `InvalidationView`), `invalidation/plan.py` (`rebuild_plan`), `invalidation/rebuild.py` (`open_rebuild_runs`), `invalidation/redline.py` (`redline`), `invalidation/revision.py`, `invalidation/reviews.py`, `invalidation/confirm.py`, `invalidation/effects.py`, `invalidation/commands.py` (`apply_source_change`, `accept_review`, `reject_review`), `invalidation/modes.py` (`InvalidationMode`, `run_mode`), `invalidation/guard.py` (`edit_refusal`) |
+| P05 `invalidation.py` | `invalidation/impact.py` (`impact`, `source_change`), `invalidation/graph.py` (`artifact_graph`), `invalidation/record_versions.py` (`RecordVersions`), `invalidation/types.py` (values), `invalidation/ports.py` (`VersionedSource`, `QueryRunner`), `invalidation/sources.py` (`record_source_changes`), `invalidation/view.py` (`invalidation_view`, `InvalidationView`), `invalidation/plan.py` (`rebuild_plan`), `invalidation/rebuild.py` (`open_rebuild_runs`), `invalidation/redline.py` (`redline`), `invalidation/revision.py`, `invalidation/reviews.py`, `invalidation/confirm.py`, `invalidation/effects.py`, `invalidation/commands.py` (`apply_source_change`, `accept_review`, `reject_review`), `invalidation/modes.py` (`InvalidationMode`, `run_mode`), `invalidation/guard.py` (`edit_refusal`) |
 | P08 `context.py` | `context/types.py` (values), `context/policy.py` (hash, refusals), `context/turns.py` (`as_of`, `instance_turns`), `context/reads.py` (`render_reads`), `context/masking.py` (`plan_masking`, `render_stub`), `context/notices.py` (`recite` and the other runtime messages), `context/reentry.py` (`choose_reentry`, `session_blocks`, `reentry_notice`, `runs_to_load`), `context/summary.py` (`summary_through`, `summarise`), `context/assembly.py` (`assemble_context`, `measure`), `context/prepare.py` (`prepare_context`); `truncate_result` is `tools.results.render_result`, run at record time |
 | P10 `tools.py` | `tools/` |
 | P13 `grounding.py` | `grounding/types.py` (values), `grounding/errors.py`, `grounding/spans.py` (`mint_spans`, `span_index`), `grounding/verify.py` (`verify_citation`, `verify_content`), `grounding/facts.py`; the save-path hook in `artifacts/store.py` |
