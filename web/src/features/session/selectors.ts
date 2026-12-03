@@ -1,6 +1,7 @@
 import { changeViewFromId } from "./changeViews"
 import type { Part, Run, SessionState, ViewRef } from "./types"
 import { artifactView } from "./reducer"
+import { rowOfView, uploadsView, uploadsViewId } from "./uploads"
 
 /** The run the header shows: the last one still open, else the last one. */
 export function openRun(s: SessionState): Run | undefined {
@@ -26,6 +27,12 @@ function viewsInPart(p: Part): ViewRef[] {
 export function findView(s: SessionState, id: string): ViewRef | undefined {
   const a = s.artifacts.find((v) => v.id === id)
   if (a) return a
+  // An Uploads view: the files part of the message it names.
+  if (id.startsWith("uploads:")) {
+    const m = s.messages.find((x) => uploadsViewId(x.id) === id)
+    const files = m?.parts.find((p) => p.type === "files")
+    if (files?.type === "files") return uploadsView(m!.id, files.files.map(rowOfView), s.sessionId ?? undefined)
+  }
   for (const m of s.messages) for (const p of m.parts) {
     const v = viewsInPart(p).find((x) => x.id === id)
     if (v) return v

@@ -16,8 +16,11 @@ import type { Interrupt, Message as Msg, PanelState, Part, Run, SessionHandle, S
 import { openRun } from "@/features/session/selectors"
 import { impactView } from "@/features/session/changeViews"
 import { SessionPulse, sessionPulse } from "@/features/session/pulse"
+import { rowOfView, uploadsView } from "@/features/session/uploads"
 import { AgentMark, type OpenView } from "./bits"
-import { ArtifactChip, FileChips, Notice, StepGroup, TextPart, ToolRow, UiSpecPart } from "./Parts"
+import { ArtifactChip, Notice, StepGroup, TextPart, ToolRow, UiSpecPart } from "./Parts"
+import { UploadsLine } from "./Uploads"
+import { RunCounts } from "./RunCounts"
 import { InterruptCard, type OnAct } from "./Interrupts"
 import { Composer, type AgentOption } from "./Composer"
 
@@ -96,7 +99,7 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
       <div className="relative flex min-h-0 flex-1">
         <div ref={column$} className="flex min-w-0 flex-1 flex-col" onMouseDown={onThreadDown}>
           {empty ? <EmptyState loading={s.phase === "loading"} failed={s.phase === "not_found" || s.phase === "error" ? s.error : undefined} readOnly={!!readOnly} /> : (
-            <Thread messages={s.messages} interrupts={s.interrupts} spans={s.spans} onOpenView={openView} actFor={actFor} dim={s.stream === "reconnecting"} />
+            <Thread messages={s.messages} interrupts={s.interrupts} spans={s.spans} onOpenView={openView} actFor={actFor} dim={s.stream === "reconnecting"} session={s.sessionId ?? undefined} />
           )}
           <div className={cn(column, "shrink-0 pt-2 pb-4")}>
             <WaitingStrip interrupts={s.interrupts} />
@@ -159,11 +162,7 @@ function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onSto
       {r && <span className="shrink-0 rounded-md bg-muted px-1.5 py-px font-mono text-[11.5px] text-muted-foreground">{r.id}</span>}
       {r && <StatusChip status={r.status}>{r.label}</StatusChip>}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {r && (
-          <span className="hidden items-center gap-1.5 font-mono text-[11.5px] text-muted-foreground tabular-nums lg:inline-flex">
-            <span>{r.turns} turns</span><span className="text-border">·</span><span>{r.tokens} tok</span><span className="text-border">·</span><span>{r.elapsed}</span>
-          </span>
-        )}
+        {r && <RunCounts run={r} />}
         {r?.status === "run" && !stopping && onStop && <Button size="sm" variant="outline" className="h-7" onClick={() => void onStop().catch(() => undefined)}><Square className="size-3 fill-current" />Stop run</Button>}
         {stopping && <Button size="sm" variant="outline" className="h-7" disabled><Spinner className="size-3" />Stopping…</Button>}
         {sessionId && (
@@ -206,7 +205,7 @@ function StreamBanner({ state, cursor }: { state: StreamState; cursor: number | 
 type ActFor = (i: Interrupt) => OnAct | undefined
 type Interrupts = Record<string, Interrupt>
 
-function Thread({ messages, interrupts, spans, onOpenView, actFor, dim }: { messages: Msg[]; interrupts: Interrupts; spans?: Record<string, SpanRef>; onOpenView: OpenView; actFor: ActFor; dim?: boolean }) {
+function Thread({ messages, interrupts, spans, onOpenView, actFor, dim, session }: { messages: Msg[]; interrupts: Interrupts; spans?: Record<string, SpanRef>; onOpenView: OpenView; actFor: ActFor; dim?: boolean; session?: string }) {
   return (
     <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
       <MessageScroller className="min-h-0 flex-1">
@@ -214,7 +213,7 @@ function Thread({ messages, interrupts, spans, onOpenView, actFor, dim }: { mess
           <MessageScrollerContent className={cn(column, "gap-7 pt-6 pb-4 transition-opacity", dim && "opacity-60")}>
             {messages.map((m) => (
               <MessageScrollerItem key={m.id} messageId={m.id}>
-                <ThreadMessage m={m} ctx={{ interrupts, spans, onOpenView, actFor }} />
+                <ThreadMessage m={m} ctx={{ interrupts, spans, onOpenView, actFor, session }} />
               </MessageScrollerItem>
             ))}
           </MessageScrollerContent>
@@ -225,7 +224,7 @@ function Thread({ messages, interrupts, spans, onOpenView, actFor, dim }: { mess
   )
 }
 
-type Ctx = { interrupts: Interrupts; onOpenView: OpenView; actFor: ActFor; spans?: Record<string, SpanRef> }
+type Ctx = { interrupts: Interrupts; onOpenView: OpenView; actFor: ActFor; spans?: Record<string, SpanRef>; session?: string }
 
 const fmtAt = (iso: string) => {
   const d = new Date(iso)
@@ -246,13 +245,13 @@ function ThreadMessage({ m, ctx }: { m: Msg; ctx: Ctx }) {
           {texts.map((p, i) => (
             <div key={i} className="max-w-[85%] rounded-2xl rounded-tr-md bg-muted px-3.5 py-2.5 text-[14px] leading-6">{p.type === "text" && p.text}</div>
           ))}
-          {rest.map((p, i) => <PartView key={i} p={p} ctx={ctx} align="end" />)}
+          {rest.map((p, i) => <PartView key={i} p={p} ctx={ctx} align="end" msg={m.id} />)}
         </MessageContent>
       </Message>
     )
   }
   if (m.role === "system") {
-    return <div className="space-y-2 pl-9">{m.parts.map((p, i) => <PartView key={i} p={p} ctx={ctx} />)}</div>
+    return <div className="space-y-2 pl-9">{m.parts.map((p, i) => <PartView key={i} p={p} ctx={ctx} msg={m.id} />)}</div>
   }
   const interruptOnly = m.parts.every((p) => p.type === "interrupt")
   return (
@@ -261,20 +260,24 @@ function ThreadMessage({ m, ctx }: { m: Msg; ctx: Ctx }) {
       <MessageContent className="gap-3">
         {!interruptOnly && <MessageHeader className="h-6 gap-1.5 px-0"><span className="text-foreground">{m.author}</span><span className="font-normal">· {fmtAt(m.at)}</span></MessageHeader>}
         {interruptOnly && <MessageHeader className="h-6 gap-1.5 px-0"><span className="text-foreground">{m.author}</span><span className="font-normal">· {fmtAt(m.at)} · asks</span></MessageHeader>}
-        {m.parts.map((p, i) => <PartView key={i} p={p} ctx={ctx} />)}
+        {m.parts.map((p, i) => <PartView key={i} p={p} ctx={ctx} msg={m.id} />)}
       </MessageContent>
     </Message>
   )
 }
 
-function PartView({ p, ctx, align }: { p: Part; ctx: Ctx; align?: "end" }) {
+function PartView({ p, ctx, align, msg }: { p: Part; ctx: Ctx; align?: "end"; msg: string }) {
   const { onOpenView } = ctx
   switch (p.type) {
     case "text": return <TextPart text={p.text} citations={p.citations} spans={ctx.spans} streaming={p.streaming} onOpenView={onOpenView} />
     case "tool": return <ToolRow t={p} onOpenView={onOpenView} />
     case "step-group": return <StepGroup label={p.label} steps={p.steps} saved={p.saved} onOpenView={onOpenView} />
     case "artifact": return <ArtifactChip view={p.view} note={p.note} onOpenView={onOpenView} />
-    case "files": return <FileChips files={p.files} onOpenView={onOpenView} align={align} />
+    case "files": {
+      // One upload, one line; it opens the Uploads panel with every file.
+      const rows = p.files.map(rowOfView)
+      return rows.length ? <UploadsLine rows={rows} align={align} onOpen={() => onOpenView(uploadsView(msg, rows, ctx.session))} /> : null
+    }
     case "ui-spec": return <UiSpecPart spec={p.spec} />
     case "notice": return <Notice tone={p.tone} text={p.text}
       action={p.impact != null ? { label: "See the impact", onClick: () => onOpenView(impactView({ sinceSeq: p.impact })) } : undefined} />

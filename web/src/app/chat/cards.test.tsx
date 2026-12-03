@@ -117,7 +117,9 @@ describe("composer lane prompt", () => {
     const { container } = wrap(<Composer onSend={vi.fn()} onUpload={onUpload} runOpen={false} />)
     const input = container.querySelector("input[type=file]") as HTMLInputElement
     await userEvent.upload(input, new File(["a,b\n1,2"], "history.csv", { type: "text/csv" }))
-    expect(await screen.findByText("50%")).toBeInTheDocument()
+    expect(await screen.findByText("1 file · 0 stored · 1 uploading 50%")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Show files" }))
+    expect(screen.getByText("50%")).toBeInTheDocument()
     resolve([{ path: "history.csv", change: "changed", from: 1, to: 2, view: { id: "input:history.csv@v2", kind: "table", title: "history.csv", source: "input" } }])
     expect(await screen.findByText("changed (v1 → v2)")).toBeInTheDocument()
   })

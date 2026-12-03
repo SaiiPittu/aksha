@@ -171,7 +171,7 @@ export function fmtElapsed(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`
 }
 
-const fmtCount = (n: number) => (n < 1000 ? String(n) : n < 1e6 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1e6).toFixed(1)}M`)
+export const fmtCount = (n: number) => (n < 1000 ? String(n) : n < 1e6 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1e6).toFixed(1)}M`)
 
 /** The view kind a media type opens as. */
 export function kindForMedia(media?: string, path?: string): ViewKind {
@@ -261,8 +261,19 @@ function mapView(s: SessionState, id: string, fn: (v: ViewRef) => ViewRef) {
   s.artifacts = s.artifacts.map((v) => (v.id === id ? fn(v) : v))
 }
 
-/** A session has begun once it has a message; owner-wide facts before that are not its story. */
-const started = (s: SessionState) => s.messages.some((m) => m.role === "user" || m.role === "agent")
+/**
+ * A session has begun once it has a confirmed message; owner-wide facts before that are not its
+ * story. A pending first message does not count: the upload it carries is replayed before its
+ * user.message, and the message already shows those files.
+ */
+const started = (s: SessionState) => s.messages.some((m) => (m.role === "user" || m.role === "agent") && !m.pending)
+
+/**
+ * A session has begun, counting a pending first message too. For source.changed: the "Inputs
+ * changed" notice (and its "See the impact") must show even when the first message is still
+ * pending, because no other part of the thread says what changed.
+ */
+const begun = (s: SessionState) => s.messages.some((m) => m.role === "user" || m.role === "agent")
 
 function systemMessage(st: SessionStore, at: string, parts: Part[]): string {
   const id = newId(st.idx, "sys")
@@ -352,8 +363,9 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
         : prev?.lead
       idx.runs[run] = { ...(prev ?? { turns: 0, tokens: 0, segments: 0 }), agent, startedAt: at, lastAt: at, lead }
       if (!s.runs.some((r) => r.id === run)) {
-        s.runs.push({ id: run, agent, status: "run", label: forRuns.length ? "Rebuilding" : "Running", turns: "0", tokens: "0", elapsed: "0s", forRuns: forRuns.length ? forRuns : undefined })
-      }
+        s.runs.push({ id: run, agent, status: "run", label: forRuns.length ? "Rebuilding" : "Running", turns: "0", tokens: "0", elapsed: "0s", forRuns: forRuns.length ? forRuns : undefined,
+          turnCount: 0, tokenCount: 0, startedAt: at || undefined })
+      } else setRun(s, run, (r) => ({ ...r, startedAt: r.startedAt ?? (at || undefined) }))
       if (lead) segmentFor(st, run, at)
       return st
     }
@@ -514,7 +526,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       const m = runStatus[outcome] ?? { status: "idle" as Status, label: sentence(humanize(outcome)), tone: "idle" as Status, text: `Run ${humanize(outcome)}` }
       const reason = str(p.reason)
       idx.runs[run] = { ...(idx.runs[run] ?? { agent: "agent", turns: 0, tokens: 0, segments: 0 }), ended: true }
-      setRun(s, run, (r) => ({ ...r, status: m.status, label: m.label, outcome }))
+      setRun(s, run, (r) => ({ ...r, status: m.status, label: m.label, outcome, endedAt: at || undefined }))
       pushPart(s, segmentFor(st, run, at), { type: "notice", tone: m.tone, text: reason ? `${m.text}: ${humanize(reason)}.` : `${m.text}.` })
       return st
     }
@@ -527,7 +539,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       const view: ViewRef = {
         id: documentViewId(path, version), kind: kindForMedia(media, path), title: path, source: "input",
         version: `v${version}`, versions: Array.from({ length: version }, (_, i) => `v${i + 1}`),
-        docKey: str(p.doc_key), mediaType: media,
+        docKey: str(p.doc_key), mediaType: media, size: num(p.size_bytes), change: version > 1 ? "changed" : "new",
       }
       s.artifacts = [...s.artifacts.filter((v) => !(v.source === "input" && v.title === path)), view]
       if (!started(s)) return st
@@ -543,7 +555,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     }
 
     case "source.changed": {
-      if (!started(s)) return st
+      if (!begun(s)) return st
       const paths = [...new Set(Object.keys(obj(p.records)).map((k) => k.split("#")[0].replace(/^input\//, "")))]
       if (!paths.length) return st
       const text = `Inputs changed: ${paths.join(", ")}. Work built on them is rebuilt.`
@@ -623,7 +635,7 @@ function modelStep(st: SessionStore, e: WireEvent, p: Record<string, unknown>, r
   if (prev) {
     const r = { ...prev, turns: prev.turns + 1, tokens: prev.tokens + (num(usage.input_tokens) ?? 0) + (num(usage.output_tokens) ?? 0) }
     st.idx.runs[run] = r
-    setRun(st.state, run, (x) => ({ ...x, turns: String(r.turns), tokens: fmtCount(r.tokens) }))
+    setRun(st.state, run, (x) => ({ ...x, turns: String(r.turns), tokens: fmtCount(r.tokens), turnCount: r.turns, tokenCount: r.tokens }))
   }
   const text = str(result.text)
   if (text && text.trim()) pushPart(st.state, segmentFor(st, run, e.at ?? ""), { type: "text", text })

@@ -5,7 +5,6 @@ import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsi
 import { HoverCardTrigger } from "@/components/ui/hover-card"
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
-import { Attachment, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger } from "@/components/ui/attachment"
 import { Tool, ToolContent } from "@/components/ai-elements/tool"
 import { Task, TaskTrigger } from "@/components/ai-elements/task"
 import { InlineCitation, InlineCitationCard, InlineCitationCardBody } from "@/components/ai-elements/inline-citation"
@@ -221,30 +220,6 @@ export function ArtifactChip({ view, note, onOpenView }: { view: ViewRef; note: 
         Open<ArrowUpRight className="size-3" />
       </span>
     </button>
-  )
-}
-
-// ---- input files attached to a message -----------------------------------
-/** "v2", or "v1 → v2" for a file that has an earlier version. */
-const changeOf = (f: ViewRef) => {
-  const n = f.versions?.length ?? 0
-  return n > 1 && f.version === f.versions![n - 1] ? `${f.versions![n - 2]} → ${f.version}` : f.version
-}
-
-export function FileChips({ files, onOpenView, align }: { files: ViewRef[]; onOpenView: OpenView; align?: "end" }) {
-  return (
-    <AttachmentGroup className={cn("flex-wrap gap-2 overflow-visible py-0", align === "end" && "justify-end")}>
-      {files.map((f) => (
-        <Attachment key={f.id} size="sm" className="min-w-0 rounded-lg">
-          <AttachmentMedia className="size-7 text-muted-foreground"><ViewIcon kind={f.kind} className="size-3.5" /></AttachmentMedia>
-          <AttachmentContent className="pr-1">
-            <AttachmentTitle className="font-mono text-[12.5px]">{f.title}</AttachmentTitle>
-            <AttachmentDescription>{kindLabel(f.kind)}{f.version && ` · ${changeOf(f)}`}</AttachmentDescription>
-          </AttachmentContent>
-          <AttachmentTrigger {...opensView} aria-label={`Open ${f.title}`} onClick={() => onOpenView(f)} />
-        </Attachment>
-      ))}
-    </AttachmentGroup>
   )
 }
 
