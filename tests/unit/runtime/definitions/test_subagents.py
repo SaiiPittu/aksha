@@ -30,7 +30,7 @@ EXTENSIONS = ROOT / "src" / "aksha" / "extensions"
 AGENT = "toy_children"
 
 AGENT_STYLE_HASHES = {
-    "research_agent": "sha256:6dbe76f6fcfd6b94479e2fc50e5d7ab29833458f2cabbe96a100ddb0bcb94187",
+    "research_agent": "sha256:bb21947528f3e542083019d9f15a3dc22b4a1049800e56f21714624126f97634",
     "patent_agent": "sha256:dadf76ba5697aabee0b2e5406b014946a1922cc1e584221ebc991cffe4019c80",
     "notes_triage": "sha256:3f98093c0cc4511a47babbf72d3e52043a666647562eccb69328bb3a34667e9e",
 }
@@ -38,8 +38,9 @@ AGENT_STYLE_HASHES = {
 (stage 9's first pull request). None declares ``SUBAGENTS``, so none may move. The workflow
 ``research`` and ``patent`` hashes are pinned in ``test_controller_definitions.py``.
 ``research_agent`` moved once, on 3 Dec 2026, with no subagent: the ``needs`` kind it shares
-with ``research`` names its sample's fields and refuses any other, and its instructions
-name ``sample.checked``; its tools hash is unchanged."""
+with ``research`` names its sample's fields and its own top-level fields (``sample``,
+``needs``) and refuses any other, and its instructions name ``sample.checked``; its tools
+hash is unchanged."""
 
 TOOLS = '"tools": ("look", "save_artifact"),'
 WRITES = '"writes": ("line",),'

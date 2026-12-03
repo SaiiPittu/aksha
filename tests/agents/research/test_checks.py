@@ -235,6 +235,25 @@ def test_a_sample_field_the_schema_does_not_name_is_refused_at_save_by_path() ->
                             "needs": []})  # fmt: skip
 
 
+def test_a_sample_status_other_than_no_feedback_found_and_checked_objects_save() -> None:
+    """status takes any string and checked any items: only the check reads their values."""
+    read = {"status": "complete", "reviews": ["r1", "r2"], "duplicates": []}
+    checked_content(NEEDS, {"sample": read, "needs": []})
+    objects = {"status": "no_feedback_found", "reviews": [], "duplicates": [],
+               "checked": [{"query": "list_inputs", "args": {}}, 3]}  # fmt: skip
+    checked_content(NEEDS, {"sample": objects, "needs": []})
+
+
+def test_a_top_level_field_the_schema_does_not_name_is_refused_at_save_by_path() -> None:
+    """A misnamed top-level field fails at save, naming its path."""
+    sample = {"status": "no_feedback_found", "reviews": [], "duplicates": []}
+    with pytest.raises(SaveRefused) as refused:
+        checked_content(
+            NEEDS, {"sample": sample, "needs": [], "listings_checked": ["query:list_inputs?{}"]}
+        )
+    assert refused.value.path == "/content/listings_checked"
+
+
 def test_report_needs_every_row_and_proposal_thresholds() -> None:
     slots: dict[tuple[str, str | None], Mapping[str, Any]] = {
         ("competitors", None): {"companies": [{"key": "a"}, {"key": "b"}]},

@@ -177,13 +177,13 @@ NEEDS = ArtifactKind(
                 "rows": {"type": "integer", "description": "computed at save: leave it out"},
                 "unique": {"type": "integer", "description": "computed at save: leave it out"},
                 "status": {
-                    "enum": ["no_feedback_found"],
-                    "description": "only when no customer voice is found among the inputs",
+                    "type": "string",
+                    "description": "no_feedback_found, the value the check reads, when no "
+                    "customer voice is found among the inputs",
                 },
                 "checked": {
                     "type": "array",
-                    "items": {"type": "string"},
-                    "description": "with status no_feedback_found: the listing queries checked",
+                    "description": "with status no_feedback_found: the listing queries you checked",
                 },
                 # What the sample notes about its reviews, in any shape.
                 "dates": {"description": "the reviews' dates or date range"},
@@ -214,7 +214,9 @@ NEEDS = ArtifactKind(
                 "required": ["theme"],
             },
         },
-    ),
+    )
+    # A misnamed top-level field is refused at save by its path, as a sample field is.
+    | {"additionalProperties": False},
     cites=(
         CitePolicy("/needs/*/evidence/*", forms=SPAN),
         CitePolicy("/sample/duplicates/*/evidence/*", forms=SPAN),

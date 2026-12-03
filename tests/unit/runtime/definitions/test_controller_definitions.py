@@ -45,7 +45,7 @@ SHIPPED = ROOT / "src" / "aksha" / "agents"
 EXTENSIONS = ROOT / "src" / "aksha" / "extensions"
 
 HASHES_AT_3_3 = {
-    "research": "sha256:484af0544fc7ddd87a35e2fa18aaf67314724b3a72715b4472c5c6219c44854d",
+    "research": "sha256:f7baea04ea7e77dc58f3a743ea01762741addb92ec01bf2b98b32ca6b45324ab",
     "patent": "sha256:8e188e41faea830801338b95756eaee1332a3357634e8fa9a1fa8c762442f5c9",
     "toy": "sha256:d207410520afb07cb05c47c5ca904f8b40bcf31f1b02e59508881b8f8a668c87",
 }
@@ -60,7 +60,8 @@ the review card's cap (ADR-P05 B3), the one intended edit to the shipped folder.
 Research's pin moved once, on 1 Dec 2026: its ``matrix`` kind names its view spec
 (``view="views/matrix.json"``, ADR-P33), one line of ``agent.py``; the spec file itself is
 under ``views/``, outside the hash. It moved again on 3 Dec 2026: the ``needs`` kind's
-``sample`` names its fields and refuses any other (``status`` and ``checked`` among them),
+``sample`` names its fields and refuses any other (``status`` any string, ``checked`` a list
+of any items), the content refuses any top-level field but ``sample`` and ``needs``,
 ``needs_done`` names ``sample.checked`` in its message and ``prompts/voice.md`` says it; the
 tools hash is unchanged."""
 
