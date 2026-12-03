@@ -531,8 +531,10 @@ def needs_done(view: Any) -> CheckResult:
         and unique == 0
         and (sample.get("status") != "no_feedback_found" or not sample.get("checked"))
     ):
-        return CheckResult(False, "no customer voice was read: read them, or say "
-                           "status no_feedback_found with the listings checked")  # fmt: skip
+        return CheckResult(
+            False, "no customer voice was read: read them, or set sample.status to "
+            "no_feedback_found and list the listing queries you checked in sample.checked",
+        )  # fmt: skip
     resolve = computed.theme_resolver(scope)
     unknown = [
         str(computed.need_theme(n)) for n in needs if resolve(computed.need_theme(n)) is None

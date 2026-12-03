@@ -176,7 +176,28 @@ NEEDS = ArtifactKind(
                 "duplicates": LIST,
                 "rows": {"type": "integer", "description": "computed at save: leave it out"},
                 "unique": {"type": "integer", "description": "computed at save: leave it out"},
+                "status": {
+                    "enum": ["no_feedback_found"],
+                    "description": "only when no customer voice is found among the inputs",
+                },
+                "checked": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "with status no_feedback_found: the listing queries checked",
+                },
+                # What the sample notes about its reviews, in any shape.
+                "dates": {"description": "the reviews' dates or date range"},
+                "first": {"description": "the earliest review date"},
+                "last": {"description": "the latest review date"},
+                "geographies": {"description": "the reviews' geographies"},
+                "sites": {"description": "the sites the reviews come from"},
+                "rating_scales": {"description": "the rating scales the reviews use"},
+                "note": {"description": "what the counts describe"},
+                "metadata": {"description": "anything else noted about the sample"},
             },
+            # A misnamed field is refused at save with its path and the names allowed, not
+            # saved and then missed by the check that reads the right name.
+            "additionalProperties": False,
         },
         needs={
             "type": "array",
