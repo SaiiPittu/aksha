@@ -2,9 +2,8 @@
 // server when it sends `document`, else from the shell's generic expander over the content.
 
 import { useMemo, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
-import { endpoints, keys, type DocumentRow } from "@/api"
-import { artifactView, kindForMedia } from "@/features/session/reducer"
+import { artifactView } from "@/features/session/reducer"
+import { useOpenCite } from "./openCite"
 import type { ViewRef } from "@/features/session/types"
 import { cn } from "@/lib/utils"
 import { JsonView } from "../JsonView"
@@ -14,7 +13,7 @@ import { valueAt } from "@/features/corrections/rules"
 import { BlockList } from "./BlockView"
 import { expandGeneric } from "./generic"
 import { DocContext, type DocActions } from "./inline"
-import type { ArtifactMeta, Block, Cite } from "./types"
+import type { ArtifactMeta, Block } from "./types"
 
 export type ContentMode = "rendered" | "raw"
 const MODE_KEY = "aksha.artifact-content-mode"
@@ -35,14 +34,6 @@ export function documentOf(view: ViewRef): Block[] {
   const meta: ArtifactMeta = view.artifact ?? { kind, key, ref: view.ref, version: Number(v?.replace(/^v/, "")) || undefined, freshness: view.freshness }
   return expandGeneric(view.json, meta)
 }
-
-const docView = (d: DocumentRow): ViewRef => ({
-  id: `input:${d.path}@v${d.version}`, kind: kindForMedia(d.media_type ?? undefined, d.path), title: d.path, source: "input",
-  version: `v${d.version}`, versions: (d.versions.length ? d.versions : [d.version]).map((x) => `v${x}`), docKey: d.doc_key, mediaType: d.media_type ?? undefined,
-})
-
-/** A quote with no openable source: shown as text in its own tab. */
-const quoteView = (label: string, body: string, id: string): ViewRef => ({ id: `citation:${id}`, kind: "text", title: label, source: "citation", text: { language: "text", body } })
 
 /** Rendered by default; a segmented control at the top switches to Raw JSON (the existing tree). */
 export function DocumentPane({ view, onOpen }: { view: ViewRef; onOpen?: (v: ViewRef) => void }) {
@@ -83,32 +74,17 @@ export function correctableRef(view: ViewRef): string | undefined {
 
 export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: (v: ViewRef) => void; onRaw?: (pointer: string) => void }) {
   const blocks = useMemo(() => documentOf(view), [view])
-  const qc = useQueryClient()
   const viewer = useViewerOrNull()
   const [proposing, setProposing] = useState<ProposeTarget | null>(null)
   const ref = viewer && canCommand(viewer.role) ? correctableRef(view) : undefined
 
+  const { openCite, openFile } = useOpenCite(onOpen)
   const actions = useMemo<DocActions>(() => {
-    const openFile = async (raw: string, quote?: string) => {
-      const path = raw.replace(/^record:/, "").replace(/^input\//, "").replace(/@sha256:.*$/, "")
-      let docs: DocumentRow[] = []
-      try { docs = await qc.fetchQuery({ queryKey: keys.documents, queryFn: endpoints.reads.documents, staleTime: 30_000 }) } catch { /* shown as a quote below */ }
-      const d = docs.find((x) => x.path === path || x.path.endsWith(`/${path}`))
-      onOpen?.(d ? docView(d) : quoteView(path, `${quote ?? ""}\n\nFrom ${path} (not among your uploaded files).`.trim(), path))
-    }
-    const openCite = (c: Cite) => {
-      if (c.form === "artifact" && c.artifact) return onOpen?.(artifactView(c.artifact))
-      const file = c.file ?? (c.recordId?.startsWith("input/") ? c.recordId : undefined)
-      if (file) return void openFile(file, c.quote)
-      const where = c.recordId ? c.recordId.replace(/^web\//, "") : c.form === "statement" ? "your answer in this conversation" : "the cited source"
-      onOpen?.(quoteView(c.form === "statement" ? `Your answer ${c.target ?? ""}`.trim() : `Quote ${c.target ?? ""}`.trim(),
-        `${c.quote ?? "(no quote stored with this cite)"}\n\nFrom ${where}${c.target ? `, span ${c.target}` : ""}.`, c.recordId ?? c.target ?? "quote"))
-    }
     const proposeCorrection = ref
       ? (pointer: string, label: string) => setProposing({ target: { kind: "artifact", ref, pointer, label }, current: valueAt(view.json, pointer) })
       : undefined
     return { openCite, openRef: (r) => onOpen?.(artifactView(r)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer), proposeCorrection }
-  }, [onOpen, onRaw, qc, ref, view.json])
+  }, [onOpen, onRaw, openCite, openFile, ref, view.json])
 
   return (
     <DocContext.Provider value={actions}>

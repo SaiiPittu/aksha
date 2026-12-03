@@ -79,6 +79,20 @@ export interface TraceSpan {
 
 export interface Citation { n: number; label: string; view: ViewRef }
 
+/** One minted span: the exact quote and the record and version it was cut from. */
+export interface SpanRef {
+  /** "EX-0239". */
+  id: string
+  /** An input path (`input/notes/a.md`), a world-web page (`web/host/path`) or a statement's interrupt. */
+  recordId: string
+  /** "inputs", "web" or "statement". */
+  source?: string
+  version?: string
+  start?: number
+  end?: number
+  quote?: string
+}
+
 export type ToolPart = {
   type: "tool"; name: string; summary: string; state: "running" | "done" | "refused" | "error"
   durationMs?: number; input?: string; output?: string; refusal?: string; view?: ViewRef
@@ -183,6 +197,8 @@ export interface SessionState {
   interrupts: Record<string, Interrupt>
   /** Inputs and artifacts the session knows, by view ID. */
   artifacts: ViewRef[]
+  /** Minted excerpt spans by span ID (excerpts.minted), for the `[EX-0012]` chips in model text. */
+  spans?: Record<string, SpanRef>
   /** A view the agent suggested last; the panel opens it only under Follow agent. */
   suggestedView?: string
   stream: StreamState

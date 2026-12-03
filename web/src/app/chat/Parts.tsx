@@ -1,5 +1,5 @@
-import { Fragment, useState } from "react"
-import { ChevronRight, ListTree, ArrowUpRight, Radar } from "lucide-react"
+import { useId, useMemo, useState } from "react"
+import { ChevronRight, Globe, ListTree, ArrowUpRight, Radar } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { HoverCardTrigger } from "@/components/ui/hover-card"
@@ -10,24 +10,91 @@ import { Tool, ToolContent } from "@/components/ai-elements/tool"
 import { Task, TaskTrigger } from "@/components/ai-elements/task"
 import { InlineCitation, InlineCitationCard, InlineCitationCardBody } from "@/components/ai-elements/inline-citation"
 import { UiSpec } from "@/app/views/UiSpec"
-import type { Citation, Part, Status, ViewRef } from "@/features/session/types"
+import { MarkdownBody, MarkdownHooksProvider, renderedLines, type MarkdownHooks } from "@/app/views/MarkdownView"
+import { useOpenCite } from "@/app/views/document/openCite"
+import type { Cite } from "@/app/views/document/types"
+import { isWorldWebUrl, worldPageView } from "@/features/session/worldWeb"
+import type { Citation, Part, SpanRef, Status, ViewRef } from "@/features/session/types"
 import { Glyph, ViewIcon, fmtMs, kindLabel, opensView, type OpenView } from "./bits"
 
 type ToolPart = Extract<Part, { type: "tool" }>
 
-// ---- text with [n] citation chips and a streaming caret ------------------
-export function TextPart({ text, citations, streaming, onOpenView }: { text: string; citations?: Citation[]; streaming?: boolean; onOpenView: OpenView }) {
-  const bits = text.split(/(\[\d+\])/g)
+// ---- model text: Markdown, [n] and [EX-0012] chips, a streaming caret ----------
+// The model's text can echo fetched pages and injected instructions, so it renders inert:
+// text nodes only (raw HTML shows as written), images as their alt text, and the only live
+// links are world-web pages, which open offline in the panel. Other http(s) links show their
+// URL as text; any other scheme never becomes a link.
+
+/** About this many rendered lines show before a long text folds behind "Show more". */
+export const FOLD_LINES = 8
+
+export function TextPart({ text, citations, spans, streaming, onOpenView }: {
+  text: string; citations?: Citation[]; spans?: Record<string, SpanRef>; streaming?: boolean; onOpenView: OpenView
+}) {
+  const { openCite } = useOpenCite(onOpenView)
+  const hooks = useMemo<MarkdownHooks>(() => ({
+    cite: (n) => { const c = citations?.find((x) => x.n === n); return c ? <CitationChip c={c} onOpenView={onOpenView} /> : undefined },
+    span: (id) => { const sp = spans?.[id]; return sp ? <SpanChip s={sp} onOpen={() => openCite(citeOfSpan(sp))} /> : undefined },
+    link: (href, label) => isWorldWebUrl(href) ? <WorldLink href={href} label={label} onOpen={() => onOpenView(worldPageView(href, spans))} /> : undefined,
+  }), [citations, spans, onOpenView, openCite])
+  const foldable = !streaming && renderedLines(text) > FOLD_LINES
+  const [expanded, setExpanded] = useState(false)
+  const bodyId = useId()
+  const folded = foldable && !expanded
   return (
-    <p className="text-[14px] leading-6 text-foreground">
-      {bits.map((b, i) => {
-        const m = b.match(/^\[(\d+)\]$/)
-        const c = m && citations?.find((x) => x.n === Number(m[1]))
-        if (!c) return <Fragment key={i}>{b}</Fragment>
-        return <CitationChip key={i} c={c} onOpenView={onOpenView} />
-      })}
-      {streaming && <span aria-label="streaming" className="ml-0.5 inline-block h-[1.05em] w-[7px] translate-y-[3px] animate-pulse rounded-[1px] bg-status-run" />}
-    </p>
+    <div className="min-w-0 text-[14px] leading-6 text-foreground" data-part="model-text">
+      <div id={bodyId} data-folded={folded || undefined}
+        className={cn("relative", folded && "max-h-[12rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>
+        <MarkdownHooksProvider value={hooks}>
+          <MarkdownBody markdown={text} breaks compact className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0" />
+        </MarkdownHooksProvider>
+        {streaming && <span aria-label="streaming" className="ml-0.5 inline-block h-[1.05em] w-[7px] translate-y-[3px] animate-pulse rounded-[1px] bg-status-run" />}
+      </div>
+      {foldable && (
+        <button type="button" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded((x) => !x)}
+          className="mt-1 inline-flex items-center gap-1 rounded-sm text-[12.5px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronRight className={cn("size-3.5 transition-transform", expanded ? "-rotate-90" : "rotate-90")} />
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** A minted span as the cite a document's chip carries, so both open the source the same way. */
+const citeOfSpan = (s: SpanRef): Cite => ({
+  type: "cite", form: s.source === "statement" ? "statement" : "span", target: s.id, recordId: s.recordId, quote: s.quote,
+})
+
+const spanWhere = (s: SpanRef) => s.source === "statement" ? "Your answer in this conversation" : s.recordId.replace(/^(web|input)\//, "")
+
+function SpanChip({ s, onOpen }: { s: SpanRef; onOpen: () => void }) {
+  return (
+    <InlineCitation className="mx-px">
+      <InlineCitationCard openDelay={150}>
+        <HoverCardTrigger asChild>
+          <button type="button" {...opensView} onClick={onOpen} aria-label={`Open source ${s.id}`} data-span={s.id}
+            className="relative -top-px inline-flex h-[18px] items-center justify-center rounded-[5px] border bg-muted px-1 align-middle font-mono text-[10.5px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-accent hover:text-foreground">
+            {s.id}
+          </button>
+        </HoverCardTrigger>
+        <InlineCitationCardBody className="w-80 p-3">
+          <div className="truncate font-mono text-[12px] font-medium">{spanWhere(s)}</div>
+          <div className="text-xs text-muted-foreground">Span {s.id} · click to open in the panel</div>
+          {s.quote && <blockquote data-span-quote="" className="mt-2.5 line-clamp-4 border-l-2 border-status-wait pl-2.5 text-xs leading-5 whitespace-pre-wrap text-muted-foreground">{s.quote}</blockquote>}
+        </InlineCitationCardBody>
+      </InlineCitationCard>
+    </InlineCitation>
+  )
+}
+
+/** A link to a world-web page: a button, never an anchor, that opens the page offline in the panel. */
+function WorldLink({ href, label, onOpen }: { href: string; label: React.ReactNode; onOpen: () => void }) {
+  return (
+    <button type="button" {...opensView} onClick={onOpen} title={`${href} · opens offline in the panel`} data-world-link={href}
+      className="inline text-left text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground">
+      {label}<Globe aria-hidden className="ml-0.5 inline size-3 -translate-y-px text-muted-foreground" />
+    </button>
   )
 }
 
