@@ -11,8 +11,9 @@ the listed-keys refusal (``listed_key_refusal``), the versions an actor's declar
 name (``declared_reads``), the view an approval body is built from at the request
 (``approval_view``) and the evaluation's offer bound (``offer_bound``). Named person
 points (T10) add ``declared_choice``, the point an ``ask`` raises at; order rules (D18) add
-``order_refusal``, the refusal of a save its prerequisites do not allow yet; ``on_wake``
-arrives with wakes (stage 8).
+``order_refusal``, the refusal of a save its prerequisites do not allow yet; child logs
+(stage 9) add ``subagent``, the declared subagent a ``spawn_subagent`` call names;
+``on_wake`` arrives with wakes (stage 8).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from aksha.runtime.context.assembly import Frame
     from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
     from aksha.runtime.controllers.types import Ending, Levels
+    from aksha.runtime.definitions.subagents import Subagent
     from aksha.runtime.interrupts.types import DeclaredInterrupt
     from aksha.runtime.projections.view import LogView
     from aksha.runtime.stop_policy.types import StopView
@@ -149,5 +151,12 @@ class Controller(Protocol):
 
         A pure function of ``log`` (D18): the save path asks it before the store saves.
         None when the order allows the save.
+        """
+        ...
+
+    def subagent(self, name: str) -> Subagent | None:
+        """The subagent ``name`` a ``spawn_subagent`` call names (ADR-P32 stage 9), or None.
+
+        Only an agent-controller definition that declares ``SUBAGENTS`` has any.
         """
         ...

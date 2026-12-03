@@ -5,6 +5,8 @@ answer is STOP with outcome ``stopped``, before any inner policy can propose a t
 transaction (U3) writes, in order:
 
 1. ``interrupt.voided{reason: run_stopped}`` for each interrupt of the run still open;
+   then ``child.returned{abandoned, reason: stopped}`` for each child of the run still
+   open (ADR-P32 stage 9, T2): no child outlives its wake;
 2. ``run.ended{outcome: stopped, reason: stop_requested}``;
 3. ``stop.decided{verdict: stop, reason: stop_requested}``, last, naming the candidate.
 
@@ -22,6 +24,7 @@ import contextlib
 
 from aksha.runtime.cancellation.requests import STOP_DECIDED, pending_stop
 from aksha.runtime.cancellation.types import RUN_STOPPED, STOP_REQUESTED, STOPPED
+from aksha.runtime.controllers.children import abandoned_facts
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.interrupts.reducers import INTERRUPT_VOIDED, pending_interrupts
 from aksha.runtime.projections.view import LogView, load_view
@@ -33,7 +36,7 @@ STOP_DECISION = "U3"
 
 
 def ending_facts(view: LogView, run: str) -> tuple[NewEvent, ...]:
-    """Items 1 and 2 of the module doc: the voided interrupts and ``run.ended{stopped}``.
+    """Items 1 and 2 of the module doc: voided interrupts, abandoned children, ``run.ended``.
 
     Stop-policy evaluation (ADR-P16) commits these before its own, fuller record.
     """
@@ -42,7 +45,7 @@ def ending_facts(view: LogView, run: str) -> tuple[NewEvent, ...]:
         for i in pending_interrupts(view, run)
     )
     ended = NewEvent("run.ended", {"outcome": STOPPED, "reason": STOP_REQUESTED}, run=run)
-    return (*voided, ended)
+    return (*voided, *abandoned_facts(view, run, STOPPED), ended)
 
 
 def stop_ending(view: LogView, run: str, candidate: str) -> tuple[NewEvent, ...]:

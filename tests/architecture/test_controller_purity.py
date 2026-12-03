@@ -59,7 +59,7 @@ def test_a_planted_import_is_caught(copy: Path, planted: str, target: str) -> No
 def test_a_planted_call_is_caught(copy: Path, call: str) -> None:
     path = copy / AGENT
     text = path.read_text(encoding="utf-8")
-    old = "        return 16 + 4\n"
+    old = "        return 16 + 4 + 4 * still_open\n"
     assert old in text
     path.write_text(text.replace(old, f"        {call}\n" + old, 1), encoding="utf-8")
     assert controller_impurities(copy), call

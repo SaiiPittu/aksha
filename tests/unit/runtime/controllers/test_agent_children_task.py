@@ -3,8 +3,9 @@
 ``toy_children`` declares one subagent, ``liner``. These tests read a child's Task back
 from a recorded ``child.spawned`` and show what it may never hold, then drive one child
 turn through the real kernel: the child's call of ``spawn_subagent`` is refused by the
-gate, records no spawn, and the child goes on working. Nothing in the runtime writes
-``child.spawned`` yet, so each test writes it as the spawn step will (boundary U2).
+gate (it is not in the child's Task), records no spawn, and the child goes on working.
+Each test writes ``child.spawned`` as the spawn step does (boundary U2); the spawn step
+itself is proven in ``tests/integration/test_agent_children.py``.
 """
 
 from __future__ import annotations
@@ -79,9 +80,9 @@ def test_a_spawned_child_gets_only_its_subagents_tools_and_no_interrupt(make: An
     assert task.interrupt is None and task.brief == "prompts/liner.md"
     offered = [t.name for t in b.loaded.registry.offered(task)]
     assert offered == ["finish", "look", "save_artifact"]
-    # main is offered every listed tool and ask, but no Task lists spawn_subagent yet
+    # main is offered every listed tool, ask and spawn_subagent; a child never spawn_subagent
     main = [t.name for t in b.loaded.registry.offered(b.controller.task(MAIN))]
-    assert main == ["ask", "finish", "look", "publish", "save_artifact"]
+    assert main == ["ask", "finish", "look", "publish", "save_artifact", SPAWN_TOOL]
 
 
 def test_an_actor_no_spawn_names_is_unknown(make: Any) -> None:
@@ -161,18 +162,19 @@ def test_a_childs_finish_runs_its_gate_milestone_only(make: Any) -> None:
     assert not b.controller.stop_gate(b.view(), RUN).ok  # main's gate still wants the rest
 
 
-# --- spawn_subagent: registered, never callable in this step ------------------------------
+# --- spawn_subagent: main's, never a child's ---------------------------------------------
 
 
-def test_the_gate_refuses_spawn_subagent_to_a_child_and_to_main(make: Any) -> None:
+def test_the_gate_lets_main_spawn_and_refuses_spawn_subagent_to_a_child(make: Any) -> None:
     b = make()
     child = _spawn(b)
     assert SPAWN_TOOL in b.loaded.registry.names()
-    for actor in (child, MAIN):
-        task = b.controller.task(actor, b.view())
-        ceiling, narrowing = ceiling_of(b.agent), StopPolicyNarrowing()
-        refused = permitted(SPAWN_TOOL, b.agent, task, ceiling, narrowing, b.loaded.registry)
-        assert refused is not None and (refused.code, refused.layer) == ("not_allowed", 2)
+    ceiling, narrowing = ceiling_of(b.agent), StopPolicyNarrowing()
+    task = b.controller.task(MAIN, b.view())
+    assert permitted(SPAWN_TOOL, b.agent, task, ceiling, narrowing, b.loaded.registry) is None
+    task = b.controller.task(child, b.view())
+    refused = permitted(SPAWN_TOOL, b.agent, task, ceiling, narrowing, b.loaded.registry)
+    assert refused is not None and (refused.code, refused.layer) == ("not_in_task", 3)
 
 
 def test_a_childs_spawn_call_is_refused_records_no_spawn_and_the_child_continues(
@@ -188,13 +190,13 @@ def test_a_childs_spawn_call_is_refused_records_no_spawn_and_the_child_continues
     assert first.kind not in ("fault", "context_limit", "context_overflow")
     refused = b.completed(f"{child}/t01/c01")
     assert refused["outcome"] == "refused" and refused["tool"] == SPAWN_TOOL
-    assert (refused["code"], refused["layer"]) == ("not_allowed", 2)
+    assert (refused["code"], refused["layer"]) == ("not_in_task", 3)
     assert len(b.events("child.spawned")) == 1  # only the one the test recorded
     second = run_turn(b.setup, b.executor, child, 2)
     assert second.kind not in ("fault", "context_limit", "context_overflow")
     assert model.steps == [f"{child}/t01", f"{child}/t02"]
     shown = str(model.requests[1].messages)
-    assert "not_allowed" in shown  # the child was told, and worked on
+    assert "not_in_task" in shown  # the child was told, and worked on
     (saved,) = b.events("artifact.saved")
     assert saved.instance == child.instance and saved.payload["key"] == "n1"
     assert len(b.events("child.spawned")) == 1

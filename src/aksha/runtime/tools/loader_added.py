@@ -70,8 +70,9 @@ SPAWN_TOOL = "spawn_subagent"
 
 Not in :data:`LOADER_ADDED_TOOLS`: every other registry is built without it, so no other
 tools hash moves (ADR-P32 stage 9). No agent may declare a tool of this name
-(:data:`RESERVED_TOOL_NAMES`), and it is in no agent's tool list, so the policy gate
-refuses a call of it (``not_allowed``) until the spawn step is built."""
+(:data:`RESERVED_TOOL_NAMES`). Where it is registered the policy gate treats it as implicit,
+as ``finish`` and ``ask`` are; only ``main``'s synthesised Task lists it, so a child's call
+of it is refused ``not_in_task``."""
 
 RESERVED_TOOL_NAMES: frozenset[str] = LOADER_ADDED_TOOLS | {SPAWN_TOOL}
 """Every name the runtime keeps for its own tools: no agent declares a tool of one."""

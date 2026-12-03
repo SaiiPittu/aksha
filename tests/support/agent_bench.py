@@ -24,6 +24,7 @@ from aksha.adapters.storage.sqlite import open_store
 from aksha.runtime.artifacts.store import ArtifactStore
 from aksha.runtime.controllers.agent import AgentController
 from aksha.runtime.definitions.loader import LoadedDefinition, load_agents
+from aksha.runtime.definitions.subagents import read_briefs
 from aksha.runtime.events.envelope import Event, NewEvent
 from aksha.runtime.execution.executor import StepExecutor
 from aksha.runtime.execution.recovery import resume_owner
@@ -85,7 +86,11 @@ class AgentBench:
         self.folder = folder
         self.clock = FakeClock(START)
         (self.loaded,) = load_agents([folder], [])
-        self.controller = AgentController(self.loaded.agent, subagents=self.loaded.subagents)
+        self.controller = AgentController(
+            self.loaded.agent,
+            subagents=self.loaded.subagents,
+            briefs=read_briefs(folder, self.loaded.subagents),
+        )
         self.model = model if model is not None else toy_fake(folder)
         self.board = Ledger("toy.board")
         self.store: EventStore = open_store(path, self.clock, writer=True)

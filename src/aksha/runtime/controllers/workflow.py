@@ -39,6 +39,7 @@ from aksha.runtime.context.assembly import Frame, workflow_frame
 from aksha.runtime.context.reads import declared_versions
 from aksha.runtime.context.types import AssemblyInputs, ContextPolicy
 from aksha.runtime.controllers.types import ENTERED_FROM, Ending, Levels
+from aksha.runtime.definitions.subagents import Subagent
 from aksha.runtime.finalization.reserve import finalizer_paths
 from aksha.runtime.finalization.unknowns import unknowns_at_end
 from aksha.runtime.interrupts.types import DeclaredInterrupt
@@ -153,6 +154,10 @@ class WorkflowController:
         self, log: LogView, actor: InstanceRef, kind: str, key: str | None
     ) -> tuple[str, str, str] | None:
         """None: the scheduler enters a Task only once its ``needs`` are met (ADR-P15)."""
+        return None
+
+    def subagent(self, name: str) -> Subagent | None:
+        """None: a workflow definition declares no subagents."""
         return None
 
     def offer_bound(self, view: StopView, run: str) -> int:

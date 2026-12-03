@@ -18,8 +18,12 @@ and the wake's budget, and resumes with the wake, with no new kernel state. Stag
 give children logs of their own; the payload carries the parent, the run, the turn and the
 call, so a later log key derives from what is recorded now (ADR-P32 stage 9 amendment).
 
-This module builds the facts and reads them back; it never appends. Nothing writes these
-facts yet: the spawn step, the push and the returns arrive in the stages after this one.
+This module builds the facts and reads them back; it never appends. The spawn step
+(``loop.calls``) commits ``child.spawned``; the agent controller's log level commits
+``child.started`` and ``child.returned``; every evaluated end of a wake
+(``stop_policy.evaluation``, ``cancellation.ending``) commits the ``abandoned`` returns.
+Recovery's own ends of a wake (a changed definition, the restart limit) are the next pull
+request of stage 9.
 """
 
 from __future__ import annotations
@@ -28,8 +32,11 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from aksha.runtime.artifacts.blobs import inflate
+from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.canonical import sha256_hex
 from aksha.runtime.events.envelope import NewEvent
+from aksha.runtime.execution.types import StepId
 from aksha.runtime.projections.view import LogView
 from aksha.runtime.tasks.types import InstanceRef
 
@@ -48,6 +55,13 @@ SPAWN_PREFIX = "sub"
 
 ABANDONED_SUMMARY = "The wake ended before this child returned."
 """The summary of every ``abandoned`` return; the ending's code is its ``reason``."""
+
+
+CODE_TASK = "Do the work your brief describes, then call finish with a one-line summary."
+"""The first message of a subagent that takes no input: written by code, never the model."""
+
+FIRST_MESSAGE = "first_message"
+"""The field of the spawn step's recorded value that holds the child's first message."""
 
 
 def spawn_name(turn: int, call: int) -> str:
@@ -215,6 +229,36 @@ def child_result(view: LogView, ref: InstanceRef) -> ChildResult | None:
     r = found.returned
     return ChildResult(
         found.name, found.subagent, r.outcome, r.refs, r.summary, r.reason, r.question
+    )
+
+
+def spawn_step(found: Child) -> StepId:
+    """The parent's call position that spawned ``found``: ``R-0001/main/t03/c01``."""
+    return StepId(found.ref.run, found.parent, turn=found.turn, call=found.call)
+
+
+def first_message(view: LogView, found: Child, *, blobs: BlobStore | None = None) -> str:
+    """The child's first message, as the spawn step recorded it (empty when it did not).
+
+    Read from the recorded ``step.completed`` of the spawn, never rebuilt, so a resumed or
+    replayed child turn sends the same bytes; its hash is ``child.spawned``'s ``input_hash``.
+    """
+    step = str(spawn_step(found))
+    for e in view.events:
+        if e.type == "step.completed" and e.step == step:
+            value = inflate(e.payload, blobs).get("value") or {}
+            return str(value.get(FIRST_MESSAGE) or "")
+    return ""
+
+
+def saved_refs(view: LogView, ref: InstanceRef) -> tuple[str, ...]:
+    """The versions instance ``ref`` saved in its run, in the order it saved them."""
+    return tuple(
+        dict.fromkeys(
+            str(e.payload["ref"])
+            for e in view.events
+            if e.type == "artifact.saved" and e.run == ref.run and e.instance == ref.instance
+        )
     )
 
 
