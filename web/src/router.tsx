@@ -24,6 +24,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/", element: <ChatRoute /> },
       { path: "/s/:session", element: <ChatRoute /> },
+      // The artifact graph loads its graph library on demand, so the main bundle stays as it was.
+      { path: "/s/:session/graph", lazy: async () => ({ Component: (await import("@/app/graph/GraphPage")).GraphPage }) },
       { path: "/inbox", element: <InboxPage /> },
       { path: "/sessions", element: <SessionsPage /> },
       { path: "/files", element: <FilesPage /> },

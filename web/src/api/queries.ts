@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ApiError } from "./client"
-import { auth, org, reads, runtime, tokens } from "./endpoints"
+import { auth, org, reads, runtime, tokens, type GraphQuery, type ImpactQuery } from "./endpoints"
 import type { Role } from "./schemas"
 
 export const keys = {
@@ -22,6 +22,8 @@ export const keys = {
   artifactDiff: (ref: string, against: string) => ["artifact", ref, "diff", against] as const,
   lineage: (ref: string, dir: string) => ["artifact", ref, "lineage", dir] as const,
   documents: ["documents"] as const,
+  graph: (q: object) => ["graph", q] as const,
+  impact: (q: object) => ["impact", q] as const,
   document: (docKey: string, version?: number) => ["document", docKey, version ?? null] as const,
 }
 
@@ -169,3 +171,16 @@ export const useDocuments = (enabled = true) =>
 
 export const useDocument = (docKey: string | undefined, version?: number) =>
   useQuery({ queryKey: keys.document(docKey ?? "", version), queryFn: () => reads.document(docKey!, version), enabled: !!docKey, retry: noRetryOn4xx, staleTime: 300_000 })
+
+const busy = new Set(["rebuilding", "pending_revision", "dirty", "invalidated"])
+
+/** The artifact graph; `live` polls while anything in it is stale or rebuilding. */
+export const useGraph = (q: GraphQuery, opts: { enabled?: boolean; live?: boolean } = {}) =>
+  useQuery({
+    queryKey: keys.graph(q), queryFn: () => reads.graph(q), enabled: (opts.enabled ?? true) && !!(q.session || q.run),
+    retry: noRetryOn4xx, staleTime: 5_000,
+    refetchInterval: opts.live ? (query) => (query.state.data?.nodes.some((n) => busy.has(n.freshness ?? "")) ? 5_000 : false) : false,
+  })
+
+export const useImpact = (q: ImpactQuery, enabled = true) =>
+  useQuery({ queryKey: keys.impact(q), queryFn: () => reads.impact(q), enabled: enabled && (q.sinceSeq != null || !!q.correction), retry: noRetryOn4xx, staleTime: 2_000 })

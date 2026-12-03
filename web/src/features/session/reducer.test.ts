@@ -171,6 +171,13 @@ describe("re-upload and rebuild", () => {
     expect(after.state.artifacts.find((v) => v.title === "disclosures/history.csv")?.version).toBe("v2")
   })
 
+  it("carries the source.changed seq on the Inputs changed notice, for the Change impact panel", () => {
+    const seq = stream("reupload.tail.jsonl").flatMap((m) => (m.kind === "event" && m.type === "source.changed" ? [m.seq] : []))
+    expect(seq).toHaveLength(1)
+    const notice = after.state.messages.flatMap((m) => m.parts).find((p) => p.type === "notice" && p.text.startsWith("Inputs changed"))
+    expect(notice).toMatchObject({ type: "notice", impact: seq[0] })
+  })
+
   // The recorded server did not yet send rebuild runs to the session stream (the reads spec
   // fixes that). These events follow the runtime's shapes for a rebuild run, a review and a citation.
   it("groups a rebuild run's work under its notice and raises the review with its card hash", () => {

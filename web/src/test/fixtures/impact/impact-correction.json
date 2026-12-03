@@ -1,0 +1,71 @@
+{
+ "change": {
+  "kind": "correction",
+  "seq": 4311,
+  "id": "K-0001",
+  "at": "2026-12-03T11:05:52Z",
+  "records": [
+   {
+    "id": "research.needs@v2",
+    "from": 2,
+    "to": 3,
+    "doc_key": null,
+    "spans": null
+   }
+  ]
+ },
+ "stale": [
+  {
+   "ref": "research.needs@v2",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "cite",
+     "record": "research.needs@v2",
+     "span": "/needs/0/phrase",
+     "quote_before": "calibrates itself overnight",
+     "quote_after": "calibrates itself overnight with the door shut"
+    }
+   ],
+   "rebuilt_as": "research.needs@v3",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "research.matrix@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "record": "research.needs@v2",
+     "through": "research.needs@v2"
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  }
+ ],
+ "kept": [
+  {
+   "ref": "research.scope@v1",
+   "why": "not_downstream",
+   "detail": "Reads nothing that changed."
+  }
+ ],
+ "plan": [
+  {
+   "run": "R-0006",
+   "agent": "research",
+   "reworks": [
+    "research.matrix"
+   ],
+   "state": "running"
+  }
+ ],
+ "counts": {
+  "rebuilt": 1,
+  "kept": 1,
+  "if_keyed_on_every_read": 3,
+  "reviews_open": 0,
+  "approvals_waiting": 0
+ }
+}

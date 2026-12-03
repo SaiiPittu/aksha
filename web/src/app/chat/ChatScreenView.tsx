@@ -1,4 +1,5 @@
-import { PanelRight, PanelRightClose, Square, WifiOff, MessageSquareText, Sheet, Globe, Bot } from "lucide-react"
+import { PanelRight, PanelRightClose, Square, WifiOff, MessageSquareText, Sheet, Globe, Bot, Network } from "lucide-react"
+import { Link } from "react-router"
 import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,8 @@ import { Banner, type BannerProps as ChatBanner } from "@/app/shell/Banner"
 import { ViewPanel } from "@/app/panel/ViewPanel"
 import type { Interrupt, Message as Msg, PanelState, Part, Run, SessionHandle, StreamState, ViewRef } from "@/features/session/types"
 import { openRun } from "@/features/session/selectors"
+import { impactView } from "@/features/session/changeViews"
+import { SessionPulse, sessionPulse } from "@/features/session/pulse"
 import { AgentMark, type OpenView } from "./bits"
 import { ArtifactChip, FileChips, Notice, StepGroup, TextPart, ToolRow, UiSpecPart } from "./Parts"
 import { InterruptCard, type OnAct } from "./Interrupts"
@@ -39,7 +42,9 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
 }) {
   const { state: s, commands } = session
 
-  const openView: OpenView = (v: ViewRef) => {
+  const openView: OpenView = (view: ViewRef) => {
+    // A Change impact view opened from this thread draws this session's graph too.
+    const v = view.kind === "impact" && !view.impact?.session && s.sessionId ? impactView({ ...view.impact, session: s.sessionId }) : view
     const p = panel
     const tabs = p.tabs.some((t) => t.id === v.id) ? p.tabs : [...p.tabs, v]
     onPanelChange({ ...p, mode: p.mode === "closed" ? "peek" : p.mode, tabs: p.mode === "closed" ? [v] : tabs, active: v.id })
@@ -77,13 +82,14 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
   const showStream = s.stream === "reconnecting" || s.stream === "refetching" || (replaying && slowReplay)
 
   const run = openRun(s)
+  const pulse = sessionPulse(s)
   const runOpen = !!run && (run.status === "run" || run.status === "wait")
   const empty = s.messages.length === 0
   const actFor = (i: Interrupt): OnAct | undefined => (readOnly ? undefined : (a) => commands.act(i.id, a))
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <ChatHeader title={s.title} agent={s.agent} run={run} panel={panel} hasTabs={panel.tabs.length > 0}
+      <ChatHeader title={s.title} agent={s.agent} run={run} panel={panel} hasTabs={panel.tabs.length > 0} sessionId={empty ? null : s.sessionId}
         onTogglePanel={togglePanel} onStop={readOnly || !run ? undefined : () => commands.stop(run.id)} />
       {banner && <Banner {...banner} />}
       {showStream && <StreamBanner state={s.stream} cursor={s.cursor} />}
@@ -101,7 +107,9 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
             </p>
           </div>
         </div>
-        <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} />
+        <SessionPulse.Provider value={pulse}>
+          <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} />
+        </SessionPulse.Provider>
       </div>
     </div>
   )
@@ -135,8 +143,9 @@ function WaitingStrip({ interrupts }: { interrupts: Interrupts }) {
 }
 
 // ---- header --------------------------------------------------------------
-function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onStop }: {
+function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onStop, sessionId }: {
   title: string; agent?: string; run?: Run; panel: PanelState; hasTabs: boolean; onTogglePanel: () => void; onStop?: () => Promise<void>
+  sessionId?: string | null
 }) {
   const stopping = r?.label === "Stop requested"
   return (
@@ -157,6 +166,11 @@ function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onSto
         )}
         {r?.status === "run" && !stopping && onStop && <Button size="sm" variant="outline" className="h-7" onClick={() => void onStop().catch(() => undefined)}><Square className="size-3 fill-current" />Stop run</Button>}
         {stopping && <Button size="sm" variant="outline" className="h-7" disabled><Spinner className="size-3" />Stopping…</Button>}
+        {sessionId && (
+          <Button asChild size="sm" variant="ghost" className="h-7 gap-1.5 text-muted-foreground">
+            <Link to={`/s/${encodeURIComponent(sessionId)}/graph`}><Network className="size-3.5" />Graph</Link>
+          </Button>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button size="sm" variant={panel.mode === "closed" ? "ghost" : "secondary"} className="h-7 gap-1.5 text-muted-foreground" disabled={!hasTabs} onClick={onTogglePanel}>
@@ -262,7 +276,8 @@ function PartView({ p, ctx, align }: { p: Part; ctx: Ctx; align?: "end" }) {
     case "artifact": return <ArtifactChip view={p.view} note={p.note} onOpenView={onOpenView} />
     case "files": return <FileChips files={p.files} onOpenView={onOpenView} align={align} />
     case "ui-spec": return <UiSpecPart spec={p.spec} />
-    case "notice": return <Notice tone={p.tone} text={p.text} />
+    case "notice": return <Notice tone={p.tone} text={p.text}
+      action={p.impact != null ? { label: "See the impact", onClick: () => onOpenView(impactView({ sinceSeq: p.impact })) } : undefined} />
     case "interrupt": {
       const i = ctx.interrupts[p.interruptId]
       return i ? <InterruptCard i={i} onOpenView={onOpenView} onAct={ctx.actFor(i)} /> : null

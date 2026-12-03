@@ -1,0 +1,22 @@
+/* The artifact graph's canvas on the theme's tokens (theme.css); no raw colours. */
+.aksha-graph .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  --xy-node-background-color: transparent;
+  --xy-node-border: none;
+  --xy-node-color: var(--foreground);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 12%, transparent);
+  --xy-handle-background-color: transparent;
+  --xy-handle-border-color: transparent;
+  font-family: var(--font-sans-family);
+}
+.aksha-graph .react-flow__node { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.aksha-graph .react-flow__controls { border-radius: calc(var(--radius) - 2px); overflow: hidden; }
+.aksha-graph .react-flow__controls-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.aksha-graph .aksha-handle { opacity: 0; pointer-events: none; min-width: 1px; min-height: 1px; }

@@ -191,6 +191,34 @@ test("re-uploading the change set rebuilds live in the same thread, through a re
   await page.emulateMedia({ colorScheme: "light" })
 })
 
+test("the Inputs changed notice opens the Change impact panel: what went stale and why, and what was kept", async ({ page }) => {
+  // The panel reads GET /impact (and /graph), which the server does not serve yet: the
+  // change-impact contract's PR A adds them. Unskip once that lands.
+  test.skip(true, "needs the /impact and /graph reads (change-impact PR A); unskip when they land")
+  // The test before re-uploaded the stillroom-v2 change set in this session; its notice carries the source.changed seq.
+  expect(sessionUrl).not.toBe("")
+  await page.goto(sessionUrl)
+  const notice = page.getByText(/Inputs changed: .*disclosures\/history\.csv/).first()
+  await expect(notice).toBeVisible()
+  await notice.locator("..").getByRole("button", { name: "See the impact" }).click()
+  const panel = page.getByRole("complementary", { name: "View panel" })
+  await expect(panel.getByRole("tab", { name: /Change impact/ })).toBeVisible()
+  await expect(page).toHaveURL(/view=impact%3Aseq-\d+/)
+  await expect(panel.getByRole("list", { name: "Legend" })).toBeVisible()
+  await expect(panel.locator("[data-count=rebuilt]")).toContainText(/\d+/)
+
+  // Stale, each with a why that names the changed record.
+  const stale = panel.getByRole("region", { name: /Stale, and why/ })
+  await expect(stale.locator("[data-ref^='patent.extraction/C1@']")).toBeVisible()
+  await expect(stale.locator("[data-ref^='patent.extraction/C1@'] [data-why]").first()).toContainText("disclosures/history.csv")
+  // Kept, each with why: the other candidates' work did not read the change.
+  const kept = panel.getByRole("region", { name: /Kept, and why/ })
+  await expect(kept.locator("[data-ref]").first()).toBeVisible()
+  await expect(kept).toContainText(/patent\.(extraction|prior_art|comparison)\/C[234]@/)
+  await expect(kept.locator("[data-why]").first()).not.toBeEmpty()
+  await shot(page, "18-impact-panel")
+})
+
 test("an uploaded PDF opens in the view panel from a blob: URL, and nothing is downloaded", async ({ page }) => {
   // The server sends every document as a sandboxed attachment: the panel must fetch the
   // bytes and frame an object URL, never the document URL (which would download it).
