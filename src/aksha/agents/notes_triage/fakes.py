@@ -8,7 +8,7 @@ It plays the part a live model would, in the order the instructions give:
    folder, else every Markdown input);
 2. save the triage: each read note whose front matter names a ``candidate`` code, with its
    title (the note's first ``#`` heading) cited to that heading's unit;
-3. ``ask`` which candidate matters most, naming each code and title;
+3. ``ask`` which candidate matters most, naming each code and title in plain words;
 4. once the person answered with a code: save the priority cited to the answer as a
    statement, and the counsel note on that candidate, its points the note's first
    paragraph under ``Problem`` and under ``Mechanism``, each cited to its unit (an answer
@@ -143,6 +143,16 @@ def _note_refs(listing: Shown) -> list[str]:
     return [str(r["ref"]) for r in rows if r.get("format") == "markdown"]
 
 
+NUMBERS = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+
+def _counted(n: int) -> str:
+    """The triaged notes as the question counts them: ``the note``, ``the four notes``."""
+    if n == 1:
+        return "the note"
+    return f"the {NUMBERS[n] if n < len(NUMBERS) else n} notes".replace("the  ", "the ")
+
+
 def _answer(said: str, codes: Sequence[str]) -> tuple[str, str] | None:
     """The code the person's latest answer names, and the statement to cite it by."""
     found = None
@@ -186,8 +196,9 @@ class NotesTriagePolicy(RuleGenerationModel):
         answered = _answer(said, codes)
         if answered is None:
             listed = "; ".join(f"{c} ({notes[c].cite(notes[c].title)['value']})" for c in codes)
-            question = (f"Which candidate matters most for counsel? {listed}. "
-                        "Reply with its code.")  # fmt: skip
+            question = (f"I've gone through {_counted(len(codes))}: {listed}. Which one "
+                        "matters most to you for counsel? I'll write the counsel note on that "
+                        "one.")  # fmt: skip
             return reply(_call("ask", turn, 1, question=question))
         code, statement = answered
         note = notes[code]

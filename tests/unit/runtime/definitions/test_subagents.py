@@ -30,9 +30,9 @@ EXTENSIONS = ROOT / "src" / "aksha" / "extensions"
 AGENT = "toy_children"
 
 AGENT_STYLE_HASHES = {
-    "research_agent": "sha256:bb21947528f3e542083019d9f15a3dc22b4a1049800e56f21714624126f97634",
-    "patent_agent": "sha256:dadf76ba5697aabee0b2e5406b014946a1922cc1e584221ebc991cffe4019c80",
-    "notes_triage": "sha256:3f98093c0cc4511a47babbf72d3e52043a666647562eccb69328bb3a34667e9e",
+    "research_agent": "sha256:5c35d9a1a79a78cbfe2535cc073a1331e1247d27c45054aa2956c4d9f32c1e8c",
+    "patent_agent": "sha256:5236f421c08c2d503d55679774b46cb1662ab153f90c8873db40ed57b1e76b7f",
+    "notes_triage": "sha256:2aec70852407cc1e24707c727897e60e890f9d5ff119576a9e75dce58a5810ba",
 }
 """The shipped agent-style definitions' hashes as they loaded before subagents existed
 (stage 9's first pull request). None declares ``SUBAGENTS``, so none may move. The workflow
@@ -40,7 +40,10 @@ AGENT_STYLE_HASHES = {
 ``research_agent`` moved once, on 3 Dec 2026, with no subagent: the ``needs`` kind it shares
 with ``research`` names its sample's fields and its own top-level fields (``sample``,
 ``needs``) and refuses any other, and its instructions name ``sample.checked``; its tools
-hash is unchanged."""
+hash is unchanged. All three moved on 3 Dec 2026 with no subagent and no change to a
+declaration: the offline fake models ask the person in plain words, in ``fakes.py`` of
+``notes_triage`` and ``patent_agent`` and of the ``research`` and ``patent`` packages the
+agent-style definitions import (shared files are in the importer's hash)."""
 
 TOOLS = '"tools": ("look", "save_artifact"),'
 WRITES = '"writes": ("line",),'

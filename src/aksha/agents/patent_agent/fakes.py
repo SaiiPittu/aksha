@@ -105,7 +105,6 @@ SAVES_OF = {"fill_form": ("form",), "commit_round": ("directive", "round")}
 """The kinds a tool other than ``save_artifact`` saves when it succeeds."""
 BOARD_READS = ("portfolio", "extraction", "recommendation", "directive", "round")
 """What the board is computed from: a save of one of these makes a board read stale."""
-SELECT_QUESTION = "Which candidates should be prepared"
 BY_KEY = frozenset({"extraction", "recommendation"})
 """Per-candidate kinds a Task reads whole: read here one key at a time."""
 
@@ -476,7 +475,9 @@ class PatentAgentModel(RuleGenerationModel):
         asked = any(c.name == "ask" for t in conversation.phase("select").turns for c, _ in t)
         if table is not None and not rows and not asked:
             # Nothing to choose: ask anyway, so the runtime records the empty choice.
-            question = f"{SELECT_QUESTION} for counsel review (from {table[1]})? none listed"
+            question = (f"Nothing made the cut this time {workflow.table_mark(table[1])}, so "
+                        "there's no candidate to prepare for counsel. I'll record that and "
+                        "stop here.")  # fmt: skip
             return reply("select", [ToolCall("", "ask", {"question": question,
                                                          "point": POINTS["select"]})])  # fmt: skip
         found = first(["select"])

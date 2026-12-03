@@ -130,11 +130,15 @@ COMPARISON = re.compile(
     re.I,
 )
 """Words that make a request a market comparison; any other request is a synthesis."""
-ASK_SEGMENT = "Which buyers is this for? It decides which competitors and reviews count."
+ASK_SEGMENT = "Who are you selling to here? That decides which competitors and which reviews count."
 ASK_GEOGRAPHY = (
-    "Which geography should this cover? Prices and reviews can come from several countries, "
-    "so it changes what counts."
+    "Which markets should I cover? Prices and reviews come from a few countries, so this "
+    "changes what counts."
 )
+ASKS = {"segment": ASK_SEGMENT, "geography": ASK_GEOGRAPHY}
+"""The scope questions by id, put as a colleague would. An answer is matched to its
+question by the whole text (or the id, when a relay names only that), so a rewording here
+moves the question and its matching together."""
 AMENDMENT = "scope amendment"
 """How a note line that amends the scope starts (case folded); its geography words win."""
 BOUNDARY_IN = "products that do the job the question names, and the manual ways buyers use today"
@@ -517,36 +521,34 @@ def _scope(seen: Seen) -> GenerationResult:
     unread = [h for h in hits if h not in {str(r.data["record"]) for r in notes if r.data}]
     if unread and len(seen.of("read_note")) < 2 * len(hits):  # a stale read is read again
         return _calls(seen, [("read_note", {"record": h}) for h in unread])
-    answered = {q: (a, s) for q, a, s in seen.answers}
+    answered = {q.strip(): (a, s) for q, a, s in seen.answers}
     segment = segment_of(seen.request)
     region = _found_word(seen.request, GEOGRAPHIES)
     amended = _amendment(notes)
     comparison = bool(COMPARISON.search(seen.request))
     questions = []
-    if comparison and segment is None and not any("buyers" in q for q in answered):
+
+    def given(qid: str) -> list[tuple[str, str | None]]:
+        return [v for q, v in answered.items() if q in (qid, ASKS[qid])]
+
+    if comparison and segment is None and not given("segment"):
         questions.append({"id": "segment", "text": ASK_SEGMENT})
-    if (
-        comparison
-        and region is None
-        and amended is None
-        and not any("geography" in q for q in answered)
-    ):
+    if comparison and region is None and amended is None and not given("geography"):
         questions.append({"id": "geography", "text": ASK_GEOGRAPHY})
     if questions and not seen.of("ask"):
         return _calls(seen, [("ask", {"questions": questions})])
 
-    def basis(value: str | None, keyword: str, words: Mapping[str, str] | None) -> dict[str, Any]:
+    def basis(value: str | None, qid: str, words: Mapping[str, str] | None) -> dict[str, Any]:
         if value is not None:
             return {"value": value, "basis": "request"}
-        for q, (a, span) in answered.items():
-            if keyword in q:
-                out: dict[str, Any] = {"value": a.strip(), "basis": "answer"}
-                found = _found_word(a, words) if words else None
-                if found is not None:
-                    out["normalised"] = found
-                if span:
-                    out["cite"] = {"statement": span}
-                return out
+        for a, span in given(qid):
+            out: dict[str, Any] = {"value": a.strip(), "basis": "answer"}
+            found = _found_word(a, words) if words else None
+            if found is not None:
+                out["normalised"] = found
+            if span:
+                out["cite"] = {"statement": span}
+            return out
         return {"value": "", "basis": "not given"}
 
     geography = basis(region, "geography", GEOGRAPHIES)
@@ -571,7 +573,7 @@ def _scope(seen: Seen) -> GenerationResult:
     content = {
         "question": seen.request.strip(),
         "plan": plan,
-        "segment": basis(segment, "buyers", None),
+        "segment": basis(segment, "segment", None),
         "geography": geography,
         "boundary": {"in": BOUNDARY_IN, "out": out},
         "dimensions": dims,

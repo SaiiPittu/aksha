@@ -56,14 +56,19 @@ def at_approval(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str, st
     tmp = tmp_path_factory.mktemp("patent")
     code, out = aksha(tmp, "run", REQUEST, "--agent", "patent", "--session", "S-1")
     assert code == wire.EXIT_WAITING_INPUT, out
-    assert "C2: the note leaves Minimum distance from a vent undecided" in out, out
+    assert (
+        "Quick one on C2: the note doesn't settle the minimum distance from a vent. "
+        "What did you decide?" in out
+    ), out
     gap = re.search(r"aksha answer (I-\d+)", out)
     assert gap is not None
     code, out = aksha(tmp, "answer", gap.group(1), GAP)
     assert code == wire.EXIT_WAITING_INPUT, out
     assert (
-        "Which candidates should be prepared for counsel review (from patent.table@v1)?" in out
+        "Here's where the candidates landed (table v1): C1, worth counsel review now; "
+        "C2, needs more evidence first;" in out
     ), out
+    assert "Which ones should I prepare for counsel?" in out, out
     assert all(f"option {c}: " in out for c in ("C1", "C2", "C3", "C4")), out
     choice = re.search(r"aksha answer (I-\d+)", out)
     assert choice is not None
