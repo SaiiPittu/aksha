@@ -22,11 +22,12 @@ export function GraphPage() {
   const open = (v: ViewRef) => setPanel((p) => ({ mode: p.mode === "closed" ? "pinned" : p.mode, tabs: p.tabs.some((t) => t.id === v.id) ? p.tabs : [...p.tabs, v], active: v.id }))
   const onNode = (n: ModelNode) => { const v = n.source ? graphNodeView(n.source) : undefined; if (v) open(v) }
   const nodes = g.data?.nodes ?? []
-  const stale = nodes.filter((n) => n.latest !== false && n.type !== "record" && n.freshness && !n.freshness.startsWith("current")).length
+  const queries = nodes.filter((n) => n.type === "query").length
+  const stale = nodes.filter((n) => n.latest !== false && n.type === "artifact" && n.freshness && !n.freshness.startsWith("current")).length
   return <>
     <PageHeader title="Artifact graph" sub={<>
       <span className="font-mono">{run ?? session}</span>
-      {g.data && <> · {nodes.filter((n) => n.type === "record").length} inputs, {nodes.filter((n) => n.type !== "record").length} artifact versions{stale ? `, ${stale} not current` : ""}</>}
+      {g.data && <> · {nodes.filter((n) => n.type === "record").length} inputs, {nodes.filter((n) => n.type === "artifact").length} artifact versions{queries ? `, ${queries} searches` : ""}{stale ? `, ${stale} not current` : ""}</>}
       {g.data?.as_of_seq != null && <> · as of seq {g.data.as_of_seq}</>}
     </>}>
       <Button asChild size="sm" variant="outline" className="h-7"><Link to={`/s/${encodeURIComponent(session)}`}><MessageSquare className="size-3.5" />Back to the chat</Link></Button>

@@ -268,10 +268,18 @@ export type UploadResponse = z.output<typeof UploadResponse>
 
 // ---- the artifact graph and change impact (contract: design/change-impact 01-shapes) --------
 
-/** GET /graph: input records and artifact versions, edges from the thing read to the reader. */
+/**
+ * GET /graph: input records, artifact versions and recorded queries, edges from the thing read
+ * to the reader. A `query` node (id `query:<text>@vN`) is a search or listing whose hits a
+ * re-run changed: the path a change took to a reader that cites nothing. It is not openable.
+ */
 export const GraphNode = z.object({
   id: z.string(),
   type: z.string().default("artifact"),
+  /** A record node's record id (`input/a.csv`), without its version. */
+  record: z.string().nullish(),
+  /** A query node's query text. */
+  query: z.string().nullish(),
   label: z.string().nullish(),
   version: z.number().nullish(),
   kind: z.string().nullish(),
@@ -302,27 +310,39 @@ export type Graph = z.output<typeof Graph>
 
 const ImpactWhy = z.object({
   via: z.string(),
+  /** A short phrase: `cited span`, `cites nothing, so read-keyed`, `moved`, `gone`, … */
+  reason: z.string().nullish(),
   record: z.string().nullish(),
+  query: z.string().nullish(),
   span: z.string().nullish(),
   quote_before: z.string().nullish(),
   quote_after: z.string().nullish(),
   through: z.string().nullish(),
+  /** For a read of an artifact version: the version it moved to. */
+  now: z.string().nullish(),
 }).loose()
 
 /** GET /impact: one change (an input change set or an applied correction) and what it did. */
 export const Impact = z.object({
+  as_of_seq: z.number().nullish(),
   change: z.object({
     kind: z.string(),
     seq: z.number().nullish(),
+    end_seq: z.number().nullish(),
     id: z.string().nullish(),
     at: z.string().nullish(),
     records: z.array(z.object({
       id: z.string(),
+      /** `record` (an input) or `artifact` (an artifact correction: `id` is the slot). */
+      kind: z.string().default("record"),
       from: z.number().nullish(),
       to: z.number().nullish(),
       doc_key: z.string().nullish(),
+      gone: z.boolean().default(false),
       spans: z.object({ kept: z.number().default(0), changed: z.number().default(0), gone: z.number().default(0) }).loose().nullish(),
     }).loose()).default([]),
+    /** The recorded searches the change re-ran, and those whose hits changed. */
+    queries: z.object({ rerun: z.number().default(0), changed: z.array(z.string()).default([]) }).loose().nullish(),
   }).loose(),
   stale: z.array(z.object({
     ref: z.string(),
@@ -333,7 +353,7 @@ export const Impact = z.object({
   }).loose()).default([]),
   kept: z.array(z.object({ ref: z.string(), why: z.string(), detail: z.string().nullish() }).loose()).default([]),
   plan: z.array(z.object({
-    run: z.string(), agent: z.string().nullish(), reworks: z.array(z.string()).default([]), state: z.string().nullish(),
+    run: z.string(), agent: z.string().nullish(), for_runs: z.array(z.string()).default([]), reworks: z.array(z.string()).default([]), state: z.string().nullish(),
   }).loose()).default([]),
   counts: z.object({
     rebuilt: z.number().default(0),
@@ -341,6 +361,10 @@ export const Impact = z.object({
     if_keyed_on_every_read: z.number().nullish(),
     reviews_open: z.number().default(0),
     approvals_waiting: z.number().default(0),
+    /** Stale = invalidated (read or cited the change) + downstream (built from those). */
+    stale: z.number().nullish(),
+    invalidated: z.number().nullish(),
+    downstream: z.number().nullish(),
   }).loose().default({ rebuilt: 0, kept: 0, reviews_open: 0, approvals_waiting: 0 }),
 }).loose()
 export type Impact = z.output<typeof Impact>

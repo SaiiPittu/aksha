@@ -4,13 +4,13 @@
 import { useContext, useEffect, useMemo, useRef } from "react"
 import { Link } from "react-router"
 import { ArrowRight, Network, Radio } from "lucide-react"
-import { useGraph, useImpact, type Impact } from "@/api"
+import { ApiError, useGraph, useImpact, type Impact } from "@/api"
 import { Spinner } from "@/components/ui/spinner"
 import { StatusChip } from "@/app/shell/Status"
 import { graphNodeView, artifactView, SessionPulse, type ViewRef } from "@/features/session"
 import { cn } from "@/lib/utils"
 import { ArtifactGraph } from "./ArtifactGraph"
-import { countItems, highlightOf, impactStory, keptText, recordName, statusText, statusTone, whyText, type SectionKey } from "./impact"
+import { countItems, highlightOf, impactStory, keptText, queryShort, reasonText, recordName, statusText, statusTone, whyText, type SectionKey } from "./impact"
 import type { ModelNode } from "./model"
 
 type OnOpen = ((v: ViewRef) => void) | undefined
@@ -28,11 +28,26 @@ const errText = (e: unknown) => {
   return `${x.code ? `${x.code} · ` : ""}${x.message ?? String(e)}`
 }
 
+/** A read the server refused for a reason a person can act on: said plainly, not as an error. */
+function refusal(e: unknown, what: "impact" | "graph", q: { correction?: string; run?: string }): React.ReactNode | undefined {
+  if (!(e instanceof ApiError)) return undefined
+  if (e.status === 409 && e.code === "not_applied")
+    return <>Correction <span className="font-mono">{q.correction}</span> is not applied yet, so it has changed nothing. Its impact shows here once it is approved and applied.</>
+  if (e.status === 404)
+    return what === "impact"
+      ? <>This change is not in your log: no {q.correction ? <>correction <span className="font-mono">{q.correction}</span></> : "input change at or after that point"}, or it belongs to someone else.</>
+      : <>This {q.run ? "run" : "session"} is not in your log, or it belongs to someone else.</>
+  return undefined
+}
+
 /** Panel kind "graph": the session's (or a run's) artifact graph. */
 export function GraphPanelView({ view, onOpen }: { view: ViewRef; onOpen?: (v: ViewRef) => void }) {
   const q = view.graph ?? {}
   const g = useGraph(q, { live: true })
-  if (g.error) return <Note tone="bad">The graph could not be loaded: {errText(g.error)}</Note>
+  if (g.error) {
+    const plain = refusal(g.error, "graph", q)
+    return plain ? <Note>{plain}</Note> : <Note tone="bad">The graph could not be loaded: {errText(g.error)}</Note>
+  }
   if (!g.data) return <Note><Spinner className="size-3.5" />Loading the graph…</Note>
   if (!g.data.nodes.length) return <Note>Nothing is recorded for this {q.run ? "run" : "session"} yet: inputs and artifacts appear here once an agent reads or saves them.</Note>
   return <ArtifactGraph graph={g.data} onOpen={openNode(onOpen)} />
@@ -60,7 +75,11 @@ export function ImpactPanelView({ view, onOpen }: { view: ViewRef; onOpen?: (v: 
   }, [pulse, q.session, refetchImpact, refetchGraph])
   const highlight = useMemo(() => (impact.data ? highlightOf(impact.data) : undefined), [impact.data])
 
-  if (impact.error) return <Note tone="bad">The impact could not be loaded: {errText(impact.error)}</Note>
+  if (impact.error) {
+    const plain = refusal(impact.error, "impact", q)
+    return plain ? <Note><span data-refusal={(impact.error as ApiError).code}>{plain}</span></Note>
+      : <Note tone="bad">The impact could not be loaded: {errText(impact.error)}</Note>
+  }
   if (!impact.data) return <Note><Spinner className="size-3.5" />Loading the change…</Note>
   const i = impact.data
   return (
@@ -87,7 +106,7 @@ function ChangeHeader({ i, session }: { i: Impact; session?: string }) {
   return (
     <div className="flex items-center gap-2 px-4 pt-3 pb-2 text-[12.5px]">
       <span className="font-medium">{what}</span>
-      {c.seq != null && <span className="font-mono text-[11.5px] text-muted-foreground">seq {c.seq}</span>}
+      {c.seq != null && <span className="font-mono text-[11.5px] text-muted-foreground">seq {c.seq}{c.end_seq != null && c.end_seq !== c.seq ? `–${c.end_seq}` : ""}</span>}
       {c.at && <span className="text-muted-foreground">· {new Date(c.at).toLocaleString()}</span>}
       <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] text-muted-foreground"><Radio aria-hidden className="size-3 text-status-run" />Live</span>
       {session && (
@@ -99,7 +118,7 @@ function ChangeHeader({ i, session }: { i: Impact; session?: string }) {
   )
 }
 
-/** The stat strip: rebuilt, kept, what keying on every read would have reopened, and what waits. */
+/** The stat strip: stale (direct and downstream), rebuilt, kept, what keying on every read would have reopened, and what waits. */
 export function Counts({ i }: { i: Impact }) {
   const items = countItems(i)
   return (
@@ -109,6 +128,11 @@ export function Counts({ i }: { i: Impact }) {
         <div key={c.key} data-count={c.key} className="min-w-0 px-2.5 py-2">
           <dt className="text-[11px] leading-[14px] text-muted-foreground">{c.label}</dt>
           <dd className={cn("text-[18px] leading-6 font-semibold tabular-nums", c.tone === "wait" && "text-status-wait")}>{c.value}</dd>
+          {c.detail && (
+            <dd className="text-[10.5px] leading-[13px] text-muted-foreground tabular-nums">
+              {c.detail.map((d, n) => <span key={d.key} data-count={d.key}>{n ? " · " : ""}{d.value} {d.label}</span>)}
+            </dd>
+          )}
         </div>
       ))}
     </dl>
@@ -144,10 +168,12 @@ export function Story({ i, onOpen }: { i: Impact; onOpen?: (v: ViewRef) => void 
       <Section k="changed" count={s.changed.length}>
         <ul className="space-y-1.5">
           {s.changed.map((r) => (
-            <li key={r.id} className="rounded-md border border-status-wait/40 bg-status-wait-soft/50 px-2.5 py-1.5">
+            <li key={r.id} data-record={r.id} className="rounded-md border border-status-wait/40 bg-status-wait-soft/50 px-2.5 py-1.5">
               <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{recordName(r.id)}</span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{r.from ? `v${r.from} → v${r.to}` : `new · v${r.to}`}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{r.kind === "artifact" ? r.id : recordName(r.id)}</span>
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  {r.gone || r.to == null ? `v${r.from} · gone` : r.from ? `v${r.from} → v${r.to}` : `new · v${r.to}`}
+                </span>
               </div>
               {r.spans && (r.spans.kept + r.spans.changed + r.spans.gone > 0) && (
                 <p className="mt-0.5 text-[11.5px] text-muted-foreground">Cited spans rechecked: {r.spans.kept} kept, {r.spans.changed} changed, {r.spans.gone} gone</p>
@@ -155,6 +181,19 @@ export function Story({ i, onOpen }: { i: Impact; onOpen?: (v: ViewRef) => void 
             </li>
           ))}
         </ul>
+        {i.change.queries && i.change.queries.rerun > 0 && (
+          <div data-queries="" className="mt-2 text-[11.5px] text-muted-foreground">
+            <p>
+              {i.change.queries.rerun} recorded {i.change.queries.rerun === 1 ? "search" : "searches"} re-ran;{" "}
+              {i.change.queries.changed.length === 0 ? "none found different hits." : `${i.change.queries.changed.length} found different hits:`}
+            </p>
+            {i.change.queries.changed.length > 0 && (
+              <ul className="mt-1 space-y-0.5">
+                {i.change.queries.changed.map((q) => <li key={q} className="truncate font-mono text-[11px] text-foreground" title={q}>{queryShort(q)}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
       </Section>
 
       <Section k="stale" count={s.stale.length}>
@@ -169,6 +208,7 @@ export function Story({ i, onOpen }: { i: Impact; onOpen?: (v: ViewRef) => void 
                 {x.why.map((w, n) => (
                   <li key={n} className="text-[12px] text-muted-foreground">
                     <span data-why="" className="text-foreground">{whyText(w)}</span>
+                    {reasonText(w.reason) && <span data-reason={w.reason} className="ml-1.5 text-[11px] text-muted-foreground">({reasonText(w.reason)})</span>}
                     {(w.quote_before || w.quote_after) && (
                       <div className="mt-1 space-y-0.5 font-mono text-[11px] leading-4">
                         {w.quote_before && <p className="rounded-sm bg-status-bad-soft/60 px-1.5 py-0.5 break-words"><span aria-label="before" className="select-none">− </span>{w.quote_before}</p>}
@@ -212,7 +252,9 @@ export function Story({ i, onOpen }: { i: Impact; onOpen?: (v: ViewRef) => void 
                   {p.agent && <span className="text-muted-foreground">{p.agent}</span>}
                   <span className="ml-auto">{p.state && <StatusChip status={p.state === "ended" ? "ok" : "run"}>{p.state}</StatusChip>}</span>
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] leading-4 break-words text-muted-foreground">reworks {p.reworks.join(", ")}</p>
+                <p className="mt-0.5 font-mono text-[11px] leading-4 break-words text-muted-foreground">
+                  {p.for_runs.length > 0 && <>for {p.for_runs.join(", ")} · </>}reworks {p.reworks.join(", ")}
+                </p>
               </li>
             ))}
           </ol>
@@ -221,7 +263,7 @@ export function Story({ i, onOpen }: { i: Impact; onOpen?: (v: ViewRef) => void 
 
       <Section k="status">
         {s.status.length === 0
-          ? <p className="flex items-center gap-1.5"><StatusChip status="ok">done</StatusChip>Every stale artifact is rebuilt; nothing waits.</p>
+          ? <p className="flex items-center gap-1.5"><StatusChip status="ok">done</StatusChip>Every stale artifact is rebuilt or settled; nothing waits.</p>
           : (
             <ul className="space-y-1">
               {s.status.map((x) => (

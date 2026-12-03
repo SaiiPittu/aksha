@@ -34,9 +34,10 @@ export function changeViewFromId(id: string): ViewRef | undefined {
   return undefined
 }
 
-/** What a graph node opens in the panel: an artifact version, or an input record's document. */
+/** What a graph node opens in the panel: an artifact version, or an input record's document. A query node opens nothing. */
 export function graphNodeView(n: { id: string; type: string; label?: string | null; version?: number | null; doc_key?: string | null }): ViewRef | undefined {
   if (n.type === "artifact") return n.id.includes("@") ? artifactView(n.id) : undefined
+  if (n.type !== "record") return undefined
   const path = (n.label ?? n.id.split("@")[0]).replace(/^input\//, "")
   const version = n.version ?? (Number(n.id.split("@v")[1]) || 1)
   if (!n.doc_key) return undefined

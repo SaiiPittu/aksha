@@ -1,531 +1,280 @@
 {
- "as_of_seq": 4127,
+ "as_of_seq": 1187,
  "nodes": [
   {
    "id": "input/contributors/records.csv@v1",
    "type": "record",
    "label": "contributors/records.csv",
    "version": 1,
-   "doc_key": "D-0001",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/contributors/records.csv",
+   "doc_key": "D-0001"
   },
   {
    "id": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
    "type": "record",
    "label": "disclosures/2026-03-10-trade-show-demo.md",
    "version": 1,
-   "doc_key": "D-0002",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/disclosures/2026-03-10-trade-show-demo.md",
+   "doc_key": "D-0002"
+  },
+  {
+   "id": "input/disclosures/consultant-email.eml.txt@v1",
+   "type": "record",
+   "label": "disclosures/consultant-email.eml.txt",
+   "version": 1,
+   "changed": false,
+   "freshness": null,
+   "latest": false,
+   "record": "input/disclosures/consultant-email.eml.txt",
+   "doc_key": "D-0003"
   },
   {
    "id": "input/disclosures/consultant-email.eml.txt@v2",
    "type": "record",
    "label": "disclosures/consultant-email.eml.txt",
    "version": 2,
-   "doc_key": "D-0003",
    "changed": true,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/disclosures/consultant-email.eml.txt",
+   "doc_key": "D-0003"
+  },
+  {
+   "id": "input/disclosures/history.csv@v1",
+   "type": "record",
+   "label": "disclosures/history.csv",
+   "version": 1,
+   "changed": false,
+   "freshness": null,
+   "latest": false,
+   "record": "input/disclosures/history.csv",
+   "doc_key": "D-0004"
   },
   {
    "id": "input/disclosures/history.csv@v2",
    "type": "record",
    "label": "disclosures/history.csv",
    "version": 2,
-   "doc_key": "D-0004",
    "changed": true,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/disclosures/history.csv",
+   "doc_key": "D-0004"
   },
   {
    "id": "input/notes/C1-self-calibration.md@v1",
    "type": "record",
    "label": "notes/C1-self-calibration.md",
    "version": 1,
-   "doc_key": "D-0005",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/notes/C1-self-calibration.md",
+   "doc_key": "D-0005"
   },
   {
    "id": "input/notes/C2-sensor-placement.md@v1",
    "type": "record",
    "label": "notes/C2-sensor-placement.md",
    "version": 1,
-   "doc_key": "D-0006",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/notes/C2-sensor-placement.md",
+   "doc_key": "D-0006"
   },
   {
    "id": "input/notes/C3-privacy-preserving-coordination.md@v1",
    "type": "record",
    "label": "notes/C3-privacy-preserving-coordination.md",
    "version": 1,
-   "doc_key": "D-0007",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/notes/C3-privacy-preserving-coordination.md",
+   "doc_key": "D-0007"
   },
   {
    "id": "input/notes/C4-battery-saving-sampling.md@v1",
    "type": "record",
    "label": "notes/C4-battery-saving-sampling.md",
    "version": 1,
-   "doc_key": "D-0008",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/notes/C4-battery-saving-sampling.md",
+   "doc_key": "D-0008"
   },
   {
    "id": "input/priorities/business-priorities.md@v1",
    "type": "record",
    "label": "priorities/business-priorities.md",
    "version": 1,
-   "doc_key": "D-0009",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/priorities/business-priorities.md",
+   "doc_key": "D-0009"
   },
   {
    "id": "input/publications/SYN-PUB-0001.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0001.json",
    "version": 1,
-   "doc_key": "D-0010",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0001.json",
+   "doc_key": "D-0010"
   },
   {
    "id": "input/publications/SYN-PUB-0002.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0002.json",
    "version": 1,
-   "doc_key": "D-0011",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0002.json",
+   "doc_key": "D-0011"
   },
   {
    "id": "input/publications/SYN-PUB-0003.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0003.json",
    "version": 1,
-   "doc_key": "D-0012",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0003.json",
+   "doc_key": "D-0012"
   },
   {
    "id": "input/publications/SYN-PUB-0004.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0004.json",
    "version": 1,
-   "doc_key": "D-0013",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0004.json",
+   "doc_key": "D-0013"
   },
   {
    "id": "input/publications/SYN-PUB-0005.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0005.json",
    "version": 1,
-   "doc_key": "D-0014",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0005.json",
+   "doc_key": "D-0014"
   },
   {
    "id": "input/publications/SYN-PUB-0006.pdf.txt@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0006.pdf.txt",
    "version": 1,
-   "doc_key": "D-0015",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0006.pdf.txt",
+   "doc_key": "D-0015"
   },
   {
    "id": "input/publications/SYN-PUB-0007.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0007.json",
    "version": 1,
-   "doc_key": "D-0016",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0007.json",
+   "doc_key": "D-0016"
   },
   {
    "id": "input/publications/SYN-PUB-0008.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0008.json",
    "version": 1,
-   "doc_key": "D-0017",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0008.json",
+   "doc_key": "D-0017"
   },
   {
    "id": "input/publications/SYN-PUB-0009.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0009.json",
    "version": 1,
-   "doc_key": "D-0018",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0009.json",
+   "doc_key": "D-0018"
   },
   {
    "id": "input/publications/SYN-PUB-0010.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0010.json",
    "version": 1,
-   "doc_key": "D-0019",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0010.json",
+   "doc_key": "D-0019"
   },
   {
    "id": "input/publications/SYN-PUB-0011.json@v1",
    "type": "record",
    "label": "publications/SYN-PUB-0011.json",
    "version": 1,
-   "doc_key": "D-0020",
-   "changed": true,
-   "freshness": null
+   "changed": false,
+   "freshness": null,
+   "latest": true,
+   "record": "input/publications/SYN-PUB-0011.json",
+   "doc_key": "D-0023"
   },
   {
-   "id": "input/reviews/reviews.json@v2",
+   "id": "input/reviews/reviews.json@v1",
    "type": "record",
    "label": "reviews/reviews.json",
-   "version": 2,
-   "doc_key": "D-0021",
-   "changed": true,
-   "freshness": null
+   "version": 1,
+   "changed": false,
+   "freshness": null,
+   "latest": true,
+   "record": "input/reviews/reviews.json",
+   "doc_key": "D-0020"
   },
   {
    "id": "input/templates/filing-information-worksheet.md@v1",
    "type": "record",
    "label": "templates/filing-information-worksheet.md",
    "version": 1,
-   "doc_key": "D-0022",
    "changed": false,
-   "freshness": null
+   "freshness": null,
+   "latest": true,
+   "record": "input/templates/filing-information-worksheet.md",
+   "doc_key": "D-0021"
   },
   {
    "id": "input/templates/invention-disclosure-form.md@v1",
    "type": "record",
    "label": "templates/invention-disclosure-form.md",
    "version": 1,
-   "doc_key": "D-0023",
    "changed": false,
-   "freshness": null
-  },
-  {
-   "id": "research.scope@v1",
-   "type": "artifact",
-   "kind": "research.scope",
-   "key": null,
-   "version": 1,
-   "label": "Research scope",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.competitors@v1",
-   "type": "artifact",
-   "kind": "research.competitors",
-   "key": null,
-   "version": 1,
-   "label": "Competitor list",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.profile/c01-kelvra-systems@v1",
-   "type": "artifact",
-   "kind": "research.profile",
-   "key": "c01-kelvra-systems",
-   "version": 1,
-   "label": "Competitor profile · c01-kelvra-systems",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.profile/c02-noctra@v1",
-   "type": "artifact",
-   "kind": "research.profile",
-   "key": "c02-noctra",
-   "version": 1,
-   "label": "Competitor profile · c02-noctra",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.profile/c03-brightfield-analytics@v1",
-   "type": "artifact",
-   "kind": "research.profile",
-   "key": "c03-brightfield-analytics",
-   "version": 1,
-   "label": "Competitor profile · c03-brightfield-analytics",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.profile/c04-veyra-labs@v1",
-   "type": "artifact",
-   "kind": "research.profile",
-   "key": "c04-veyra-labs",
-   "version": 1,
-   "label": "Competitor profile · c04-veyra-labs",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.profile/c05-tallyway@v1",
-   "type": "artifact",
-   "kind": "research.profile",
-   "key": "c05-tallyway",
-   "version": 1,
-   "label": "Competitor profile · c05-tallyway",
-   "run": "R-0001",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.extraction/C2@v1",
-   "type": "artifact",
-   "kind": "patent.extraction",
-   "key": "C2",
-   "version": 1,
-   "label": "Invention extraction · C2",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.prior_art/C2@v1",
-   "type": "artifact",
-   "kind": "patent.prior_art",
-   "key": "C2",
-   "version": 1,
-   "label": "Prior-art search · C2",
-   "run": "R-0002",
-   "freshness": "current_by_cutoff",
-   "latest": true
-  },
-  {
-   "id": "patent.comparison/C2@v1",
-   "type": "artifact",
-   "kind": "patent.comparison",
-   "key": "C2",
-   "version": 1,
-   "label": "Element comparison · C2",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.extraction/C3@v1",
-   "type": "artifact",
-   "kind": "patent.extraction",
-   "key": "C3",
-   "version": 1,
-   "label": "Invention extraction · C3",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.prior_art/C3@v1",
-   "type": "artifact",
-   "kind": "patent.prior_art",
-   "key": "C3",
-   "version": 1,
-   "label": "Prior-art search · C3",
-   "run": "R-0002",
-   "freshness": "current_by_cutoff",
-   "latest": true
-  },
-  {
-   "id": "patent.comparison/C3@v1",
-   "type": "artifact",
-   "kind": "patent.comparison",
-   "key": "C3",
-   "version": 1,
-   "label": "Element comparison · C3",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.extraction/C4@v1",
-   "type": "artifact",
-   "kind": "patent.extraction",
-   "key": "C4",
-   "version": 1,
-   "label": "Invention extraction · C4",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.prior_art/C4@v1",
-   "type": "artifact",
-   "kind": "patent.prior_art",
-   "key": "C4",
-   "version": 1,
-   "label": "Prior-art search · C4",
-   "run": "R-0002",
-   "freshness": "current_by_cutoff",
-   "latest": true
-  },
-  {
-   "id": "patent.comparison/C4@v1",
-   "type": "artifact",
-   "kind": "patent.comparison",
-   "key": "C4",
-   "version": 1,
-   "label": "Element comparison · C4",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.portfolio@v1",
-   "type": "artifact",
-   "kind": "patent.portfolio",
-   "key": null,
-   "version": 1,
-   "label": "Portfolio view",
-   "run": "R-0002",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.needs@v1",
-   "type": "artifact",
-   "kind": "research.needs",
-   "key": null,
-   "version": 1,
-   "label": "Customer needs",
-   "run": "R-0001",
-   "freshness": "invalidated",
-   "latest": false
-  },
-  {
-   "id": "research.needs@v2",
-   "type": "artifact",
-   "kind": "research.needs",
-   "key": null,
-   "version": 2,
-   "label": "Customer needs",
-   "run": "R-0003",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.matrix@v1",
-   "type": "artifact",
-   "kind": "research.matrix",
-   "key": null,
-   "version": 1,
-   "label": "Needs matrix",
-   "run": "R-0001",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "research.matrix@v2",
-   "type": "artifact",
-   "kind": "research.matrix",
-   "key": null,
-   "version": 2,
-   "label": "Needs matrix",
-   "run": "R-0003",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.findings@v1",
-   "type": "artifact",
-   "kind": "research.findings",
-   "key": null,
-   "version": 1,
-   "label": "Findings",
-   "run": "R-0001",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "research.findings@v2",
-   "type": "artifact",
-   "kind": "research.findings",
-   "key": null,
-   "version": 2,
-   "label": "Findings",
-   "run": "R-0003",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "research.tests@v1",
-   "type": "artifact",
-   "kind": "research.tests",
-   "key": null,
-   "version": 1,
-   "label": "Claim tests",
-   "run": "R-0001",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "research.tests@v2",
-   "type": "artifact",
-   "kind": "research.tests",
-   "key": null,
-   "version": 2,
-   "label": "Claim tests",
-   "run": "R-0003",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.extraction/C1@v1",
-   "type": "artifact",
-   "kind": "patent.extraction",
-   "key": "C1",
-   "version": 1,
-   "label": "Invention extraction · C1",
-   "run": "R-0002",
-   "freshness": "invalidated",
-   "latest": false
-  },
-  {
-   "id": "patent.extraction/C1@v2",
-   "type": "artifact",
-   "kind": "patent.extraction",
-   "key": "C1",
-   "version": 2,
-   "label": "Invention extraction · C1",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.prior_art/C1@v1",
-   "type": "artifact",
-   "kind": "patent.prior_art",
-   "key": "C1",
-   "version": 1,
-   "label": "Prior-art search · C1",
-   "run": "R-0002",
-   "freshness": "invalidated",
-   "latest": false
-  },
-  {
-   "id": "patent.prior_art/C1@v2",
-   "type": "artifact",
-   "kind": "patent.prior_art",
-   "key": "C1",
-   "version": 2,
-   "label": "Prior-art search · C1",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
+   "freshness": null,
+   "latest": true,
+   "record": "input/templates/invention-disclosure-form.md",
+   "doc_key": "D-0022"
   },
   {
    "id": "patent.comparison/C1@v1",
@@ -533,10 +282,11 @@
    "kind": "patent.comparison",
    "key": "C1",
    "version": 1,
-   "label": "Element comparison · C1",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
+   "label": "Comparison \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
   },
   {
    "id": "patent.comparison/C1@v2",
@@ -544,142 +294,107 @@
    "kind": "patent.comparison",
    "key": "C1",
    "version": 2,
-   "label": "Element comparison · C1",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.recommendation/C1@v1",
-   "type": "artifact",
-   "kind": "patent.recommendation",
-   "key": "C1",
-   "version": 1,
-   "label": "Recommendation · C1",
+   "label": "Comparison \u00b7 C1",
    "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "patent.recommendation/C1@v2",
-   "type": "artifact",
-   "kind": "patent.recommendation",
-   "key": "C1",
-   "version": 2,
-   "label": "Recommendation · C1",
-   "run": "R-0004",
    "freshness": "current",
-   "latest": true
+   "latest": true,
+   "pending_revision": null
   },
   {
-   "id": "patent.recommendation/C2@v1",
+   "id": "patent.comparison/C2@v1",
    "type": "artifact",
-   "kind": "patent.recommendation",
+   "kind": "patent.comparison",
    "key": "C2",
    "version": 1,
-   "label": "Recommendation · C2",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
+   "label": "Comparison \u00b7 C2",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
   },
   {
-   "id": "patent.recommendation/C2@v2",
+   "id": "patent.comparison/C3@v1",
    "type": "artifact",
-   "kind": "patent.recommendation",
+   "kind": "patent.comparison",
+   "key": "C3",
+   "version": 1,
+   "label": "Comparison \u00b7 C3",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.comparison/C4@v1",
+   "type": "artifact",
+   "kind": "patent.comparison",
+   "key": "C4",
+   "version": 1,
+   "label": "Comparison \u00b7 C4",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.extraction/C1@v1",
+   "type": "artifact",
+   "kind": "patent.extraction",
+   "key": "C1",
+   "version": 1,
+   "label": "Extraction \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.extraction/C1@v2",
+   "type": "artifact",
+   "kind": "patent.extraction",
+   "key": "C1",
+   "version": 2,
+   "label": "Extraction \u00b7 C1",
+   "run": "R-0002",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.extraction/C2@v1",
+   "type": "artifact",
+   "kind": "patent.extraction",
    "key": "C2",
-   "version": 2,
-   "label": "Recommendation · C2",
-   "run": "R-0004",
+   "version": 1,
+   "label": "Extraction \u00b7 C2",
+   "run": "R-0001",
    "freshness": "current",
-   "latest": true
+   "latest": true,
+   "pending_revision": null
   },
   {
-   "id": "patent.recommendation/C3@v1",
+   "id": "patent.extraction/C3@v1",
    "type": "artifact",
-   "kind": "patent.recommendation",
+   "kind": "patent.extraction",
    "key": "C3",
    "version": 1,
-   "label": "Recommendation · C3",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "patent.recommendation/C3@v2",
-   "type": "artifact",
-   "kind": "patent.recommendation",
-   "key": "C3",
-   "version": 2,
-   "label": "Recommendation · C3",
-   "run": "R-0004",
+   "label": "Extraction \u00b7 C3",
+   "run": "R-0001",
    "freshness": "current",
-   "latest": true
+   "latest": true,
+   "pending_revision": null
   },
   {
-   "id": "patent.recommendation/C4@v1",
+   "id": "patent.extraction/C4@v1",
    "type": "artifact",
-   "kind": "patent.recommendation",
+   "kind": "patent.extraction",
    "key": "C4",
    "version": 1,
-   "label": "Recommendation · C4",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "patent.recommendation/C4@v2",
-   "type": "artifact",
-   "kind": "patent.recommendation",
-   "key": "C4",
-   "version": 2,
-   "label": "Recommendation · C4",
-   "run": "R-0004",
+   "label": "Extraction \u00b7 C4",
+   "run": "R-0001",
    "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.table@v1",
-   "type": "artifact",
-   "kind": "patent.table",
-   "key": null,
-   "version": 1,
-   "label": "Candidate table",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "patent.table@v2",
-   "type": "artifact",
-   "kind": "patent.table",
-   "key": null,
-   "version": 2,
-   "label": "Candidate table",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.selection@v1",
-   "type": "artifact",
-   "kind": "patent.selection",
-   "key": null,
-   "version": 1,
-   "label": "Chosen candidate",
-   "run": "R-0002",
-   "freshness": "dirty",
-   "latest": false
-  },
-  {
-   "id": "patent.selection@v2",
-   "type": "artifact",
-   "kind": "patent.selection",
-   "key": null,
-   "version": 2,
-   "label": "Chosen candidate",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
+   "latest": true,
+   "pending_revision": null
   },
   {
    "id": "patent.form/C1~filing-information-worksheet@v1",
@@ -687,10 +402,11 @@
    "kind": "patent.form",
    "key": "C1~filing-information-worksheet",
    "version": 1,
-   "label": "Form · C1~filing-information-worksheet",
-   "run": "R-0002",
+   "label": "Form \u00b7 C1~filing-information-worksheet",
+   "run": "R-0001",
    "freshness": "invalidated",
-   "latest": false
+   "latest": false,
+   "pending_revision": null
   },
   {
    "id": "patent.form/C1~filing-information-worksheet@v2",
@@ -698,10 +414,11 @@
    "kind": "patent.form",
    "key": "C1~filing-information-worksheet",
    "version": 2,
-   "label": "Form · C1~filing-information-worksheet",
-   "run": "R-0004",
+   "label": "Form \u00b7 C1~filing-information-worksheet",
+   "run": "R-0002",
    "freshness": "current",
-   "latest": true
+   "latest": true,
+   "pending_revision": null
   },
   {
    "id": "patent.form/C1~invention-disclosure-form@v1",
@@ -709,10 +426,11 @@
    "kind": "patent.form",
    "key": "C1~invention-disclosure-form",
    "version": 1,
-   "label": "Form · C1~invention-disclosure-form",
-   "run": "R-0002",
+   "label": "Form \u00b7 C1~invention-disclosure-form",
+   "run": "R-0001",
    "freshness": "invalidated",
-   "latest": false
+   "latest": false,
+   "pending_revision": null
   },
   {
    "id": "patent.form/C1~invention-disclosure-form@v2",
@@ -720,33 +438,11 @@
    "kind": "patent.form",
    "key": "C1~invention-disclosure-form",
    "version": 2,
-   "label": "Form · C1~invention-disclosure-form",
-   "run": "R-0004",
-   "freshness": "current",
-   "latest": true
-  },
-  {
-   "id": "patent.packet/C1@v1",
-   "type": "artifact",
-   "kind": "patent.packet",
-   "key": "C1",
-   "version": 1,
-   "label": "Counsel-review packet · C1",
+   "label": "Form \u00b7 C1~invention-disclosure-form",
    "run": "R-0002",
-   "freshness": "pending_revision",
-   "latest": true,
-   "pending_revision": "patent.packet/C1@v2"
-  },
-  {
-   "id": "patent.packet/C1@v2",
-   "type": "artifact",
-   "kind": "patent.packet",
-   "key": "C1",
-   "version": 2,
-   "label": "Counsel-review packet · C1",
-   "run": "R-0005",
    "freshness": "current",
-   "latest": false
+   "latest": true,
+   "pending_revision": null
   },
   {
    "id": "patent.handoff/C1@v1",
@@ -754,569 +450,1194 @@
    "kind": "patent.handoff",
    "key": "C1",
    "version": 1,
-   "label": "Counsel handoff · C1",
+   "label": "Handoff \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "dirty",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.packet/C1@v1",
+   "type": "artifact",
+   "kind": "patent.packet",
+   "key": "C1",
+   "version": 1,
+   "label": "Packet \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "pending_revision",
+   "latest": true,
+   "pending_revision": "patent.packet/C1@v2"
+  },
+  {
+   "id": "patent.portfolio@v1",
+   "type": "artifact",
+   "kind": "patent.portfolio",
+   "key": null,
+   "version": 1,
+   "label": "Portfolio",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.prior_art/C1@v1",
+   "type": "artifact",
+   "kind": "patent.prior_art",
+   "key": "C1",
+   "version": 1,
+   "label": "Prior art \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.prior_art/C1@v2",
+   "type": "artifact",
+   "kind": "patent.prior_art",
+   "key": "C1",
+   "version": 2,
+   "label": "Prior art \u00b7 C1",
    "run": "R-0002",
-   "freshness": "rebuilding",
-   "latest": true
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.prior_art/C2@v1",
+   "type": "artifact",
+   "kind": "patent.prior_art",
+   "key": "C2",
+   "version": 1,
+   "label": "Prior art \u00b7 C2",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.prior_art/C3@v1",
+   "type": "artifact",
+   "kind": "patent.prior_art",
+   "key": "C3",
+   "version": 1,
+   "label": "Prior art \u00b7 C3",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.prior_art/C4@v1",
+   "type": "artifact",
+   "kind": "patent.prior_art",
+   "key": "C4",
+   "version": 1,
+   "label": "Prior art \u00b7 C4",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.recommendation/C1@v1",
+   "type": "artifact",
+   "kind": "patent.recommendation",
+   "key": "C1",
+   "version": 1,
+   "label": "Recommendation \u00b7 C1",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.recommendation/C1@v2",
+   "type": "artifact",
+   "kind": "patent.recommendation",
+   "key": "C1",
+   "version": 2,
+   "label": "Recommendation \u00b7 C1",
+   "run": "R-0002",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.recommendation/C2@v1",
+   "type": "artifact",
+   "kind": "patent.recommendation",
+   "key": "C2",
+   "version": 1,
+   "label": "Recommendation \u00b7 C2",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.recommendation/C3@v1",
+   "type": "artifact",
+   "kind": "patent.recommendation",
+   "key": "C3",
+   "version": 1,
+   "label": "Recommendation \u00b7 C3",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.recommendation/C4@v1",
+   "type": "artifact",
+   "kind": "patent.recommendation",
+   "key": "C4",
+   "version": 1,
+   "label": "Recommendation \u00b7 C4",
+   "run": "R-0001",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.selection@v1",
+   "type": "artifact",
+   "kind": "patent.selection",
+   "key": null,
+   "version": 1,
+   "label": "Selection",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.selection@v2",
+   "type": "artifact",
+   "kind": "patent.selection",
+   "key": null,
+   "version": 2,
+   "label": "Selection",
+   "run": "R-0002",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.table@v1",
+   "type": "artifact",
+   "kind": "patent.table",
+   "key": null,
+   "version": 1,
+   "label": "Table",
+   "run": "R-0001",
+   "freshness": "invalidated",
+   "latest": false,
+   "pending_revision": null
+  },
+  {
+   "id": "patent.table@v2",
+   "type": "artifact",
+   "kind": "patent.table",
+   "key": null,
+   "version": 2,
+   "label": "Table",
+   "run": "R-0002",
+   "freshness": "current",
+   "latest": true,
+   "pending_revision": null
+  },
+  {
+   "id": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}@v1",
+   "type": "query",
+   "label": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+   "version": 1,
+   "changed": false,
+   "freshness": null,
+   "latest": false,
+   "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}"
+  },
+  {
+   "id": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}@v2",
+   "type": "query",
+   "label": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+   "version": 2,
+   "changed": true,
+   "freshness": null,
+   "latest": true,
+   "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}"
+  },
+  {
+   "id": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}@v1",
+   "type": "query",
+   "label": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}",
+   "version": 1,
+   "changed": false,
+   "freshness": null,
+   "latest": false,
+   "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}"
+  },
+  {
+   "id": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}@v2",
+   "type": "query",
+   "label": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}",
+   "version": 2,
+   "changed": true,
+   "freshness": null,
+   "latest": true,
+   "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}"
   }
  ],
  "edges": [
   {
-   "from": "research.needs@v1",
-   "to": "research.needs@v2",
-   "type": "revision_of",
-   "detail": null
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "research.matrix@v1",
-   "to": "research.matrix@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v1",
-   "to": "research.findings@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "research.tests@v1",
-   "to": "research.tests@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C1@v1",
+   "from": "input/contributors/records.csv@v1",
    "to": "patent.extraction/C1@v2",
-   "type": "revision_of",
-   "detail": null
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.prior_art/C1@v1",
-   "to": "patent.prior_art/C1@v2",
-   "type": "revision_of",
-   "detail": null
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.comparison/C1@v1",
-   "to": "patent.comparison/C1@v2",
-   "type": "revision_of",
-   "detail": null
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.recommendation/C1@v1",
-   "to": "patent.recommendation/C1@v2",
-   "type": "revision_of",
-   "detail": null
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.recommendation/C2@v1",
-   "to": "patent.recommendation/C2@v2",
-   "type": "revision_of",
-   "detail": null
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.recommendation/C3@v1",
-   "to": "patent.recommendation/C3@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.recommendation/C4@v1",
-   "to": "patent.recommendation/C4@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.table@v1",
-   "to": "patent.table@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.selection@v1",
-   "to": "patent.selection@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.form/C1~filing-information-worksheet@v1",
+   "from": "input/contributors/records.csv@v1",
    "to": "patent.form/C1~filing-information-worksheet@v2",
-   "type": "revision_of",
-   "detail": null
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.form/C1~invention-disclosure-form@v1",
+   "from": "input/contributors/records.csv@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/contributors/records.csv@v1",
    "to": "patent.form/C1~invention-disclosure-form@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "patent.packet/C1@v1",
-   "to": "patent.packet/C1@v2",
-   "type": "revision_of",
-   "detail": null
-  },
-  {
-   "from": "input/priorities/business-priorities.md@v1",
-   "to": "research.scope@v1",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "research.scope@v1",
-   "to": "research.competitors@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.competitors@v1",
-   "to": "research.profile/c01-kelvra-systems@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.profile/c01-kelvra-systems@v1",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.competitors@v1",
-   "to": "research.profile/c02-noctra@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.profile/c02-noctra@v1",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.competitors@v1",
-   "to": "research.profile/c03-brightfield-analytics@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.profile/c03-brightfield-analytics@v1",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.competitors@v1",
-   "to": "research.profile/c04-veyra-labs@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.profile/c04-veyra-labs@v1",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.competitors@v1",
-   "to": "research.profile/c05-tallyway@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.profile/c05-tallyway@v1",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/reviews/reviews.json@v2",
-   "to": "research.needs@v2",
    "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
-   "from": "research.scope@v1",
-   "to": "research.needs@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.needs@v2",
-   "to": "research.matrix@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.matrix@v2",
-   "to": "research.findings@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v2",
-   "to": "research.tests@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/notes/C1-self-calibration.md@v1",
-   "to": "patent.extraction/C1@v2",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.extraction/C1@v2",
-   "type": "cite",
-   "detail": {
-    "span": "EX-0112",
-    "pointer": "/disclosures/0/date",
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/contributors/records.csv@v1",
-   "to": "patent.extraction/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C1@v2",
-   "to": "patent.prior_art/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C1@v2",
-   "to": "patent.comparison/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.prior_art/C1@v2",
-   "to": "patent.comparison/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.comparison/C1@v2",
-   "to": "patent.recommendation/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v2",
-   "to": "patent.recommendation/C1@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.needs@v2",
-   "to": "patent.recommendation/C1@v2",
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.extraction/C1@v1",
    "type": "read",
    "detail": {
-    "strength": "weak"
-   }
-  },
-  {
-   "from": "patent.recommendation/C1@v2",
-   "to": "patent.table@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/notes/C2-sensor-placement.md@v1",
-   "to": "patent.extraction/C2@v1",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.extraction/C2@v1",
-   "type": "read",
-   "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/contributors/records.csv@v1",
-   "to": "patent.extraction/C2@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C2@v1",
-   "to": "patent.prior_art/C2@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C2@v1",
-   "to": "patent.comparison/C2@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.prior_art/C2@v1",
-   "to": "patent.comparison/C2@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.comparison/C2@v1",
-   "to": "patent.recommendation/C2@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v2",
-   "to": "patent.recommendation/C2@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.needs@v2",
-   "to": "patent.recommendation/C2@v2",
-   "type": "read",
-   "detail": {
-    "strength": "weak"
-   }
-  },
-  {
-   "from": "patent.recommendation/C2@v2",
-   "to": "patent.table@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
-   "to": "patent.extraction/C3@v1",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.extraction/C3@v1",
-   "type": "read",
-   "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/contributors/records.csv@v1",
-   "to": "patent.extraction/C3@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C3@v1",
-   "to": "patent.prior_art/C3@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C3@v1",
-   "to": "patent.comparison/C3@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.prior_art/C3@v1",
-   "to": "patent.comparison/C3@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.comparison/C3@v1",
-   "to": "patent.recommendation/C3@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v2",
-   "to": "patent.recommendation/C3@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.needs@v2",
-   "to": "patent.recommendation/C3@v2",
-   "type": "read",
-   "detail": {
-    "strength": "weak"
-   }
-  },
-  {
-   "from": "patent.recommendation/C3@v2",
-   "to": "patent.table@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/notes/C4-battery-saving-sampling.md@v1",
-   "to": "patent.extraction/C4@v1",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.extraction/C4@v1",
-   "type": "read",
-   "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/contributors/records.csv@v1",
-   "to": "patent.extraction/C4@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C4@v1",
-   "to": "patent.prior_art/C4@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C4@v1",
-   "to": "patent.comparison/C4@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.prior_art/C4@v1",
-   "to": "patent.comparison/C4@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.comparison/C4@v1",
-   "to": "patent.recommendation/C4@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.findings@v2",
-   "to": "patent.recommendation/C4@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "research.needs@v2",
-   "to": "patent.recommendation/C4@v2",
-   "type": "read",
-   "detail": {
-    "strength": "weak"
-   }
-  },
-  {
-   "from": "patent.recommendation/C4@v2",
-   "to": "patent.table@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/consultant-email.eml.txt@v2",
-   "to": "patent.extraction/C1@v2",
-   "type": "cite",
-   "detail": {
-    "span": "EX-0140",
-    "pointer": "/contributors/0/date",
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
    "to": "patent.extraction/C1@v2",
-   "type": "cite",
+   "type": "read",
    "detail": {
-    "span": "EX-0118",
-    "pointer": "/disclosures/1",
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/2026-03-10-trade-show-demo.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/disclosures/consultant-email.eml.txt@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/consultant-email.eml.txt@v2",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v2",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v2",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/disclosures/history.csv@v2",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C1-self-calibration.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C2-sensor-placement.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C3-privacy-preserving-coordination.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/notes/C4-battery-saving-sampling.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/priorities/business-priorities.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0001.json@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0001.json@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0002.json@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0002.json@v1",
    "to": "patent.prior_art/C1@v2",
-   "type": "cite",
+   "type": "read",
    "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/publications/SYN-PUB-0005.json@v1",
-   "to": "patent.prior_art/C1@v2",
-   "type": "cite",
-   "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/publications/SYN-PUB-0011.json@v1",
-   "to": "patent.prior_art/C1@v2",
-   "type": "cite",
-   "detail": {
-    "strength": "strong"
-   }
-  },
-  {
-   "from": "input/publications/SYN-PUB-0001.json@v1",
-   "to": "patent.prior_art/C2@v1",
-   "type": "cite",
-   "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0003.json@v1",
-   "to": "patent.prior_art/C2@v1",
-   "type": "cite",
+   "to": "patent.prior_art/C3@v1",
+   "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0004.json@v1",
    "to": "patent.prior_art/C3@v1",
-   "type": "cite",
+   "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0005.json@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0005.json@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0005.json@v1",
+   "to": "patent.prior_art/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0006.pdf.txt@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0006.pdf.txt@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0006.pdf.txt@v1",
    "to": "patent.prior_art/C3@v1",
-   "type": "cite",
+   "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0007.json@v1",
    "to": "patent.prior_art/C4@v1",
-   "type": "cite",
+   "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0008.json@v1",
    "to": "patent.prior_art/C4@v1",
-   "type": "cite",
+   "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
    "from": "input/publications/SYN-PUB-0009.json@v1",
-   "to": "patent.prior_art/C1@v2",
+   "to": "patent.prior_art/C2@v1",
    "type": "read",
    "detail": {
-    "strength": "weak"
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
    }
   },
   {
@@ -1324,104 +1645,1340 @@
    "to": "patent.prior_art/C2@v1",
    "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/publications/SYN-PUB-0011.json@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/reviews/reviews.json@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/reviews/reviews.json@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/reviews/reviews.json@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/reviews/reviews.json@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/reviews/reviews.json@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "weak"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/filing-information-worksheet.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
+  },
+  {
+   "from": "input/templates/invention-disclosure-form.md@v1",
+   "to": "patent.portfolio@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "weak"
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v1",
+   "to": "patent.comparison/C1@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v1",
+   "to": "patent.recommendation/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v2",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v2",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C1@v2",
+   "to": "patent.recommendation/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C2@v1",
+   "to": "patent.recommendation/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C3@v1",
+   "to": "patent.recommendation/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.comparison/C4@v1",
+   "to": "patent.recommendation/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.comparison/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.recommendation/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.comparison/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.recommendation/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C1@v2",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C2@v1",
+   "to": "patent.comparison/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C2@v1",
+   "to": "patent.prior_art/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C2@v1",
+   "to": "patent.recommendation/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C2@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C2@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C3@v1",
+   "to": "patent.comparison/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C3@v1",
+   "to": "patent.prior_art/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C3@v1",
+   "to": "patent.recommendation/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C3@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C3@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C4@v1",
+   "to": "patent.comparison/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C4@v1",
+   "to": "patent.prior_art/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C4@v1",
+   "to": "patent.recommendation/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C4@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.extraction/C4@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.form/C1~filing-information-worksheet@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.form/C1~filing-information-worksheet@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.form/C1~invention-disclosure-form@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.form/C1~invention-disclosure-form@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.packet/C1@v1",
+   "to": "patent.handoff/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.extraction/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.extraction/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.extraction/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.extraction/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.extraction/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.handoff/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.prior_art/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.prior_art/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.prior_art/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.prior_art/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.recommendation/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.recommendation/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.recommendation/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.recommendation/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.portfolio@v1",
+   "to": "patent.recommendation/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v1",
+   "to": "patent.comparison/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v1",
+   "to": "patent.prior_art/C1@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v2",
+   "to": "patent.comparison/C1@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v2",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C1@v2",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C2@v1",
+   "to": "patent.comparison/C2@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C3@v1",
+   "to": "patent.comparison/C3@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.prior_art/C4@v1",
+   "to": "patent.comparison/C4@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.form/C1~filing-information-worksheet@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.form/C1~invention-disclosure-form@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.packet/C1@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.recommendation/C1@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.selection@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v2",
+   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v2",
+   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v2",
+   "to": "patent.selection@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C1@v2",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C2@v1",
+   "to": "patent.selection@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C2@v1",
+   "to": "patent.selection@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C2@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C2@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C3@v1",
+   "to": "patent.selection@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C3@v1",
+   "to": "patent.selection@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C3@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C3@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C4@v1",
+   "to": "patent.selection@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C4@v1",
+   "to": "patent.selection@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C4@v1",
+   "to": "patent.table@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.recommendation/C4@v1",
+   "to": "patent.table@v2",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.selection@v1",
+   "to": "patent.selection@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.table@v1",
+   "to": "patent.selection@v1",
+   "type": "read",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
+   }
+  },
+  {
+   "from": "patent.table@v1",
+   "to": "patent.table@v2",
+   "type": "revision_of",
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": null
    }
   },
   {
    "from": "patent.table@v2",
    "to": "patent.selection@v2",
    "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.table@v2",
-   "to": "patent.portfolio@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/reviews/reviews.json@v2",
-   "to": "patent.portfolio@v1",
-   "type": "read",
    "detail": {
-    "strength": "weak"
+    "span": null,
+    "pointer": null,
+    "strength": null
    }
   },
   {
-   "from": "input/templates/filing-information-worksheet.md@v1",
-   "to": "patent.form/C1~filing-information-worksheet@v2",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C1@v2",
-   "to": "patent.form/C1~filing-information-worksheet@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.form/C1~filing-information-worksheet@v2",
+   "from": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}@v1",
+   "to": "patent.prior_art/C1@v1",
    "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
-   "from": "patent.form/C1~filing-information-worksheet@v2",
-   "to": "patent.packet/C1@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/templates/invention-disclosure-form.md@v1",
-   "to": "patent.form/C1~invention-disclosure-form@v2",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "patent.extraction/C1@v2",
-   "to": "patent.form/C1~invention-disclosure-form@v2",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "input/disclosures/history.csv@v2",
-   "to": "patent.form/C1~invention-disclosure-form@v2",
+   "from": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}@v2",
+   "to": "patent.prior_art/C1@v2",
    "type": "read",
    "detail": {
+    "span": null,
+    "pointer": null,
     "strength": "strong"
    }
   },
   {
-   "from": "patent.form/C1~invention-disclosure-form@v2",
-   "to": "patent.packet/C1@v1",
+   "from": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}@v1",
+   "to": "patent.prior_art/C1@v1",
    "type": "read",
-   "detail": null
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   },
   {
-   "from": "patent.recommendation/C1@v2",
-   "to": "patent.packet/C1@v1",
+   "from": "query:patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}@v2",
+   "to": "patent.prior_art/C1@v2",
    "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.comparison/C1@v2",
-   "to": "patent.packet/C1@v1",
-   "type": "read",
-   "detail": null
-  },
-  {
-   "from": "patent.selection@v2",
-   "to": "patent.packet/C1@v1",
-   "type": "primary_input",
-   "detail": null
-  },
-  {
-   "from": "patent.packet/C1@v1",
-   "to": "patent.handoff/C1@v1",
-   "type": "primary_input",
-   "detail": null
+   "detail": {
+    "span": null,
+    "pointer": null,
+    "strength": "strong"
+   }
   }
  ]
 }

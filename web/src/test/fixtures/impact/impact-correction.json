@@ -1,71 +1,756 @@
 {
+ "as_of_seq": 1661,
  "change": {
   "kind": "correction",
-  "seq": 4311,
+  "seq": 1232,
+  "end_seq": 1250,
   "id": "K-0001",
-  "at": "2026-12-03T11:05:52Z",
+  "at": "2026-12-03T10:54:02.802751Z",
   "records": [
    {
-    "id": "research.needs@v2",
-    "from": 2,
-    "to": 3,
-    "doc_key": null,
-    "spans": null
+    "id": "input/notes/C4-battery-saving-sampling.md",
+    "kind": "record",
+    "from": 1,
+    "to": 2,
+    "doc_key": "D-0008",
+    "gone": false,
+    "spans": {
+     "kept": 0,
+     "changed": 0,
+     "gone": 0
+    }
    }
-  ]
+  ],
+  "queries": {
+   "rerun": 17,
+   "changed": []
+  }
  },
  "stale": [
   {
-   "ref": "research.needs@v2",
+   "ref": "patent.extraction/C3@v1",
    "freshness": "invalidated",
    "why": [
     {
-     "via": "cite",
-     "record": "research.needs@v2",
-     "span": "/needs/0/phrase",
-     "quote_before": "calibrates itself overnight",
-     "quote_after": "calibrates itself overnight with the door shut"
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
     }
    ],
-   "rebuilt_as": "research.needs@v3",
+   "rebuilt_as": "patent.extraction/C3@v2",
    "status": "rebuilt"
   },
   {
-   "ref": "research.matrix@v2",
-   "freshness": "dirty",
+   "ref": "patent.extraction/C4@v1",
+   "freshness": "invalidated",
    "why": [
     {
-     "via": "downstream",
-     "record": "research.needs@v2",
-     "through": "research.needs@v2"
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.extraction/C4@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.extraction/C2@v1",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
     }
    ],
    "rebuilt_as": null,
    "status": "rebuilding"
+  },
+  {
+   "ref": "patent.prior_art/C2@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C2@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  },
+  {
+   "ref": "patent.comparison/C2@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C2@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C2@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  },
+  {
+   "ref": "patent.recommendation/C2@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C2@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C2@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  },
+  {
+   "ref": "patent.prior_art/C3@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C3@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.comparison/C3@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C3@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C3@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.recommendation/C3@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C3@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C3@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.prior_art/C4@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C4@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.prior_art/C4@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.comparison/C4@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C4@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C4@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.comparison/C4@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.recommendation/C4@v1",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C4@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C4@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.recommendation/C4@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.extraction/C1@v2",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.extraction/C1@v3",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.prior_art/C1@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.comparison/C1@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C1@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.recommendation/C1@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.table@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C2@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C3@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C4@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C2@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C3@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C4@v1",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  },
+  {
+   "ref": "patent.selection@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C2@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C3@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C4@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.table@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "rebuilding"
+  },
+  {
+   "ref": "patent.form/C1~filing-information-worksheet@v2",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.form/C1~filing-information-worksheet@v3",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.form/C1~invention-disclosure-form@v2",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.form/C1~invention-disclosure-form@v3",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.packet/C1@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.form/C1~filing-information-worksheet@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.form/C1~invention-disclosure-form@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C1@v2",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
+  },
+  {
+   "ref": "patent.handoff/C1@v2",
+   "freshness": "dirty",
+   "why": [
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/notes/C4-battery-saving-sampling.md",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.packet/C1@v2",
+     "now": null
+    }
+   ],
+   "rebuilt_as": null,
+   "status": "settled"
   }
  ],
  "kept": [
   {
-   "ref": "research.scope@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
+   "ref": "patent.portfolio@v1",
+   "why": "no_cite_to_change",
+   "detail": "read input/notes/C4-battery-saving-sampling.md, but cites nothing in it that changed"
   }
  ],
  "plan": [
   {
-   "run": "R-0006",
-   "agent": "research",
+   "run": "R-0004",
+   "agent": "patent",
+   "for_runs": [
+    "R-0001"
+   ],
    "reworks": [
-    "research.matrix"
+    "patent.comparison/C2",
+    "patent.comparison/C4",
+    "patent.extraction/C1",
+    "patent.extraction/C2",
+    "patent.extraction/C3",
+    "patent.extraction/C4",
+    "patent.form/C1~filing-information-worksheet",
+    "patent.form/C1~invention-disclosure-form",
+    "patent.prior_art/C2",
+    "patent.prior_art/C4",
+    "patent.recommendation/C2",
+    "patent.recommendation/C4",
+    "patent.selection",
+    "patent.table"
    ],
    "state": "running"
   }
  ],
  "counts": {
-  "rebuilt": 1,
+  "rebuilt": 8,
   "kept": 1,
-  "if_keyed_on_every_read": 3,
+  "if_keyed_on_every_read": 23,
   "reviews_open": 0,
-  "approvals_waiting": 0
+  "approvals_waiting": 0,
+  "stale": 22,
+  "invalidated": 6,
+  "downstream": 16
  }
 }

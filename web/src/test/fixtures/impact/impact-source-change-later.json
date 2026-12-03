@@ -1,37 +1,19 @@
 {
+ "as_of_seq": 1225,
  "change": {
   "kind": "source_change",
-  "seq": 4100,
+  "seq": 872,
+  "end_seq": 888,
   "id": null,
-  "at": "2026-12-03T10:42:07Z",
+  "at": "2026-12-03T10:37:22.676430Z",
   "records": [
    {
-    "id": "input/disclosures/history.csv",
-    "from": 1,
-    "to": 2,
-    "doc_key": "D-0004",
-    "spans": {
-     "kept": 31,
-     "changed": 3,
-     "gone": 0
-    }
-   },
-   {
     "id": "input/disclosures/consultant-email.eml.txt",
+    "kind": "record",
     "from": 1,
     "to": 2,
     "doc_key": "D-0003",
-    "spans": {
-     "kept": 9,
-     "changed": 1,
-     "gone": 0
-    }
-   },
-   {
-    "id": "input/publications/SYN-PUB-0011.json",
-    "from": 0,
-    "to": 1,
-    "doc_key": "D-0020",
+    "gone": false,
     "spans": {
      "kept": 0,
      "changed": 0,
@@ -39,17 +21,26 @@
     }
    },
    {
-    "id": "input/reviews/reviews.json",
+    "id": "input/disclosures/history.csv",
+    "kind": "record",
     "from": 1,
     "to": 2,
-    "doc_key": "D-0021",
+    "doc_key": "D-0004",
+    "gone": false,
     "spans": {
-     "kept": 17,
+     "kept": 0,
      "changed": 0,
      "gone": 0
     }
    }
-  ]
+  ],
+  "queries": {
+   "rerun": 16,
+   "changed": [
+    "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+    "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}"
+   ]
+  }
  },
  "stale": [
   {
@@ -57,18 +48,26 @@
    "freshness": "invalidated",
    "why": [
     {
-     "via": "cite",
-     "record": "input/disclosures/history.csv",
-     "span": "EX-0112",
-     "quote_before": "DISC-05,2026-01-05,C1,outside email,Dr. Lin suggested using the door contact as a room-sealed signal for calibration",
-     "quote_after": "DISC-05,2025-11-21,C1,outside email,Dr. Varga suggested using the door contact as a room-sealed signal for calibration"
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
     },
     {
-     "via": "cite",
-     "record": "input/disclosures/consultant-email.eml.txt",
-     "span": "EX-0140",
-     "quote_before": "Date: Mon, 5 Jan 2026 09:12:40 +0100",
-     "quote_after": "Date: Fri, 21 Nov 2025 09:12:40 +0100"
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/disclosures/history.csv",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
     }
    ],
    "rebuilt_as": "patent.extraction/C1@v2",
@@ -80,90 +79,28 @@
    "why": [
     {
      "via": "read",
-     "record": "input/publications/SYN-PUB-0011.json",
-     "quote_after": "Family SYN-PRI-2023-0215: discloses F2, F3"
+     "reason": "cites nothing, so read-keyed",
+     "record": null,
+     "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    },
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": null,
+     "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"sensor\"]}",
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
     }
    ],
    "rebuilt_as": "patent.prior_art/C1@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "patent.form/C1~filing-information-worksheet@v1",
-   "freshness": "invalidated",
-   "why": [
-    {
-     "via": "read",
-     "record": "input/disclosures/history.csv",
-     "quote_before": "DISC-05,2026-01-05,C1,outside email,Dr. Lin suggested using the door contact as a room-sealed signal for calibration",
-     "quote_after": "DISC-05,2025-11-21,C1,outside email,Dr. Varga suggested using the door contact as a room-sealed signal for calibration"
-    }
-   ],
-   "rebuilt_as": "patent.form/C1~filing-information-worksheet@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "patent.form/C1~invention-disclosure-form@v1",
-   "freshness": "invalidated",
-   "why": [
-    {
-     "via": "read",
-     "record": "input/disclosures/history.csv",
-     "quote_before": "DISC-05,2026-01-05,C1,outside email,Dr. Lin suggested using the door contact as a room-sealed signal for calibration",
-     "quote_after": "DISC-05,2025-11-21,C1,outside email,Dr. Varga suggested using the door contact as a room-sealed signal for calibration"
-    }
-   ],
-   "rebuilt_as": "patent.form/C1~invention-disclosure-form@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "research.needs@v1",
-   "freshness": "invalidated",
-   "why": [
-    {
-     "via": "read",
-     "record": "input/reviews/reviews.json"
-    }
-   ],
-   "rebuilt_as": "research.needs@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "research.matrix@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.needs@v1"
-    }
-   ],
-   "rebuilt_as": "research.matrix@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "research.findings@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.matrix@v1"
-    }
-   ],
-   "rebuilt_as": "research.findings@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "research.tests@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.findings@v1"
-    }
-   ],
-   "rebuilt_as": "research.tests@v2",
    "status": "rebuilt"
   },
   {
@@ -172,8 +109,25 @@
    "why": [
     {
      "via": "downstream",
-     "record": "input/disclosures/history.csv",
-     "through": "patent.extraction/C1@v1"
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": null,
+     "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C1@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.comparison/C1@v2",
@@ -185,50 +139,28 @@
    "why": [
     {
      "via": "downstream",
-     "record": "input/disclosures/history.csv",
-     "through": "patent.comparison/C1@v1"
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.recommendation/C1@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "patent.recommendation/C2@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.findings@v1"
-    }
-   ],
-   "rebuilt_as": "patent.recommendation/C2@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "patent.recommendation/C3@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.findings@v1"
-    }
-   ],
-   "rebuilt_as": "patent.recommendation/C3@v2",
-   "status": "rebuilt"
-  },
-  {
-   "ref": "patent.recommendation/C4@v1",
-   "freshness": "dirty",
-   "why": [
-    {
-     "via": "downstream",
-     "record": "input/reviews/reviews.json",
-     "through": "research.findings@v1"
-    }
-   ],
-   "rebuilt_as": "patent.recommendation/C4@v2",
    "status": "rebuilt"
   },
   {
@@ -237,8 +169,25 @@
    "why": [
     {
      "via": "downstream",
-     "record": "input/disclosures/history.csv",
-     "through": "patent.recommendation/C1@v1"
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.table@v2",
@@ -250,11 +199,66 @@
    "why": [
     {
      "via": "downstream",
-     "record": "input/disclosures/history.csv",
-     "through": "patent.table@v1"
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.table@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.selection@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.form/C1~filing-information-worksheet@v1",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/disclosures/history.csv",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.form/C1~filing-information-worksheet@v2",
+   "status": "rebuilt"
+  },
+  {
+   "ref": "patent.form/C1~invention-disclosure-form@v1",
+   "freshness": "invalidated",
+   "why": [
+    {
+     "via": "read",
+     "reason": "cites nothing, so read-keyed",
+     "record": "input/disclosures/history.csv",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": null,
+     "now": null
+    }
+   ],
+   "rebuilt_as": "patent.form/C1~invention-disclosure-form@v2",
    "status": "rebuilt"
   },
   {
@@ -263,12 +267,73 @@
    "why": [
     {
      "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.comparison/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.extraction/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
      "record": "input/disclosures/history.csv",
-     "through": "patent.form/C1~invention-disclosure-form@v1"
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.form/C1~filing-information-worksheet@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/history.csv",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.form/C1~invention-disclosure-form@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": null,
+     "query": "patent.search_inputs?{\"kinds\":[\"prior_art_publication\"],\"limit\":1,\"terms\":[\"background\"]}",
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.prior_art/C1@v1",
+     "now": null
+    },
+    {
+     "via": "downstream",
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.recommendation/C1@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.packet/C1@v2",
-   "status": "waiting_approval"
+   "status": "rebuilt"
   },
   {
    "ref": "patent.handoff/C1@v1",
@@ -276,8 +341,14 @@
    "why": [
     {
      "via": "downstream",
-     "record": "input/disclosures/history.csv",
-     "through": "patent.packet/C1@v1"
+     "reason": "read a version the change reopened",
+     "record": "input/disclosures/consultant-email.eml.txt",
+     "query": null,
+     "span": null,
+     "quote_before": null,
+     "quote_after": null,
+     "through": "patent.packet/C1@v1",
+     "now": null
     }
    ],
    "rebuilt_as": "patent.handoff/C1@v2",
@@ -286,136 +357,111 @@
  ],
  "kept": [
   {
-   "ref": "research.scope@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
+   "ref": "patent.portfolio@v1",
+   "why": "early_cutoff_equal",
+   "detail": "2 searches it read ran again and found the same hits"
   },
   {
-   "ref": "research.competitors@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
+   "ref": "patent.extraction/C3@v1",
+   "why": "early_cutoff_equal",
+   "detail": "1 search it read ran again and found the same hits"
   },
   {
-   "ref": "research.profile/c01-kelvra-systems@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
-  },
-  {
-   "ref": "research.profile/c02-noctra@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
-  },
-  {
-   "ref": "research.profile/c03-brightfield-analytics@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
-  },
-  {
-   "ref": "research.profile/c04-veyra-labs@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
-  },
-  {
-   "ref": "research.profile/c05-tallyway@v1",
-   "why": "not_downstream",
-   "detail": "Reads nothing that changed."
+   "ref": "patent.extraction/C4@v1",
+   "why": "early_cutoff_equal",
+   "detail": "1 search it read ran again and found the same hits"
   },
   {
    "ref": "patent.extraction/C2@v1",
-   "why": "no_cite_to_change",
-   "detail": "Reads disclosures/history.csv only where candidate=C2; none of its cited rows changed."
+   "why": "early_cutoff_equal",
+   "detail": "1 search it read ran again and found the same hits"
   },
   {
    "ref": "patent.prior_art/C2@v1",
    "why": "early_cutoff_equal",
-   "detail": "Its searches re-ran on the new inputs and found the same hits, so the cascade stopped here."
+   "detail": "2 searches it read ran again and found the same hits"
   },
   {
    "ref": "patent.comparison/C2@v1",
    "why": "not_downstream",
-   "detail": "Built only from its own extraction and prior art, which were kept."
+   "detail": "read nothing the change moved"
   },
   {
-   "ref": "patent.extraction/C3@v1",
-   "why": "no_cite_to_change",
-   "detail": "Reads disclosures/history.csv only where candidate=C3; none of its cited rows changed."
+   "ref": "patent.recommendation/C2@v1",
+   "why": "not_downstream",
+   "detail": "read nothing the change moved"
   },
   {
    "ref": "patent.prior_art/C3@v1",
    "why": "early_cutoff_equal",
-   "detail": "Its searches re-ran on the new inputs and found the same hits, so the cascade stopped here."
+   "detail": "3 searches it read ran again and found the same hits"
   },
   {
    "ref": "patent.comparison/C3@v1",
    "why": "not_downstream",
-   "detail": "Built only from its own extraction and prior art, which were kept."
+   "detail": "read nothing the change moved"
   },
   {
-   "ref": "patent.extraction/C4@v1",
-   "why": "no_cite_to_change",
-   "detail": "Reads disclosures/history.csv only where candidate=C4; none of its cited rows changed."
+   "ref": "patent.recommendation/C3@v1",
+   "why": "not_downstream",
+   "detail": "read nothing the change moved"
   },
   {
    "ref": "patent.prior_art/C4@v1",
    "why": "early_cutoff_equal",
-   "detail": "Its searches re-ran on the new inputs and found the same hits, so the cascade stopped here."
+   "detail": "4 searches it read ran again and found the same hits"
   },
   {
    "ref": "patent.comparison/C4@v1",
    "why": "not_downstream",
-   "detail": "Built only from its own extraction and prior art, which were kept."
+   "detail": "read nothing the change moved"
   },
   {
-   "ref": "patent.portfolio@v1",
-   "why": "weak_read_noticed",
-   "detail": "Read reviews/reviews.json outside what it rests on; one low-priority recheck is open."
+   "ref": "patent.recommendation/C4@v1",
+   "why": "not_downstream",
+   "detail": "read nothing the change moved"
   }
  ],
  "plan": [
   {
-   "run": "R-0003",
-   "agent": "research",
-   "reworks": [
-    "research.needs",
-    "research.matrix",
-    "research.findings",
-    "research.tests"
-   ],
-   "state": "ended"
-  },
-  {
-   "run": "R-0004",
+   "run": "R-0002",
    "agent": "patent",
+   "for_runs": [
+    "R-0001"
+   ],
    "reworks": [
-    "patent.extraction/C1",
-    "patent.prior_art/C1",
     "patent.comparison/C1",
-    "patent.recommendation/C1",
-    "patent.recommendation/C2",
-    "patent.recommendation/C3",
-    "patent.recommendation/C4",
-    "patent.table",
-    "patent.selection",
+    "patent.extraction/C1",
     "patent.form/C1~filing-information-worksheet",
-    "patent.form/C1~invention-disclosure-form"
+    "patent.form/C1~invention-disclosure-form",
+    "patent.packet/C1",
+    "patent.prior_art/C1",
+    "patent.recommendation/C1",
+    "patent.selection",
+    "patent.table"
    ],
    "state": "ended"
   },
   {
-   "run": "R-0005",
+   "run": "R-0003",
    "agent": "patent",
+   "for_runs": [
+    "R-0001"
+   ],
    "reworks": [
-    "patent.packet/C1",
     "patent.handoff/C1"
    ],
-   "state": "running"
+   "state": "ended"
   }
  ],
  "counts": {
-  "rebuilt": 17,
-  "kept": 17,
-  "if_keyed_on_every_read": 27,
+  "rebuilt": 10,
+  "kept": 13,
+  "if_keyed_on_every_read": 10,
   "reviews_open": 0,
-  "approvals_waiting": 1
+  "approvals_waiting": 0,
+  "stale": 10,
+  "invalidated": 4,
+  "downstream": 6
  }
 }

@@ -192,9 +192,9 @@ test("re-uploading the change set rebuilds live in the same thread, through a re
 })
 
 test("the Inputs changed notice opens the Change impact panel: what went stale and why, and what was kept", async ({ page }) => {
-  // The panel reads GET /impact (and /graph), which the server does not serve yet: the
-  // change-impact contract's PR A adds them. Unskip once that lands.
-  test.skip(true, "needs the /impact and /graph reads (change-impact PR A); unskip when they land")
+  // The panel reads GET /impact (and /graph), served by the change-impact reads (PR #150).
+  // Verified unskipped against that branch's server; unskip once it merges.
+  test.skip(true, "needs the /impact and /graph reads (change-impact PR #150); unskip when it merges")
   // The test before re-uploaded the stillroom-v2 change set in this session; its notice carries the source.changed seq.
   expect(sessionUrl).not.toBe("")
   await page.goto(sessionUrl)
@@ -205,12 +205,22 @@ test("the Inputs changed notice opens the Change impact panel: what went stale a
   await expect(panel.getByRole("tab", { name: /Change impact/ })).toBeVisible()
   await expect(page).toHaveURL(/view=impact%3Aseq-\d+/)
   await expect(panel.getByRole("list", { name: "Legend" })).toBeVisible()
-  await expect(panel.locator("[data-count=rebuilt]")).toContainText(/\d+/)
+  // The counts this change set gives (two moved dates and one new publication, not the
+  // CLI demo's larger change set): 10 stale (4 direct, 6 downstream), all 10 rebuilt, 13 kept.
+  const counts = panel.locator("dl[aria-label='Impact counts']")
+  await expect(counts.locator("[data-count=stale] dd").first()).toHaveText("10")
+  await expect(counts.locator("[data-count=invalidated]")).toContainText("4 direct")
+  await expect(counts.locator("[data-count=downstream]")).toContainText("6 downstream")
+  await expect(counts.locator("[data-count=rebuilt] dd")).toHaveText("10")
+  await expect(counts.locator("[data-count=kept] dd")).toHaveText("13")
 
-  // Stale, each with a why that names the changed record.
+  // Stale, each with a why; the extraction's names the changed history.csv.
   const stale = panel.getByRole("region", { name: /Stale, and why/ })
   await expect(stale.locator("[data-ref^='patent.extraction/C1@']")).toBeVisible()
-  await expect(stale.locator("[data-ref^='patent.extraction/C1@'] [data-why]").first()).toContainText("disclosures/history.csv")
+  await expect(stale.locator("[data-ref^='patent.extraction/C1@'] [data-why]").filter({ hasText: "disclosures/history.csv" })).toHaveCount(1)
+  // The prior art went stale through the searches whose hits changed, which the graph draws as search nodes.
+  await expect(stale.locator("[data-ref^='patent.prior_art/C1@'] [data-why]").first()).toContainText("Read the hits of the search")
+  await expect(panel.locator("[data-node-type=query]").first()).toBeVisible()
   // Kept, each with why: the other candidates' work did not read the change.
   const kept = panel.getByRole("region", { name: /Kept, and why/ })
   await expect(kept.locator("[data-ref]").first()).toBeVisible()

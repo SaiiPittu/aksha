@@ -13,6 +13,9 @@ const IMPACT = [
   { key: "untouched", label: "Not touched", tone: "idle" },
 ] as const
 
+/** A node kind that is not an artifact or an input: a recorded search, which does not open. */
+const KINDS = [{ key: "query", label: "search (not openable)" }] as const
+
 const EDGES = [
   { key: "cite", label: "cites", dash: undefined },
   { key: "read", label: "read", dash: "6 4" },
@@ -27,6 +30,12 @@ export function Legend({ mode }: { mode: "freshness" | "impact" }) {
       {items.map((i) => (
         <span role="listitem" key={i.key} data-legend={i.key} className="inline-flex items-center gap-1.5">
           <span aria-hidden className={cn("size-2.5 rounded-[3px] border", swatch[i.tone])} />{i.label}
+        </span>
+      ))}
+      <span aria-hidden className="h-3 w-px bg-border" />
+      {KINDS.map((k) => (
+        <span role="listitem" key={k.key} data-legend={k.key} className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-4 rounded-full border border-dotted border-muted-foreground/70 bg-muted/40" />{k.label}
         </span>
       ))}
       <span aria-hidden className="h-3 w-px bg-border" />

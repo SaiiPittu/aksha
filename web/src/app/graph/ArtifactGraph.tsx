@@ -5,10 +5,10 @@ import {
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import "./graph.css"
-import { FileText, Layers, Package } from "lucide-react"
+import { FileText, Layers, Package, Search } from "lucide-react"
 import type { Graph } from "@/api"
 import { cn } from "@/lib/utils"
-import { buildGraphModel, freshnessMeta, layoutModel, NODE_H, NODE_W, openingViewport, type Highlight, type ModelEdge, type ModelNode } from "./model"
+import { buildGraphModel, freshnessMeta, queryText, layoutModel, NODE_H, NODE_W, openingViewport, type Highlight, type ModelEdge, type ModelNode } from "./model"
 import { Legend } from "./Legend"
 
 type Data = { node: ModelNode; dim: boolean; onActivate: (n: ModelNode) => void }
@@ -27,31 +27,48 @@ const chipTone: Record<string, string> = {
 function NodeCard({ data }: NodeProps<FlowNode>) {
   const { node: n, dim, onActivate } = data
   const f = freshnessMeta(n.freshness)
-  const Icon = n.type === "record" ? FileText : n.type === "group" ? Layers : Package
+  const Icon = n.type === "record" ? FileText : n.type === "group" ? Layers : n.type === "query" ? Search : Package
+  // A query node (a recorded search) is the path a change took, not a thing to open.
+  const query = n.type === "query"
   const what = n.type === "group" ? `Expand ${n.label}` : `Open ${n.label}`
+  const hits = query && n.tone === "changed"
+  const full = query && n.source ? queryText(n.source) : n.label
+  const className = cn(
+    "nopan nodrag flex flex-col justify-center gap-0.5 rounded-lg border bg-card px-2.5 text-left shadow-xs transition-[opacity,box-shadow] outline-none",
+    !query && "hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/60",
+    n.type === "group" && "border-dashed bg-muted/50",
+    query && "rounded-full border-dotted bg-muted/40 px-3.5 shadow-none",
+    n.tone && toneClass[n.tone],
+    dim && "opacity-45 hover:opacity-100 focus-visible:opacity-100",
+  )
+  const body = <>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className={cn("min-w-0 flex-1 truncate text-[12px] font-medium text-foreground", query && "font-mono text-[11px] font-normal")}>{n.label}</span>
+      {n.changed && !query && <span className="shrink-0 rounded-full bg-status-wait px-1.5 text-[10px] leading-4 font-medium text-background">changed</span>}
+      {hits && <span className="shrink-0 rounded-full bg-status-wait px-1.5 text-[10px] leading-4 font-medium text-background">new hits</span>}
+    </span>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground">{n.sub}</span>
+      {f && <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] leading-4 font-medium", chipTone[f.tone])}>{f.label}</span>}
+    </span>
+  </>
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} className="aksha-handle" />
-      <button type="button" onClick={() => onActivate(n)} data-node-id={n.id} data-tone={n.tone ?? "none"}
-        aria-label={`${what}${n.changed ? ", changed" : ""}${f ? `, ${f.label}` : ""}`}
-        style={{ width: NODE_W, height: NODE_H }}
-        className={cn(
-          "nopan nodrag flex flex-col justify-center gap-0.5 rounded-lg border bg-card px-2.5 text-left shadow-xs transition-[opacity,box-shadow] outline-none",
-          "hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/60",
-          n.type === "group" && "border-dashed bg-muted/50",
-          n.tone && toneClass[n.tone],
-          dim && "opacity-45 hover:opacity-100 focus-visible:opacity-100",
-        )}>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{n.label}</span>
-          {n.changed && <span className="shrink-0 rounded-full bg-status-wait px-1.5 text-[10px] leading-4 font-medium text-background">changed</span>}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground">{n.sub}</span>
-          {f && <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] leading-4 font-medium", chipTone[f.tone])}>{f.label}</span>}
-        </span>
-      </button>
+      {query ? (
+        <div role="img" data-node-id={n.id} data-node-type="query" data-tone={n.tone ?? "none"} title={full}
+          aria-label={`Search ${full}${hits ? ", its hits changed" : ""} (not openable)`}
+          style={{ width: NODE_W, height: NODE_H }} className={className}>
+          {body}
+        </div>
+      ) : (
+        <button type="button" onClick={() => onActivate(n)} data-node-id={n.id} data-node-type={n.type} data-tone={n.tone ?? "none"}
+          aria-label={`${what}${n.changed ? ", changed" : ""}${f ? `, ${f.label}` : ""}`}
+          style={{ width: NODE_W, height: NODE_H }} className={className}>
+          {body}
+        </button>
+      )}
       <Handle type="source" position={Position.Right} isConnectable={false} className="aksha-handle" />
     </>
   )
@@ -103,6 +120,7 @@ function Canvas({ graph, highlight, onOpen, className, groupAbove }: ArtifactGra
   const flow = useReactFlow()
 
   const activate = (n: ModelNode) => {
+    if (n.type === "query") return
     if (n.type === "group") setExpanded((s) => new Set([...s, n.id]))
     else onOpen?.(n)
   }

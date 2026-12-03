@@ -111,11 +111,12 @@ page. `graph` draws every input record and artifact version of a session or run,
 the left and each version to the right of what it read, with zoom, pan, fit and a freshness
 legend; a click opens the node in the panel. Past 40 nodes, untouched siblings fold into a
 group that expands on click, and a slot's older versions fold into its latest (Every
-version shows them). `impact` opens from the "Inputs changed" notice (which carries the
+version shows them). A recorded search whose hits a re-run changed is drawn as a search
+node (the path a change took to work that cites nothing); it does not open. `impact` opens from the "Inputs changed" notice (which carries the
 `source.changed` seq) and from an applied correction: open it with
 `impactView({ correction: "K-0001" })` or `impactView({ sinceSeq })` from
 `features/session`. It shows the counts, the graph with changed, stale and kept nodes marked,
 then the story in order: what changed, stale with why, kept with why, the rebuild plan and
 live status. It refetches `/impact` when the session's runs, reviews or approvals move.
 The model and story are pure (`app/graph/model.ts`, `app/graph/impact.ts`); tests read the
-fixtures in `src/test/fixtures/impact/`.
+fixtures in `src/test/fixtures/impact/`, real responses saved from `aksha serve`.

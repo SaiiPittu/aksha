@@ -6,6 +6,8 @@
 //    them disappears, the node lists its versions);
 //  - groups: past `groupAbove` (60) nodes, three or more untouched, current siblings (artifacts of one
 //    kind, or inputs in one folder) fold into one group node that expands on click.
+// Query nodes (a recorded search whose hits a re-run changed) are drawn as their own kind:
+// not openable, never grouped, placed beside the inputs.
 // Nothing that a change touched (a changed input, a stale or kept artifact) is ever grouped,
 // and the impact panel can draw only what the change touched (`onlyTouched`).
 
@@ -19,7 +21,7 @@ export interface Highlight { changed: Set<string>; stale: Set<string>; kept: Set
 
 export interface ModelNode {
   id: string
-  type: "record" | "artifact" | "group"
+  type: "record" | "artifact" | "query" | "group"
   label: string
   /** The second line: the kind and version, the folder, or how many a group holds. */
   sub: string
@@ -67,13 +69,40 @@ export function toneOf(id: string, h?: Highlight): Tone | undefined {
   return undefined
 }
 
+/** A query node's text: `query:<text>@v1` → `<text>`. */
+export const queryText = (n: Pick<GraphNode, "id" | "query">) => n.query ?? slotOf(n.id).replace(/^query:/, "")
+
+// The arguments a person tells two searches apart by come first.
+const telling = ["terms", "query", "q", "text", "kinds", "kind"]
+/**
+ * A recorded query for a node card: the name it calls, then its arguments compactly, the
+ * telling ones first. `patent.search_inputs?{"limit":1,"terms":["sensor"]}` →
+ * `{ name: "patent.search_inputs", args: "terms: sensor · limit: 1" }`.
+ */
+export function queryParts(text: string): { name: string; args: string } {
+  const i = text.indexOf("?")
+  if (i < 0) return { name: text, args: "" }
+  const name = text.slice(0, i), raw = text.slice(i + 1)
+  let parsed: unknown
+  try { parsed = JSON.parse(raw) } catch { return { name, args: raw } }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { name, args: raw }
+  const rank = (k: string) => (telling.includes(k) ? telling.indexOf(k) : telling.length)
+  const args = Object.entries(parsed as Record<string, unknown>)
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)}`)
+    .join(" · ")
+  return { name, args }
+}
+
 function asNode(n: GraphNode, h?: Highlight): ModelNode {
   const record = n.type === "record"
+  const query = n.type === "query"
   const v = versionOf(n)
-  const label = record ? (n.label ?? slotOf(n.id)).replace(/^input\//, "") : n.label ?? slotOf(n.id)
-  const sub = record ? `input · v${v}` : `${slotOf(n.id)} · v${v}`
+  const q = query ? queryParts(queryText(n)) : undefined
+  const label = record ? (n.label ?? n.record ?? slotOf(n.id)).replace(/^input\//, "") : q ? (q.args || q.name) : n.label ?? slotOf(n.id)
+  const sub = record ? `input · v${v}` : q ? `${q.args ? `${q.name} · ` : ""}v${v}` : `${slotOf(n.id)} · v${v}`
   return {
-    id: n.id, type: record ? "record" : "artifact", label, sub, freshness: n.freshness ?? undefined,
+    id: n.id, type: record ? "record" : query ? "query" : "artifact", label, sub, freshness: n.freshness ?? undefined,
     changed: !!n.changed, tone: toneOf(n.id, h) ?? (n.changed ? "changed" : undefined), versions: [v], source: n,
   }
 }
@@ -190,7 +219,7 @@ export function layoutModel(model: GraphModel): Map<string, Placed> {
   // Anything else that reads nothing drawn here starts beside them, not further left.
   const read = new Set(model.edges.map((e) => e.to))
   for (const n of model.nodes) {
-    const input = n.type === "record" || n.id.startsWith("group:input:")
+    const input = n.type === "record" || n.type === "query" || n.id.startsWith("group:input:")
     if (input || !read.has(n.id)) g.setEdge(root, n.id, { weight: input ? 1000 : 1, minlen: 1 })
   }
   dagre.layout(g)
@@ -202,6 +231,9 @@ export function layoutModel(model: GraphModel): Map<string, Placed> {
   }
   return out
 }
+
+/** The canvas toolbar's height (node and edge counts, the toggles), kept clear when the graph opens at its top. */
+const TOOLBAR = 52
 
 /** Below this zoom the node text stops being readable. */
 export const READABLE = 0.7
@@ -218,7 +250,8 @@ export function openingViewport(placed: Iterable<{ x: number; y: number }>, w: n
   const fit = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0), 1)
   const zoom = Math.max(fit, READABLE)
   const x = fit >= READABLE ? (w - (x1 - x0) * zoom) / 2 - x0 * zoom : pad - x0 * zoom
-  const y = (y1 - y0) * zoom <= h ? (h - (y1 - y0) * zoom) / 2 - y0 * zoom : pad - y0 * zoom
+  // Taller than the canvas: start at the top, below the toolbar that sits over the canvas.
+  const y = (y1 - y0) * zoom <= h ? (h - (y1 - y0) * zoom) / 2 - y0 * zoom : TOOLBAR - y0 * zoom
   return { x, y, zoom }
 }
 
