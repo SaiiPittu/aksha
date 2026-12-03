@@ -163,6 +163,20 @@ def applied_change(view: LogView, ident: str) -> Change | None:
     return Change("correction", start, end, at, ident, artifact=(old, new))
 
 
+def change_at(view: LogView, since_seq: int) -> Change | None:
+    """The change ``GET /impact?since_seq=`` opens (ADR-P05 I1f); None if none.
+
+    The seq of an applied correction's ``correction.applied`` fact, or of its change's
+    first fact (its ``impact_seq``: the ``source.changed`` or the saved version), opens
+    that correction's change. Any other seq opens the first ``source.changed`` at or
+    after it.
+    """
+    for found in corrections(view).values():
+        if found.applied_seq is not None and since_seq in (found.applied_seq, _start(view, found)):
+            return applied_change(view, found.correction)
+    return source_change(view, since_seq)
+
+
 def old_value(view: LogView, found: Correction, blobs: BlobStore | None = None) -> Any:
     """What the target held when the correction was proposed; None when it cannot be read.
 

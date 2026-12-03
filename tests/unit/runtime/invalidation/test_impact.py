@@ -10,7 +10,7 @@ import pytest
 from aksha.runtime.canonical import canonical_json
 from aksha.runtime.corrections.commands import decide_correction, propose_correction
 from aksha.runtime.corrections.types import Evidence, Target
-from aksha.runtime.corrections.view import applied_change
+from aksha.runtime.corrections.view import applied_change, change_at
 from aksha.runtime.interrupts.approvals import request_events
 from aksha.runtime.interrupts.types import ActionBody
 from aksha.runtime.invalidation.commands import apply_source_change
@@ -268,3 +268,28 @@ def test_an_artifact_correction_is_a_change_its_readers_rebuild_from(bench: Benc
                         "p.recommend/X@v1": ("dirty", "pending", None)}  # fmt: skip
     (why,) = i.stale[0].why
     assert (why.via, why.through, why.now) == ("read", "p.extract/X@v1", "p.extract/X@v2")
+
+
+def test_since_seq_opens_a_correction_from_its_applied_fact_and_from_its_impact_seq(
+    bench: Bench,
+) -> None:
+    """The contract's ``since_seq``: a correction's applied fact, or its change's first seq."""
+    chain(bench)
+    target = Target("artifact", "p.extract/X", "v1", path="/v")
+    assert propose_correction(bench.store, OWNER, bench.ids, target, 7,
+                              [Evidence("the value is seven")], route="artifact",
+                              approver="person", by="person", held=1).accepted  # fmt: skip
+    assert decide_correction(bench.store, OWNER, "K-0001", approve=True, by="person",
+                             version_now=lambda t: t.version, kinds=KINDS).accepted  # fmt: skip
+    later = move(bench, "K")
+    view = bench.view()
+    (applied,) = [e.seq for e in view.events if e.type == "correction.applied"]
+    change = applied_change(view, "K-0001")
+    assert change is not None and change.seq < applied <= change.end < later
+    assert change_at(view, applied) == change_at(view, change.seq) == change
+    # Any other seq opens the first input change at or after it, as before.
+    for seq in [*range(change.seq + 1, applied), *range(applied + 1, later + 1)]:
+        found = change_at(view, seq)
+        assert found is not None and found.seq == later, seq
+    assert change_at(view, 0) == source_change(view, 0)
+    assert change_at(view, later + 1) is None

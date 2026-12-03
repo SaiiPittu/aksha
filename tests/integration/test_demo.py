@@ -33,6 +33,7 @@ from aksha.interfaces.demo.world import (
     copy_base,
 )
 from aksha.interfaces.http.impact import impact_router
+from aksha.runtime.projections.view import load_view
 from tests.support.events import START
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,11 +221,20 @@ def test_the_impact_read_counts_what_the_demo_prints(
     app.include_router(impact_router(
         lambda: open_store(work / "aksha.sqlite", FakeClock(START), writer=False),
         lambda: FilesystemBlobStore(work / "blobs"), lambda: DEMO_OWNER))  # fmt: skip
-    with TestClient(app) as client:
-        r = client.get("/api/v1/impact", params={"since_seq": 0})
+    store = open_store(work / "aksha.sqlite", FakeClock(START), writer=False)
+    try:
+        view = load_view(store, DEMO_OWNER)
+    finally:
+        store.close()
+    (moved,) = [e.seq for e in view.events if e.type == "source.changed"]
+    with TestClient(app) as client:  # the seq the "Inputs changed" notice carries
+        r = client.get("/api/v1/impact", params={"since_seq": moved})
     assert r.status_code == 200, r.text
     found = r.json()
+    assert found["change"]["seq"] == moved
     counts, change = found["counts"], report["change"]
+    # The stillroom-v2 change set, pinned as numbers: the web and the CLI share them.
+    assert (counts["rebuilt"], counts["kept"], counts["if_keyed_on_every_read"]) == (17, 17, 27)
     assert counts["rebuilt"] == len(report["rebuilt"])
     assert counts["kept"] == sum(len(k) for k in report["kept"].values())
     assert counts["if_keyed_on_every_read"] == change["read_keyed"]

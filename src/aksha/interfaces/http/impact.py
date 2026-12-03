@@ -21,6 +21,9 @@ GET      ``/corrections/{id}``                       one, with what it reopened 
 =======  ==========================================  =========================================
 
 Every read takes ``?as_of_seq=N``: the log up to that seq (a later seq reads the latest).
+``?since_seq=`` opens a correction's change from its applied fact or its ``impact_seq``,
+else the first input change at or after it (``corrections.view.change_at``). Every
+refusal, a bad query parameter included, is ``{"error": {"code", "message", "details"}}``.
 Another owner's session, run, change or correction reads as unknown, 404 (ADR-P19 D9).
 The shapes are the contract in the change-impact design note; the web app codes against
 them.
@@ -28,19 +31,27 @@ them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Coroutine, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from aksha.runtime.artifacts.ports import BlobStore
 from aksha.runtime.canonical import thaw
 from aksha.runtime.corrections.types import Correction
-from aksha.runtime.corrections.view import applied_change, corrections, old_value, outcome
+from aksha.runtime.corrections.view import (
+    applied_change,
+    change_at,
+    corrections,
+    old_value,
+    outcome,
+)
 from aksha.runtime.invalidation.graph import Edge, Graph, Node, artifact_graph
-from aksha.runtime.invalidation.impact import Impact, Why, impact, source_change
+from aksha.runtime.invalidation.impact import Impact, Why, impact
 from aksha.runtime.invalidation.view import invalidation_view, runs_for
 from aksha.runtime.projections.view import LogView, load_view
 from aksha.runtime.session.views import run_sessions
@@ -53,10 +64,43 @@ CITES_PREFIX = "cites "
 """The text ``ProposeCorrection`` gives the evidence item each ``cites`` entry becomes."""
 
 
-def error(status: int, code: str, message: str) -> JSONResponse:
+def error(status: int, code: str, message: str, details: Any = None) -> JSONResponse:
     """The one error shape: ``{"error": {"code", "message", "details"}}``."""
-    body = {"error": {"code": code, "message": message, "details": None}}
+    body = {"error": {"code": code, "message": message, "details": details}}
     return JSONResponse(body, status_code=status)
+
+
+def invalid(e: RequestValidationError) -> JSONResponse:
+    """FastAPI's refusal of a bad parameter, as 422 ``validation`` in the one error shape.
+
+    ``details`` lists each bad parameter (the last part of FastAPI's location) and why.
+    """
+    details = [{"parameter": str(x["loc"][-1]) if x.get("loc") else None,
+                "in": str(x["loc"][0]) if x.get("loc") else None, "problem": str(x["msg"])}
+               for x in e.errors()]  # fmt: skip
+    message = "; ".join(f"{d['parameter']}: {d['problem']}" for d in details)
+    return error(422, "validation", message or "invalid request", details)
+
+
+class ShapedErrors(APIRoute):
+    """A route whose request validation fails in the one error shape, not FastAPI's.
+
+    An exception handler can only be set on the app; this keeps the mapping to this
+    router's routes. (``reads.py`` still answers a bad query parameter with FastAPI's
+    ``{"detail": ...}`` body.)
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        """The handler, with a ``RequestValidationError`` answered as :func:`invalid`."""
+        handler = super().get_route_handler()
+
+        async def shaped(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as e:
+                return invalid(e)
+
+        return shaped
 
 
 # --- shaping: pure functions from runtime values to the wire --------------------------
@@ -172,7 +216,7 @@ def impact_router(
     tenant_dep: Callable[..., str],
 ) -> APIRouter:
     """The change-impact reads (module doc) over a read-only store and the blob store."""
-    router = APIRouter(prefix=API)
+    router = APIRouter(prefix=API, route_class=ShapedErrors)
 
     @contextmanager
     def reading(owner: str, as_of_seq: int | None) -> Iterator[LogView]:
@@ -227,9 +271,9 @@ def impact_router(
                 if change is None:
                     return error(409, "not_applied", f"{correction} is not applied")
             else:
-                change = source_change(view, int(since_seq or 0))
+                change = change_at(view, int(since_seq or 0))
                 if change is None:
-                    return error(404, "not_found", f"no input change at or after {since_seq}")
+                    return error(404, "not_found", f"no change at or after {since_seq}")
             found = impact(view, change, blobs=blobs)
         return impact_to_json(found)
 

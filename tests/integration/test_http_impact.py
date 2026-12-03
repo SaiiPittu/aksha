@@ -15,6 +15,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,14 +23,22 @@ from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 
 from aksha import data
+from aksha.adapters.blobs.filesystem import FilesystemBlobStore
+from aksha.adapters.clock.fake import FakeClock
+from aksha.adapters.storage.sqlite import open_store
 from aksha.app import DEFAULT_AGENTS, DEFAULT_EXTENSIONS, open_blob_store, open_reader, open_session
 from aksha.interfaces.http.impact import impact_router
 from aksha.interfaces.http.reads import reads_router
+from aksha.runtime.artifacts.types import ArtifactRef
+from aksha.runtime.corrections.commands import decide_correction, propose_correction
+from aksha.runtime.corrections.types import Evidence, Target
 from aksha.runtime.projections.view import load_view
 from aksha.runtime.session import named as n
 from aksha.runtime.session.views import RunStatus, run_statuses
 from aksha.runtime.session.worker import RuntimeThread
 from aksha.runtime.storage.ports import EventStore
+from tests.support.events import START
+from tests.support.invalidation import KINDS, Bench, catalogue, record
 from tests.support.session import config
 
 OWNER = "maya"
@@ -205,6 +214,68 @@ def test_the_impact_of_the_correction_says_why_each_output_reopened(world: World
     assert world.get("/impact", since_seq=change["seq"])["change"] == change
 
 
+def test_since_seq_opens_the_source_correction_from_its_applied_fact_and_its_impact_seq(
+    world: World,
+) -> None:
+    """The "Inputs changed" notice of a correction carries one of these seqs (I1f)."""
+    store = world.reader()
+    try:
+        view = load_view(store, OWNER)
+    finally:
+        store.close()
+    (applied,) = [e.seq for e in view.events if e.type == "correction.applied"]
+    found = world.get("/impact", correction="K-0001")
+    impact_seq = world.get("/corrections/K-0001")["impact_seq"]
+    assert impact_seq == found["change"]["seq"] < applied <= found["change"]["end_seq"]
+    assert world.get("/impact", since_seq=applied) == found
+    assert world.get("/impact", since_seq=impact_seq) == found
+    # A seq after the correction's change, with no input change after it, opens none.
+    assert world.status("/impact", since_seq=found["change"]["end_seq"] + 1)[0] == 404
+
+
+def test_since_seq_opens_an_artifact_correction_from_its_applied_fact_and_its_impact_seq(
+    tmp_path: Path,
+) -> None:
+    bench = Bench(tmp_path)
+    try:
+        bench.start("R-0001")
+        bench.save("R-0001", "p.extract/X", {"v": 1}, reads=[record("K")])
+        bench.save("R-0001", "p.compare/X", {"rows": []},
+                   reads=[ArtifactRef.parse("p.extract/X@v1").as_input()])  # fmt: skip
+        target = Target("artifact", "p.extract/X", "v1", path="/v")
+        assert propose_correction(bench.store, bench.owner, bench.ids, target, 7,
+                                  [Evidence("the value is seven")], route="artifact",
+                                  approver="person", by="person", held=1).accepted  # fmt: skip
+        assert decide_correction(bench.store, bench.owner, "K-0001", approve=True,
+                                 by="person", version_now=lambda t: t.version,
+                                 kinds=KINDS).accepted  # fmt: skip
+        (applied,) = [e.seq for e in bench.events() if e.type == "correction.applied"]
+    finally:
+        bench.close()
+    app = FastAPI()
+    app.include_router(impact_router(
+        lambda: open_store(tmp_path / "aksha.sqlite", FakeClock(START), writer=False,
+                           catalogue=catalogue()),
+        lambda: FilesystemBlobStore(tmp_path / "blobs"), lambda: bench.owner))  # fmt: skip
+    with TestClient(app) as client:
+
+        def get(**params: Any) -> tuple[int, Any]:
+            r = client.get("/api/v1/impact", params=params)
+            return r.status_code, r.json()
+
+        status, found = get(correction="K-0001")
+        assert status == 200, found
+        change = found["change"]
+        assert change["kind"] == "correction" and change["records"][0]["kind"] == "artifact"
+        (listed,) = client.get("/api/v1/corrections").json()["corrections"]
+        assert listed["impact_seq"] == change["seq"] < applied <= change["end_seq"]
+        assert get(since_seq=applied) == (200, found)
+        assert get(since_seq=change["seq"]) == (200, found)
+        # A seq in between, with no input change after it, opens none.
+        for seq in [*range(change["seq"] + 1, applied), change["end_seq"] + 1]:
+            assert get(since_seq=seq)[0] == 404, seq
+
+
 def test_as_of_seq_reads_the_log_as_it_stood(world: World) -> None:
     status, body = world.status("/impact", correction="K-0001", as_of_seq=world.seq["proposed"])
     assert status == 409 and body["error"]["code"] == "not_applied"
@@ -259,6 +330,17 @@ def test_a_read_that_names_neither_or_both_is_refused(world: World) -> None:
     ):
         status, body = world.status(path, **params)
         assert status == 422 and body["error"]["code"] == "validation", (path, body)
-    assert world.status("/graph", session=SESSION, as_of_seq=-1)[0] == 422
-    assert world.status("/graph", session=SESSION, versions="some")[0] == 422
+    # A bad query parameter is refused in the same shape, naming the parameter.
+    bad: tuple[tuple[str, dict[str, Any], str], ...] = (
+        ("/graph", {"session": SESSION, "as_of_seq": -1}, "as_of_seq"),
+        ("/graph", {"session": SESSION, "versions": "some"}, "versions"),
+        ("/impact", {"since_seq": "soon"}, "since_seq"),
+        ("/corrections", {"as_of_seq": "x"}, "as_of_seq"),
+        ("/corrections/K-0001", {"as_of_seq": -1}, "as_of_seq"),
+    )
+    for path, params, name in bad:
+        status, body = world.status(path, **params)
+        assert status == 422 and set(body) == {"error"}, (path, body)
+        assert body["error"]["code"] == "validation" and name in body["error"]["message"]
+        assert [d["parameter"] for d in body["error"]["details"]] == [name]
     assert world.status("/impact", since_seq=world.seq["end"] + 1)[0] == 404

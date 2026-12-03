@@ -16,9 +16,10 @@ correction's saved version (``corrections.view``). Its ``seq`` is the ``source.c
    order. That is the outcome rule of ``corrections.view.outcome`` (C1f), for any change.
 2. **Why.** For an invalidated version, each read that moved or is gone: a record read is
    ``cite`` when the version cites a span over that record whose text changed (the span,
-   and the quote it held), else ``read``; a query, a statement, the clock and an artifact
-   read are ``read``; the ``reason`` is citation keying's (M2: ``cited span``, ``scoped
-   record``, ``cites nothing, so read-keyed``, ...). For a dirty version, each read that is
+   and the quote it held; ``quote_after`` stays None, the new text is not a span), else
+   ``read``; a query, a statement, the clock and an artifact read are ``read``; the
+   ``reason`` is citation keying's (M2: ``cited span``, ``scoped record``, ``cites
+   nothing, so read-keyed``, ...). For a dirty version, each read that is
    unsettled is ``downstream``, ``through`` the upstream version it read, with the record
    or query the chain ends at.
 3. **Status** of each stale version now: ``waiting_review`` while a diff review of it is
@@ -135,7 +136,12 @@ class ChangedRecord:
 
 @dataclass(frozen=True)
 class Why:
-    """One reason a version went stale (module doc, item 2)."""
+    """One reason a version went stale (module doc, item 2).
+
+    ``quote_after`` is always None, by design: the changed text of a cited span is not
+    stored as a span, so only the old quote (``quote_before``) can be named. The field is
+    kept so the wire shape holds it (null) for a client that renders both.
+    """
 
     via: Via
     reason: str
