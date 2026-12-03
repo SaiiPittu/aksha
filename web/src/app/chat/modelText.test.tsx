@@ -8,6 +8,8 @@ import { foldMessages, initialStore } from "@/features/session/reducer"
 import { isWorldWebUrl, webRecordId } from "@/features/session/worldWeb"
 import type { SpanRef, ViewRef } from "@/features/session/types"
 import { MarkdownView, linkKind, parseMarkdown } from "@/app/views/MarkdownView"
+import { SpanPassage } from "@/app/views/SpanPassage"
+import { sliceChars, withSpanPassage } from "@/features/session/spans"
 import { MODEL_TEXT, modelTextStream } from "@/test/fixtures/modelText"
 import { TextPart } from "./Parts"
 
@@ -30,10 +32,24 @@ describe("the session stream's span index", () => {
   it("indexes every minted span by its ID, with its record, offsets, version and quote", () => {
     const s = folded()
     expect(Object.keys(s.spans ?? {}).sort()).toEqual(["EX-0168", "EX-0239", "EX-0242"])
-    expect(s.spans!["EX-0239"]).toMatchObject({ recordId: "web/corvane.example/product", source: "web", start: 120, end: 236, version: "sha256:0b1c" })
-    expect(s.spans!["EX-0239"].quote).toContain("USD 199 per unit")
+    expect(s.spans!["EX-0239"]).toEqual({ id: "EX-0239", recordId: "web/corvane.example/product", source: "web", start: 120, end: 236, version: "sha256:0b1c" })
     const text = s.messages.flatMap((m) => m.parts).find((p) => p.type === "text")
     expect(text).toMatchObject({ type: "text", text: MODEL_TEXT })
+  })
+
+  it("matches the real stream: the fixture's spans carry no text, as ADR-P19 B5 sends them", () => {
+    for (const m of modelTextStream) {
+      if (m.kind !== "event" || m.type !== "excerpts.minted") continue
+      for (const sp of (m.payload?.spans ?? []) as Record<string, unknown>[]) expect(sp).not.toHaveProperty("text")
+    }
+  })
+
+  it("keeps no span text even when an event carries some, so no view can come to depend on it", () => {
+    const withText = modelTextStream.map((m) => m.kind === "event" && m.type === "excerpts.minted"
+      ? { ...m, payload: { ...m.payload, spans: (m.payload!.spans as object[]).map((x) => ({ ...x, text: "LEAKED SOURCE TEXT" })) } }
+      : m)
+    const s = foldMessages(initialStore("S"), withText).state
+    expect(JSON.stringify(s)).not.toContain("LEAKED SOURCE TEXT")
   })
 
   it("ignores a minted event with no spans (the shown-only case)", () => {
@@ -88,31 +104,62 @@ describe("span IDs become citation chips", () => {
     expect(screen.getAllByText(/\[EX-0239\]/).length).toBeGreaterThan(0)
   })
 
-  it("a world-web span opens its quote at that span in the panel, as a document cite does", async () => {
+  it("a world-web span opens a locator: page, span, offsets and version, saying the text is not served", async () => {
     const { onOpenView } = renderText(MODEL_TEXT, { spans: folded().spans })
     await userEvent.click(screen.getAllByRole("button", { name: "Open source EX-0239" })[0])
+    await vi.waitFor(() => expect(onOpenView).toHaveBeenCalled())
     const v = onOpenView.mock.calls[0][0]
-    expect(v).toMatchObject({ id: "citation:web/corvane.example/product", kind: "text", title: "Quote EX-0239", source: "citation" })
-    expect(bodyOf(v)).toContain("USD 199 per unit")
-    expect(bodyOf(v)).toContain("From corvane.example/product, span EX-0239.")
+    expect(v).toMatchObject({ id: "span:EX-0239", kind: "text", title: "Span EX-0239", source: "citation" })
+    expect(v.url).toBeUndefined()
+    expect(bodyOf(v)).toContain("World-web page corvane.example/product")
+    expect(bodyOf(v)).toContain("characters 120–236")
+    expect(bodyOf(v)).toContain("sha256:0b1c")
+    expect(bodyOf(v)).toContain("text is not served")
+    expect(bodyOf(v)).not.toContain("no quote")
   })
 
-  it("an input span opens the uploaded file, carrying the quote as its highlight", async () => {
+  it("an answer span opens a locator that names your answer", async () => {
+    const spans = { "EX-0311": { id: "EX-0311", recordId: "I-0001", source: "statement", version: "c-ans-1/q1", start: 0, end: 70 } }
+    const { onOpenView } = renderText("You said so [EX-0311].", { spans })
+    await userEvent.click(screen.getByRole("button", { name: "Open source EX-0311" }))
+    await vi.waitFor(() => expect(onOpenView).toHaveBeenCalled())
+    expect(bodyOf(onOpenView.mock.calls[0][0])).toContain("Your answer (I-0001)")
+  })
+
+  it("an input span opens the uploaded file at the span's offsets", async () => {
     const qc = new QueryClient()
     qc.setQueryData(keys.documents, [{ doc_key: "d-1", path: "notes/pricing.md", version: 2, versions: [1, 2], media_type: "text/markdown" }])
     const { onOpenView } = renderText(MODEL_TEXT, { spans: folded().spans, qc })
     await userEvent.click(screen.getByRole("button", { name: "Open source EX-0168" }))
     await vi.waitFor(() => expect(onOpenView).toHaveBeenCalled())
-    expect(onOpenView.mock.calls[0][0]).toMatchObject({ id: "input:notes/pricing.md@v2", source: "input", docKey: "d-1", highlight: "Insights fee confirmed at USD 7 per sensor-month." })
+    expect(onOpenView.mock.calls[0][0]).toMatchObject({
+      id: "input:notes/pricing.md@v2#EX-0168", source: "input", docKey: "d-1",
+      span: { id: "EX-0168", start: 0, end: 48, version: "sha256:77aa" },
+    })
   })
 
-  it("the chip's hover card shows the quoted text as plain text", async () => {
-    const spans = { "EX-0001": { id: "EX-0001", recordId: "web/a.example/p", source: "web", quote: "<b>bold?</b> <img src=x onerror=alert(1)>" } }
-    renderText("See [EX-0001].", { spans })
-    await userEvent.hover(screen.getByRole("button", { name: "Open source EX-0001" }))
-    const quote = await screen.findByText("<b>bold?</b> <img src=x onerror=alert(1)>")
-    expect(quote.querySelector("b, img")).toBeNull()
-    expect(document.querySelector("img")).toBeNull()
+  it("an input span whose file is not among the uploads opens its locator", async () => {
+    const qc = new QueryClient()
+    qc.setQueryData(keys.documents, [])
+    const { onOpenView } = renderText(MODEL_TEXT, { spans: folded().spans, qc })
+    await userEvent.click(screen.getByRole("button", { name: "Open source EX-0168" }))
+    await vi.waitFor(() => expect(onOpenView).toHaveBeenCalled())
+    expect(onOpenView.mock.calls[0][0]).toMatchObject({ id: "span:EX-0168" })
+    expect(bodyOf(onOpenView.mock.calls[0][0])).toContain("notes/pricing.md")
+  })
+
+  it("the chip's hover card shows the locator, from the stream's span alone", async () => {
+    renderText(MODEL_TEXT, { spans: folded().spans })
+    await userEvent.hover(screen.getByRole("button", { name: "Open source EX-0168" }))
+    expect(await screen.findByText("notes/pricing.md · characters 0–48")).toBeInTheDocument()
+    expect(screen.getByText(/open the file at this passage/)).toBeInTheDocument()
+  })
+
+  it("the web chip's hover card says the page text is not served", async () => {
+    renderText(MODEL_TEXT, { spans: folded().spans })
+    await userEvent.hover(screen.getByRole("button", { name: "Open source EX-0242" }))
+    expect(await screen.findByText("corvane.example/product · characters 240–300")).toBeInTheDocument()
+    expect(screen.getByText(/its text is not served here/)).toBeInTheDocument()
   })
 })
 
@@ -128,8 +175,8 @@ describe("links", () => {
     expect(v).toMatchObject({ id: "web:web/corvane.example/product", kind: "text", title: "corvane.example/product" })
     expect(v.url).toBeUndefined()
     expect(bodyOf(v)).toContain("does not load it from the internet")
-    expect(bodyOf(v)).toContain("EX-0239")
-    expect(bodyOf(v)).toContain("billed annually")
+    expect(bodyOf(v)).toContain("EX-0239  characters 120–236  version sha256:0b1c")
+    expect(bodyOf(v)).toContain("EX-0242  characters 240–300")
   })
 
   it("knows a world-web host only by its .example name, and records pages as the runtime does", () => {
@@ -212,10 +259,57 @@ describe("long text folds", () => {
     expect(screen.getByRole("button", { name: "Show more" })).toHaveAttribute("aria-expanded", "false")
   })
 
+  it("takes folded text out of the tab order: chips and links under the fold are inert until expanded", async () => {
+    const { container } = renderText(LONG, { spans: folded().spans })
+    const body = container.querySelector("[data-part=model-text] > [id]")!
+    const live = () => [...container.querySelectorAll("[data-span], [data-world-link]")]
+    expect(live().length).toBeGreaterThan(0)
+    expect(body).toHaveAttribute("inert")
+    for (const el of live()) expect(el.closest("[inert]")).not.toBeNull()
+    // jsdom does not apply \`inert\` to Tab order; a browser does, so the attribute is what to check.
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }))
+    expect(body).not.toHaveAttribute("inert")
+    for (const el of live()) expect(el.closest("[inert]")).toBeNull()
+  })
+
   it("leaves a short text, and a text still streaming, unfolded", () => {
     renderText("Two lines.\nThat is all.")
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
     renderText(LONG, { streaming: true })
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+  })
+})
+
+describe("the inline tokenizer stays linear on unclosed brackets", () => {
+  // Model text re-renders on every streamed delta; a 40k-character run of openers that never
+  // close must not scan to the end of the line from each one.
+  const N = 40_000
+  for (const [name, line] of [
+    ["[", "[".repeat(N)], ["![", "![".repeat(N / 2)], ["](", "[a](".repeat(N / 4)], ["<http://", "<http://a".repeat(N / 9)],
+  ] as const) {
+    it(`a ${line.length}-character line of ${name} renders within budget`, () => {
+      const t0 = performance.now()
+      const { container } = render(<MarkdownView markdown={line} />)
+      const ms = performance.now() - t0
+      expect(container.textContent!.length).toBeGreaterThanOrEqual(line.length - 10)
+      expect(ms).toBeLessThan(400)
+    })
+  }
+})
+
+describe("an opened file shows the cited passage, cut at the span's offsets", () => {
+  it("cuts by code points, as the runtime counts characters", () => {
+    const v = withSpanPassage({ id: "input:a.md@v1#EX-1", kind: "markdown", title: "a.md", source: "input", span: { id: "EX-1", start: 2, end: 7 } }, "🙂 Fee is USD 7.")
+    expect(v.span?.passage).toBe("Fee i")
+    expect(sliceChars("abc", 5, 9)).toBe("")
+  })
+
+  it("renders the passage as plain text, or says when the file has none", () => {
+    const { container, rerender } = render(<SpanPassage span={{ id: "EX-0168", start: 0, end: 48, passage: "<img src=x onerror=alert(1)> USD 7" }} />)
+    expect(screen.getByRole("region", { name: "Cited passage EX-0168" })).toHaveTextContent("characters 0–48")
+    expect(container.querySelector("mark")).toHaveTextContent("<img src=x onerror=alert(1)> USD 7")
+    expect(container.querySelector("img")).toBeNull()
+    rerender(<SpanPassage span={{ id: "EX-0168", start: 0, end: 48 }} />)
+    expect(screen.getByText(/not in this file's text/)).toBeInTheDocument()
   })
 })

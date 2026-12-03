@@ -46,6 +46,8 @@ export interface ViewRef {
   spec?: UiSpecNode
   pages?: string[][]
   highlight?: string
+  /** A cited span inside this document: shown as the passage at these character offsets. */
+  span?: { id: string; start?: number; end?: number; version?: string; passage?: string }
   embedProvider?: string
   spans?: TraceSpan[]
   /** kind "graph": the session or run whose artifact graph to draw. */
@@ -79,7 +81,10 @@ export interface TraceSpan {
 
 export interface Citation { n: number; label: string; view: ViewRef }
 
-/** One minted span: the exact quote and the record and version it was cut from. */
+/**
+ * One minted span as the stream carries it: a locator (record, version, character offsets).
+ * The quoted text itself never goes on the stream (ADR-P19 B5), so nothing here holds it.
+ */
 export interface SpanRef {
   /** "EX-0239". */
   id: string
@@ -90,7 +95,6 @@ export interface SpanRef {
   version?: string
   start?: number
   end?: number
-  quote?: string
 }
 
 export type ToolPart = {

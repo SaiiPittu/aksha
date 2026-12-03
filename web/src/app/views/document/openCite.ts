@@ -5,7 +5,8 @@ import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { endpoints, keys, type DocumentRow } from "@/api"
 import { artifactView, kindForMedia } from "@/features/session/reducer"
-import type { ViewRef } from "@/features/session/types"
+import type { SpanRef, ViewRef } from "@/features/session/types"
+import { spanLocatorView } from "@/features/session/spans"
 import type { Cite } from "./types"
 
 export const docView = (d: DocumentRow, highlight?: string): ViewRef => ({
@@ -35,6 +36,17 @@ export function useOpenCite(onOpen?: (v: ViewRef) => void) {
       onOpen?.(quoteView(c.form === "statement" ? `Your answer ${c.target ?? ""}`.trim() : `Quote ${c.target ?? ""}`.trim(),
         `${c.quote ?? "(no quote stored with this cite)"}\n\nFrom ${where}${c.target ? `, span ${c.target}` : ""}.`, c.recordId ?? c.target ?? "quote"))
     }
-    return { openFile, openCite }
+    /** A minted span: an uploaded file opens at the span's offsets; anything else opens its locator. */
+    const openSpan = async (s: SpanRef) => {
+      if (!s.recordId.startsWith("input/")) return onOpen?.(spanLocatorView(s))
+      const path = s.recordId.replace(/^input\//, "")
+      let docs: DocumentRow[] = []
+      try { docs = await qc.fetchQuery({ queryKey: keys.documents, queryFn: endpoints.reads.documents, staleTime: 30_000 }) } catch { /* the locator below */ }
+      const d = docs.find((x) => x.path === path || x.path.endsWith(`/${path}`))
+      if (!d) return onOpen?.(spanLocatorView(s))
+      const base = docView(d)
+      onOpen?.({ ...base, id: `${base.id}#${s.id}`, span: { id: s.id, start: s.start, end: s.end, version: s.version } })
+    }
+    return { openFile, openCite, openSpan }
   }, [qc, onOpen])
 }

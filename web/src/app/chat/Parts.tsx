@@ -12,7 +12,7 @@ import { InlineCitation, InlineCitationCard, InlineCitationCardBody } from "@/co
 import { UiSpec } from "@/app/views/UiSpec"
 import { MarkdownBody, MarkdownHooksProvider, renderedLines, type MarkdownHooks } from "@/app/views/MarkdownView"
 import { useOpenCite } from "@/app/views/document/openCite"
-import type { Cite } from "@/app/views/document/types"
+import { isInputSpan, shortVersion, spanLocator } from "@/features/session/spans"
 import { isWorldWebUrl, worldPageView } from "@/features/session/worldWeb"
 import type { Citation, Part, SpanRef, Status, ViewRef } from "@/features/session/types"
 import { Glyph, ViewIcon, fmtMs, kindLabel, opensView, type OpenView } from "./bits"
@@ -31,19 +31,20 @@ export const FOLD_LINES = 8
 export function TextPart({ text, citations, spans, streaming, onOpenView }: {
   text: string; citations?: Citation[]; spans?: Record<string, SpanRef>; streaming?: boolean; onOpenView: OpenView
 }) {
-  const { openCite } = useOpenCite(onOpenView)
+  const { openSpan } = useOpenCite(onOpenView)
   const hooks = useMemo<MarkdownHooks>(() => ({
     cite: (n) => { const c = citations?.find((x) => x.n === n); return c ? <CitationChip c={c} onOpenView={onOpenView} /> : undefined },
-    span: (id) => { const sp = spans?.[id]; return sp ? <SpanChip s={sp} onOpen={() => openCite(citeOfSpan(sp))} /> : undefined },
+    span: (id) => { const sp = spans?.[id]; return sp ? <SpanChip s={sp} onOpen={() => void openSpan(sp)} /> : undefined },
     link: (href, label) => isWorldWebUrl(href) ? <WorldLink href={href} label={label} onOpen={() => onOpenView(worldPageView(href, spans))} /> : undefined,
-  }), [citations, spans, onOpenView, openCite])
+  }), [citations, spans, onOpenView, openSpan])
   const foldable = !streaming && renderedLines(text) > FOLD_LINES
   const [expanded, setExpanded] = useState(false)
   const bodyId = useId()
   const folded = foldable && !expanded
   return (
     <div className="min-w-0 text-[14px] leading-6 text-foreground" data-part="model-text">
-      <div id={bodyId} data-folded={folded || undefined}
+      {/* Folded text is inert: a keyboard user never tabs into links or chips clipped from view. */}
+      <div id={bodyId} data-folded={folded || undefined} inert={folded || undefined}
         className={cn("relative", folded && "max-h-[12rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>
         <MarkdownHooksProvider value={hooks}>
           <MarkdownBody markdown={text} breaks compact className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0" />
@@ -61,13 +62,6 @@ export function TextPart({ text, citations, spans, streaming, onOpenView }: {
   )
 }
 
-/** A minted span as the cite a document's chip carries, so both open the source the same way. */
-const citeOfSpan = (s: SpanRef): Cite => ({
-  type: "cite", form: s.source === "statement" ? "statement" : "span", target: s.id, recordId: s.recordId, quote: s.quote,
-})
-
-const spanWhere = (s: SpanRef) => s.source === "statement" ? "Your answer in this conversation" : s.recordId.replace(/^(web|input)\//, "")
-
 function SpanChip({ s, onOpen }: { s: SpanRef; onOpen: () => void }) {
   return (
     <InlineCitation className="mx-px">
@@ -79,9 +73,13 @@ function SpanChip({ s, onOpen }: { s: SpanRef; onOpen: () => void }) {
           </button>
         </HoverCardTrigger>
         <InlineCitationCardBody className="w-80 p-3">
-          <div className="truncate font-mono text-[12px] font-medium">{spanWhere(s)}</div>
-          <div className="text-xs text-muted-foreground">Span {s.id} · click to open in the panel</div>
-          {s.quote && <blockquote data-span-quote="" className="mt-2.5 line-clamp-4 border-l-2 border-status-wait pl-2.5 text-xs leading-5 whitespace-pre-wrap text-muted-foreground">{s.quote}</blockquote>}
+          <div data-span-locator="" className="font-mono text-[12px] font-medium break-words">{spanLocator(s)}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            Span {s.id} · version <span className="font-mono">{shortVersion(s.version)}</span>
+          </div>
+          <div className="mt-1.5 text-xs text-muted-foreground">
+            {isInputSpan(s) ? "Click to open the file at this passage." : "Click to open where this passage is; its text is not served here."}
+          </div>
         </InlineCitationCardBody>
       </InlineCitationCard>
     </InlineCitation>

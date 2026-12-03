@@ -103,12 +103,15 @@ export function linkKind(href: string): LinkKind {
 
 // ---- inline ---------------------------------------------------------------------------
 
+// Every scan that a later opener does not end is bounded (a label to 500 characters, a URL
+// to 2,000), so a long run of unclosed `[`, `![`, `](` or `<http://` stays linear: model
+// text re-renders on every streamed delta, and page text can steer it into such runs.
 const TOKEN = new RegExp([
   /`[^`\n]+`/.source,                                             // inline code
-  /!\[[^\]\n]*\]\([^)\n]*\)/.source,                              // image
+  /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/.source,                  // image
   /\[(?:EX-\d+)(?:\s*,\s*EX-\d+)*\]/.source,                      // span IDs
-  /\[[^\]\n]+\]\([^)\s]*(?:\s+"[^"\n]*")?\)/.source,              // link
-  /<https?:\/\/[^>\s]+>/.source,                                  // autolink
+  /\[[^\]\n]{1,500}\]\([^)\s]{0,2000}(?:\s+"[^"\n]{0,500}")?\)/.source, // link
+  /<https?:\/\/[^>\s]{1,2000}>/.source,                           // autolink
   /\[\d+\]/.source,                                               // numbered citation
   /\*\*[^*\n]+?\*\*|__[^_\n]+?__/.source,                         // bold
   /\*[^*\s][^*\n]*?\*|(?<![\w])_[^_\s][^_\n]*?_(?![\w])/.source,  // italic

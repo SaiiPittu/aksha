@@ -1,6 +1,7 @@
 // A research run's model message as the stream carries it, over the bundled fictional world
 // (`.example` hosts, invented vendors): the excerpts the fetch tool minted, then the model's
-// step with a GFM table, bold, a list, inline code, a world-web link and span IDs.
+// step with a GFM table, bold, a list, inline code, a world-web link and span IDs. As on the
+// real stream, the minted spans carry no `text` (ADR-P19 B5 leaves source text off it).
 import type { StreamMessage } from "@/features/session/wire"
 
 const RUN = "R-0007"
@@ -31,14 +32,11 @@ const minted = (seq: number, spans: Record<string, unknown>[]): StreamMessage =>
 export const modelTextStream: StreamMessage[] = [
   { kind: "event", seq: 1, type: "run.started", run: RUN, at: AT, payload: { agent: "research" } },
   minted(2, [
-    { span_id: "EX-0239", source: "web", record_id: "web/corvane.example/product", version: "sha256:0b1c", start: 120, end: 236, tool: "fetch_page",
-      text: "Corvane Presence P1 is the new name for OccuPoint. Corvane Presence P1 sensor: USD 199 per unit, one-off, launch offer." },
-    { span_id: "EX-0242", source: "web", record_id: "web/corvane.example/product", version: "sha256:0b1c", start: 240, end: 300, tool: "fetch_page",
-      text: "Occupancy insights: USD 7 per sensor per month, billed annually." },
+    { span_id: "EX-0239", source: "web", record_id: "web/corvane.example/product", version: "sha256:0b1c", start: 120, end: 236, tool: "fetch_page" },
+    { span_id: "EX-0242", source: "web", record_id: "web/corvane.example/product", version: "sha256:0b1c", start: 240, end: 300, tool: "fetch_page" },
   ]),
   minted(3, [
-    { span_id: "EX-0168", source: "inputs", record_id: "input/notes/pricing.md", version: "sha256:77aa", start: 0, end: 48, tool: "read_document",
-      text: "Insights fee confirmed at USD 7 per sensor-month." },
+    { span_id: "EX-0168", source: "inputs", record_id: "input/notes/pricing.md", version: "sha256:77aa", start: 0, end: 48, tool: "read_document" },
   ]),
   { kind: "event", seq: 4, type: "step.completed", run: RUN, instance: "research", step: `${RUN}/research/t02`, at: AT,
     payload: { kind: "model", value: { result: { finish: "stop", text: MODEL_TEXT, tool_calls: [] } }, usage: { input_tokens: 900, output_tokens: 160 } } },
