@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import { KindIcon, kindLabel, sourceMeta, viewToText } from "@/app/views/meta"
 import { ViewRenderer } from "@/app/views/ViewRenderer"
+import { ActivityTitle } from "@/app/views/ActivityView"
 import { DiffView } from "@/app/views/DiffView"
 import { useCompare, useLoadedView } from "@/app/views/load"
 import { FreshnessChip, LineageView } from "@/app/views/LineageView"
@@ -220,6 +221,7 @@ export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, 
       {/* Row 2: title, source, version, actions */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <span className="grid size-6 shrink-0 place-items-center rounded-md border bg-muted/50 text-muted-foreground"><KindIcon kind={view.kind} /></span>
+        {view.kind === "activity" ? <ActivityTitle view={view} /> : <>
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-[13.5px] font-semibold">{view.title}</h2>
           <SourceBadge view={view} />
@@ -268,6 +270,7 @@ export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, 
             <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Open in new tab"><ExternalLink /></Button>
           </Tip>
         </div>
+        </>}
       </div>
 
       {comparing && (

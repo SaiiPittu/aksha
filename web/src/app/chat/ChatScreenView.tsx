@@ -1,4 +1,4 @@
-import { PanelRight, PanelRightClose, Square, WifiOff, MessageSquareText, Sheet, Globe, Bot, Network } from "lucide-react"
+import { Activity, PanelRight, PanelRightClose, Square, WifiOff, MessageSquareText, Sheet, Globe, Bot, Network } from "lucide-react"
 import { Link } from "react-router"
 import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
@@ -14,10 +14,10 @@ import { Banner, type BannerProps as ChatBanner } from "@/app/shell/Banner"
 import { ViewPanel } from "@/app/panel/ViewPanel"
 import type { Interrupt, Message as Msg, PanelState, Part, Run, SessionHandle, SpanRef, StreamState, ViewRef } from "@/features/session/types"
 import { openRun } from "@/features/session/selectors"
-import { impactView } from "@/features/session/changeViews"
-import { SessionPulse, sessionPulse } from "@/features/session/pulse"
+import { activityView, impactView } from "@/features/session/changeViews"
+import { SessionPulse, SessionView, sessionPulse } from "@/features/session/pulse"
 import { rowOfView, uploadsView } from "@/features/session/uploads"
-import { AgentMark, type OpenView } from "./bits"
+import { AgentMark, opensView, type OpenView } from "./bits"
 import { ArtifactChip, Notice, StepGroup, TextPart, ToolRow, UiSpecPart } from "./Parts"
 import { UploadsLine } from "./Uploads"
 import { RunCounts } from "./RunCounts"
@@ -94,7 +94,8 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <ChatHeader title={s.title} agent={s.agent} run={run} panel={panel} hasTabs={panel.tabs.length > 0} sessionId={empty ? null : s.sessionId}
-        onTogglePanel={togglePanel} onStop={readOnly || !run ? undefined : () => commands.stop(run.id)} />
+        onTogglePanel={togglePanel} onStop={readOnly || !run ? undefined : () => commands.stop(run.id)}
+        onActivity={run ? () => openView(activityView(run.id)) : undefined} activityOpen={!!run && panel.mode !== "closed" && panel.active === activityView(run.id).id} />
       {banner && <Banner {...banner} />}
       {showStream && <StreamBanner state={s.stream} cursor={s.cursor} />}
       <div className="relative flex min-h-0 flex-1">
@@ -112,7 +113,9 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
           </div>
         </div>
         <SessionPulse.Provider value={pulse}>
-          <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} />
+          <SessionView.Provider value={s}>
+            <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} />
+          </SessionView.Provider>
         </SessionPulse.Provider>
       </div>
     </div>
@@ -147,9 +150,12 @@ function WaitingStrip({ interrupts }: { interrupts: Interrupts }) {
 }
 
 // ---- header --------------------------------------------------------------
-function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onStop, sessionId }: {
+function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onStop, sessionId, onActivity, activityOpen }: {
   title: string; agent?: string; run?: Run; panel: PanelState; hasTabs: boolean; onTogglePanel: () => void; onStop?: () => Promise<void>
   sessionId?: string | null
+  /** Opens the run's activity panel (milestones and step timeline). */
+  onActivity?: () => void
+  activityOpen?: boolean
 }) {
   const stopping = r?.label === "Stop requested"
   return (
@@ -162,6 +168,16 @@ function ChatHeader({ title, agent, run: r, panel, hasTabs, onTogglePanel, onSto
       </span>
       {r && <span className="shrink-0 rounded-md bg-muted px-1.5 py-px font-mono text-[11.5px] text-muted-foreground">{r.id}</span>}
       {r && <StatusChip status={r.status}>{r.label}</StatusChip>}
+      {r && onActivity && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button {...opensView} size="sm" variant={activityOpen ? "secondary" : "ghost"} aria-pressed={activityOpen} className="h-7 shrink-0 gap-1.5 px-2 text-muted-foreground" onClick={onActivity}>
+              <Activity className="size-3.5" />Activity
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>The run's milestones and step timeline</TooltipContent>
+        </Tooltip>
+      )}
       {r && <RunActivityLine run={r} />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {r && <RunCounts run={r} />}

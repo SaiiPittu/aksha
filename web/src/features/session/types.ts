@@ -10,7 +10,7 @@ export type Status = "wait" | "run" | "ok" | "bad" | "idle"
 
 export type ViewKind =
   | "markdown" | "pdf" | "text" | "json" | "table" | "diff" | "image"
-  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | "graph" | "impact" | "uploads" | `plugin:${string}`
+  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | "graph" | "impact" | "uploads" | "activity" | `plugin:${string}`
 
 /** Anything the view panel can open: an input file, an artifact, a URL, a citation, a tool result, a run. */
 export interface ViewRef {
@@ -57,6 +57,8 @@ export interface ViewRef {
   /** An uploaded file: its size in bytes, and what the upload did to its path. */
   size?: number
   change?: "new" | "changed" | "unchanged"
+  /** kind "activity": the run whose milestones and step timeline to show. */
+  activity?: { run: string }
   /** kind "uploads": the files one upload carried (one row each), and the session whose graph says what read them. */
   uploads?: { session?: string; files: UploadRow[] }
 }
@@ -158,6 +160,9 @@ export interface RunActivity {
 
 export type StepGroupPart = {
   type: "step-group"; label: string; steps: ToolPart[]; saved?: ViewRef[]; done?: boolean
+  /** The run and the Task instance the group shows, so it can open the run's activity. */
+  run?: string
+  instance?: string
   /** The run is still in this Task: the group stays open between tools. */
   active?: boolean
   /** The Task ended blocked (stop.decided popped it with "fail"). */
@@ -181,6 +186,46 @@ export type Part =
   | { type: "ui-spec"; spec: UiSpecNode }
   /** `impact`: the source.changed seq, so the notice can open the Change impact panel. */
   | { type: "notice"; tone: Status; text: string; impact?: number }
+
+/** A Task in the run activity checklist: not started (a child its parent waits on), active, done, blocked, or ended with a run that did not complete. */
+export type MilestoneState = "pending" | "active" | "done" | "blocked" | "stopped"
+
+export interface ActivityTask {
+  instance: string
+  state: MilestoneState
+  /** task.entered, and the pop (or run end) that closed it. */
+  enteredAt?: string
+  endedAt?: string
+}
+
+/** One model or tool step on the run's timeline, as step.started and step.completed recorded it. */
+export interface ActivityStep {
+  /** The step ID ("R-0001/scope/t01/c02"). */
+  id: string
+  instance: string
+  kind: "model" | "tool"
+  name: string
+  state: "running" | "done" | "refused" | "error"
+  startedAt?: string
+  endedAt?: string
+  durationMs?: number
+  /** The tool's readable line (toolLines.ts), or the model step's plan ("Planned 2 calls"). */
+  line?: ToolLine
+  /** A refusal's or failure's code and message. */
+  code?: string
+  reason?: string
+}
+
+/** A run's activity: its Tasks (in the order they became known) and its steps (in order). */
+export interface RunTimeline {
+  run: string
+  tasks: ActivityTask[]
+  steps: ActivityStep[]
+  /** The Task the run is in now (the thread's active group). */
+  current?: string
+  startedAt?: string
+  endedAt?: string
+}
 
 export interface Message {
   id: string
@@ -278,6 +323,8 @@ export interface SessionState {
   artifacts: ViewRef[]
   /** Minted excerpt spans by span ID (excerpts.minted), for the `[EX-0012]` chips in model text. */
   spans?: Record<string, SpanRef>
+  /** Each run's milestone checklist and step timeline, by run ID (the Activity panel). */
+  activity?: Record<string, RunTimeline>
   /** A view the agent suggested last; the panel opens it only under Follow agent. */
   suggestedView?: string
   stream: StreamState

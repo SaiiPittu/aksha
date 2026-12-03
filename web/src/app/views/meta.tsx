@@ -9,7 +9,7 @@ import type { ViewKind, ViewRef } from "@/features/session/types"
 const kindIcon: Record<string, LucideIcon> = {
   markdown: FileText, pdf: FileText, text: FileCode, json: Braces, table: Sheet, diff: GitCompare, image: Image,
   web: Globe, embed: Frame, html: Code2, "ui-spec": LayoutDashboard, trace: Activity, document: ScrollText,
-  graph: Network, impact: Radar, uploads: Paperclip,
+  graph: Network, impact: Radar, uploads: Paperclip, activity: Activity,
 }
 export function KindIcon({ kind, className }: { kind: ViewKind; className?: string }) {
   const I = kindIcon[kind] ?? (kind.startsWith("plugin:") ? Puzzle : AppWindow)
@@ -19,7 +19,7 @@ export function KindIcon({ kind, className }: { kind: ViewKind; className?: stri
 export const kindLabel = (k: ViewKind) =>
   ({ markdown: "Markdown", pdf: "PDF", text: "Text", json: "JSON", table: "Table", diff: "Diff", image: "Image", web: "Web page",
      embed: "Embed", html: "Generated page", "ui-spec": "UI spec", trace: "Trace", document: "Document",
-     graph: "Artifact graph", impact: "Change impact", uploads: "Uploads" } as Record<string, string>)[k] ?? `Plugin · ${k.slice(7)}`
+     graph: "Artifact graph", impact: "Change impact", uploads: "Uploads", activity: "Run activity" } as Record<string, string>)[k] ?? `Plugin · ${k.slice(7)}`
 
 export const sourceMeta: Record<ViewRef["source"], { label: string; icon: LucideIcon }> = {
   input: { label: "input", icon: Upload },

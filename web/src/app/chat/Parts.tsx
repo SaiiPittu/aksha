@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react"
-import { ChevronRight, Globe, ListTree, ArrowUpRight, Radar } from "lucide-react"
+import { Activity, ChevronRight, Globe, ListTree, ArrowUpRight, Radar } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { HoverCardTrigger } from "@/components/ui/hover-card"
@@ -13,6 +13,8 @@ import { MarkdownBody, MarkdownHooksProvider, renderedLines, type MarkdownHooks 
 import { useOpenCite } from "@/app/views/document/openCite"
 import { isInputSpan, shortVersion, spanLocator } from "@/features/session/spans"
 import { isWorldWebUrl, worldPageView } from "@/features/session/worldWeb"
+import { activityView } from "@/features/session/changeViews"
+import { focusActivity } from "@/app/views/activityFocus"
 import type { Citation, SpanRef, Status, StepGroupPart, ToolPart, ViewRef } from "@/features/session/types"
 import { Glyph, ViewIcon, fmtMs, kindLabel, opensView, type OpenView } from "./bits"
 import { NowRow, fmtSpan, since, useNow } from "./LiveActivity"
@@ -203,9 +205,16 @@ export function StepGroup({ g, onOpenView }: { g: StepGroupPart; onOpenView: Ope
   const ms = g.startedAt && Number.isFinite(end) ? since(g.startedAt, end) : undefined
   return (
     <div data-step-group={label} data-active={live || undefined}>
-    <Task open={toggled ?? live} onOpenChange={setToggled}>
+    <Task open={toggled ?? live} onOpenChange={setToggled} className="group/sg relative">
+      {g.run && (
+        <button {...opensView} aria-label="Open in run activity" title={`Open ${g.run}'s activity at this Task`}
+          onClick={() => { onOpenView(activityView(g.run!)); if (g.instance) focusActivity(g.run!, g.instance) }}
+          className="absolute top-0 right-0 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/sg:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100">
+          <Activity className="size-3.5" />
+        </button>
+      )}
       <TaskTrigger title={label}>
-        <button className="group flex w-full items-center gap-2 rounded-md py-0.5 text-left text-[13px] text-muted-foreground hover:text-foreground">
+        <button className={cn("group flex w-full items-center gap-2 rounded-md py-0.5 text-left text-[13px] text-muted-foreground hover:text-foreground", g.run && "pr-7")}>
           <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
           <ListTree className="size-3.5" />
           <span className="font-medium text-foreground">{label}</span>

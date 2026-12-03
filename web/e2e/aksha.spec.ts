@@ -186,7 +186,8 @@ async function cutStreamAt(page: import("@playwright/test").Page, step: string, 
               if (d?.kind === "event" && cut) continue
               if (d?.kind === "event" && d.type === "step.started" && d.step === step) {
                 inject.forEach((e, n) => {
-                  const ev = { ...e, kind: "event", seq: d.seq - 1 + (n + 1) / (inject.length + 1) }
+                  // An injected event without its own time takes the cut's: it happened just before.
+                  const ev = { at: d.at, ...e, kind: "event", seq: d.seq - 1 + (n + 1) / (inject.length + 1) }
                   out += `event: ${String(e.type)}\ndata: ${JSON.stringify(ev)}\n\n`
                 })
                 w.__cutAt = d.at
@@ -244,6 +245,60 @@ test("mid-run, the thread says what the run does now: the now line, readable ste
   // Finished Tasks above it read as one line each, with their time.
   await page.locator("[data-step-group=Select]").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
   await shot(page, "09b-live-folded-groups")
+})
+
+test("mid-run, the Activity panel shows the milestones done and active, and the step timeline", async ({ page }) => {
+  expect(sessionUrl).not.toBe("")
+  const task = "R-0001/prepare[C1]"
+  const gate = {
+    type: "step.completed", run: "R-0001", instance: "prepare[C1]", step: `${task}/t04/c03`, session: null,
+    payload: { outcome: "refused", tool: "fetch_url", code: "not_allowed", layer: 2, message: "fetch_url is not in this agent's tool list or this run's ceiling", counted: true, detail: [] },
+  }
+  await cutStreamAt(page, `${task}/t05`, [gate])
+  await page.goto(sessionUrl)
+  await expect(page.locator("[data-now-line]")).toBeVisible()
+  const at = await page.evaluate(() => (globalThis as unknown as { __cutAt?: string }).__cutAt)
+  await page.clock.setFixedTime(Date.parse(at!) + 14_200)
+
+  await page.locator("header").getByRole("button", { name: "Activity", exact: true }).click()
+  await expect(page).toHaveURL(/[?&]view=activity%3Arun%3AR-0001/)
+  const panel = page.getByRole("complementary", { name: "View panel" })
+  await expect(panel.getByRole("heading", { name: "Run activity" })).toBeVisible()
+  await panel.getByRole("button", { name: "Pin panel" }).click()
+
+  // The checklist: finished Tasks ticked, the one the run is in active, the fan-out folded to its count.
+  const milestones = panel.getByRole("region", { name: "Milestones" })
+  await expect(milestones).toContainText(/\d+ of \d+ Tasks done/)
+  await expect(milestones.locator("[data-milestone=scope][data-state=done]")).toBeVisible()
+  await expect(milestones.locator("[data-milestone=candidate][data-state=done]")).toContainText("8 of 8")
+  const now = milestones.locator("[data-milestone='prepare[C1]'][data-state=active]")
+  await expect(now).toHaveAttribute("aria-current", "step")
+  await expect(now).toContainText("thinking")
+
+  // The timeline: the run's Task open, its steps as bars, the refusal marked, the open step growing.
+  const timeline = panel.getByRole("region", { name: "Timeline" })
+  const lane = timeline.locator("[data-lane='prepare[C1]'][data-open]")
+  await expect(lane).toBeVisible()
+  expect(await lane.locator("[data-bar]").count()).toBeGreaterThan(5)
+  await expect(lane.locator("[data-bar][data-tone=refused]")).toHaveCount(1)
+  await expect(lane.locator("[data-step][data-state=refused] [data-step-reason]")).toContainText("not_allowed · fetch_url is not in this agent's tool list")
+  await expect(lane.locator("[data-step][data-state=running]")).toContainText("Thinking")
+  await expect(lane.locator("[data-step][data-state=running]")).toContainText("14 s")
+  await shot(page, "10-activity-panel")
+
+  // A step says what it did on its bar's tooltip, from the keyboard too (bars of a fast run overlap, so the row is the way in).
+  const step = lane.locator("[data-step][data-state=refused]")
+  await step.focus()
+  await expect(panel.getByRole("tooltip")).toContainText("fetch_url · refused")
+  await shot(page, "10b-activity-timeline")
+
+  // The dark theme reads the same tokens.
+  await step.blur()
+  await panel.locator("[data-activity-view]").evaluate((el) => { el.scrollTop = 0 })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.mouse.move(0, 0)
+  await shot(page, "10c-activity-dark")
+  await page.emulateMedia({ colorScheme: "light" })
 })
 
 test("re-uploading the change set rebuilds live in the same thread, through a review and a fresh approval", async ({ page }) => {

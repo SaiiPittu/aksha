@@ -25,8 +25,15 @@ export function impactView(q: { sinceSeq?: number; correction?: string; session?
   }
 }
 
-/** The view a graph or impact view id names, or undefined for any other id. */
+/** A run's activity panel: its milestone checklist and step timeline, folded from the session stream. */
+export function activityView(run: string): ViewRef {
+  return { id: `activity:run:${run}`, kind: "activity", title: `Activity · ${run}`, source: "run", activity: { run } }
+}
+
+/** The view a graph, impact or activity view id names, or undefined for any other id. */
 export function changeViewFromId(id: string): ViewRef | undefined {
+  const a = /^activity:run:(.+)$/.exec(id)
+  if (a) return activityView(a[1])
   const g = /^graph:(session|run):(.+)$/.exec(id)
   if (g) return graphView(g[1] === "run" ? { run: g[2] } : { session: g[2] })
   const i = /^impact:(?:seq-(\d+)|(K-[\w-]+?))(?::(.+))?$/.exec(id)

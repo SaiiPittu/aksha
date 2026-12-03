@@ -13,3 +13,6 @@ export function sessionPulse(s: SessionState): string {
 }
 
 export const SessionPulse = createContext("")
+
+/** The session the panel sits beside, for views folded from its stream (the run activity panel). */
+export const SessionView = createContext<SessionState | null>(null)
