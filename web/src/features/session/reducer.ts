@@ -6,9 +6,10 @@
 // Unknown event types are skipped but still advance the cursor.
 
 import type {
-  ArtifactCitation, Interrupt, Message, Part, Run, SessionState, Status, ToolPart, ViewKind, ViewRef,
+  ArtifactCitation, Interrupt, Message, NowLine, Part, Run, RunActivity, SessionState, Status, StepGroupPart, ToolPart, ViewKind, ViewRef,
 } from "./types"
 import { emptySessionState } from "./state"
+import { toolActivity, toolLine } from "./toolLines"
 import { KNOWN_EVENT_TYPES, type LocalAction, type StreamMessage, type WireEvent } from "./wire"
 
 const KNOWN: ReadonlySet<string> = new Set(KNOWN_EVENT_TYPES)
@@ -27,6 +28,8 @@ interface RunIdx {
   /** A notice to lead the run's first message with (classifier route, rebuild). */
   lead?: string
   ended?: boolean
+  /** The run's steps still open, oldest first: the last one is what the header says it does. */
+  open?: { step: string; activity: RunActivity }[]
 }
 
 interface Index {
@@ -39,6 +42,10 @@ interface Index {
   steps: Record<string, { msg: string; part: number; step: number }>
   /** Model step ID → its tool calls, so a tool row can show its arguments. */
   calls: Record<string, { name?: string; arguments?: unknown }[]>
+  /** Model step ID → what its step.started said, for the plan row its completion leaves. */
+  models: Record<string, { contextChars?: number }>
+  /** Run → the `run|instance` key of the Task the run is in now (its group is active). */
+  current: Record<string, string>
   /** Saves per artifact slot (`kind[/key]`): the version is not in the payload. */
   slots: Record<string, number>
   /** Command ID → optimistic message ID. */
@@ -67,7 +74,7 @@ export interface SessionStore {
 export function initialStore(sessionId: string | null): SessionStore {
   return {
     state: emptySessionState(sessionId),
-    idx: { runs: {}, tasks: {}, groups: {}, steps: {}, calls: {}, slots: {}, optimistic: {}, inputs: {}, outbox: {}, budgets: {}, cites: {}, seq: 0 },
+    idx: { runs: {}, tasks: {}, groups: {}, steps: {}, calls: {}, models: {}, current: {}, slots: {}, optimistic: {}, inputs: {}, outbox: {}, budgets: {}, cites: {}, seq: 0 },
   }
 }
 
@@ -115,7 +122,7 @@ function clone(store: SessionStore): SessionStore {
     idx: {
       ...store.idx,
       runs: { ...store.idx.runs }, tasks: { ...store.idx.tasks }, groups: { ...store.idx.groups }, steps: { ...store.idx.steps },
-      calls: { ...store.idx.calls }, slots: { ...store.idx.slots }, optimistic: { ...store.idx.optimistic }, inputs: { ...store.idx.inputs },
+      calls: { ...store.idx.calls }, models: { ...store.idx.models }, current: { ...store.idx.current }, slots: { ...store.idx.slots }, optimistic: { ...store.idx.optimistic }, inputs: { ...store.idx.inputs },
       outbox: { ...store.idx.outbox }, budgets: { ...store.idx.budgets }, cites: { ...store.idx.cites },
     },
   }
@@ -234,12 +241,57 @@ function groupFor(st: SessionStore, run: string, instance: string, at: string): 
   const g = st.idx.groups[key]
   const m = st.state.messages[msgIndex(st.state, msg)]
   if (g && g.msg === msg && g.part === m.parts.length - 1) return g
+  // The Task's earlier group (before a text or a card) is no longer where its steps go.
+  if (g) patchGroup(st, g, (x) => (x.active ? { ...x, active: false, now: undefined } : x))
   const label = st.idx.tasks[key] ?? taskLabel(instance)
   const part = pushPart(st.state, msg, { type: "step-group", label, steps: [] })
   const loc = { msg, part }
   st.idx.groups[key] = loc
   return loc
 }
+
+function patchGroup(st: SessionStore, loc: { msg: string; part: number }, fn: (g: StepGroupPart) => StepGroupPart) {
+  patchPartAt(st.state, loc.msg, loc.part, (x) => (x.type === "step-group" ? fn(x) : x))
+}
+
+/** The group a Task's steps go to, marked active (the run is in this Task) and stretched to `at`. */
+function enterTask(st: SessionStore, run: string, instance: string, at: string): { msg: string; part: number } {
+  const key = `${run}|${instance}`
+  const prev = st.idx.current[run]
+  if (prev && prev !== key) leaveTask(st, prev)
+  const loc = groupFor(st, run, instance, at)
+  st.idx.current[run] = key
+  patchGroup(st, loc, (g) => ({ ...g, active: true, startedAt: g.startedAt ?? (at || undefined), endedAt: at || g.endedAt }))
+  return loc
+}
+
+/** The run left this Task (it finished, the run moved on or ended): its group folds. */
+function leaveTask(st: SessionStore, key: string) {
+  const g = st.idx.groups[key]
+  if (g && msgIndex(st.state, g.msg) >= 0) patchGroup(st, g, (x) => (x.active || x.now ? { ...x, active: false, now: undefined } : x))
+  const run = key.split("|")[0]
+  if (st.idx.current[run] === key) delete st.idx.current[run]
+}
+
+/** A step of the run opened: it is what the run does now. */
+function openActivity(st: SessionStore, run: string, step: string, activity: RunActivity) {
+  const r = st.idx.runs[run]
+  if (!r) return
+  const open = [...(r.open ?? []).filter((o) => o.step !== step), { step, activity }]
+  st.idx.runs[run] = { ...r, open }
+  setRun(st.state, run, (x) => ({ ...x, activity }))
+}
+
+/** A step of the run closed: the run does the step opened before it, if one is still open. */
+function closeActivity(st: SessionStore, run: string, step: string) {
+  const r = st.idx.runs[run]
+  if (!r?.open?.some((o) => o.step === step)) return
+  const open = r.open.filter((o) => o.step !== step)
+  st.idx.runs[run] = { ...r, open }
+  setRun(st.state, run, (x) => ({ ...x, activity: open.at(-1)?.activity }))
+}
+
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /** Updates every place a view with this ID appears (chips, group saves, tool rows, the list). */
 function mapView(s: SessionState, id: string, fn: (v: ViewRef) => ViewRef) {
@@ -379,7 +431,23 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     case "step.completed": {
       if (!run || !e.step) return st // the router's own model step belongs to no run
       if (p.kind === "model") return modelStep(st, e, p, run)
-      if (p.kind === "tool") return toolStep(st, e, p, run)
+      if (p.kind === "tool" || isGateRefusal(e, p)) return toolStep(st, e, p, run)
+      return st
+    }
+
+    case "stop.decided": {
+      // A Task that ended folds its group: "pops": [["scope", "done"]] (ADR-P16 D3), or the
+      // older single "pop": "done" for the envelope's instance. A "fail" pop ended it blocked.
+      if (!run) return st
+      const pops: [unknown, unknown][] = arr(p.pops).map((x) => arr(x) as [unknown, unknown])
+      if (e.instance && (p.pop === "done" || p.pop === "fail")) pops.push([e.instance, p.pop])
+      for (const [inst, how] of pops) {
+        if (typeof inst !== "string" || (how !== "done" && how !== "fail")) continue
+        const key = `${run}|${inst}`
+        leaveTask(st, key)
+        const g = idx.groups[key]
+        if (how === "fail" && g) patchGroup(st, g, (x) => ({ ...x, blocked: true }))
+      }
       return st
     }
 
@@ -398,7 +466,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       const step = e.step ? idx.steps[e.step] : undefined
       if (step) {
         patchPartAt(s, step.msg, step.part, (g) => g.type !== "step-group" ? g : {
-          ...g, steps: g.steps.map((t, i) => (i === step.step ? { ...t, view } : t)),
+          ...g, steps: g.steps.map((t, i) => (i === step.step ? { ...t, view, line: t.line && t.name === "save_artifact" ? { ...t.line, target: slot } : t.line } : t)),
         })
       }
       const g = e.instance ? idx.groups[`${run}|${e.instance}`] : undefined
@@ -525,8 +593,9 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
       const outcome = str(p.outcome) ?? "complete"
       const m = runStatus[outcome] ?? { status: "idle" as Status, label: sentence(humanize(outcome)), tone: "idle" as Status, text: `Run ${humanize(outcome)}` }
       const reason = str(p.reason)
-      idx.runs[run] = { ...(idx.runs[run] ?? { agent: "agent", turns: 0, tokens: 0, segments: 0 }), ended: true }
-      setRun(s, run, (r) => ({ ...r, status: m.status, label: m.label, outcome, endedAt: at || undefined }))
+      if (idx.current[run]) leaveTask(st, idx.current[run])
+      idx.runs[run] = { ...(idx.runs[run] ?? { agent: "agent", turns: 0, tokens: 0, segments: 0 }), ended: true, open: undefined }
+      setRun(s, run, (r) => ({ ...r, status: m.status, label: m.label, outcome, endedAt: at || undefined, activity: undefined }))
       pushPart(s, segmentFor(st, run, at), { type: "notice", tone: m.tone, text: reason ? `${m.text}: ${humanize(reason)}.` : `${m.text}.` })
       return st
     }
@@ -602,7 +671,7 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     }
 
     default:
-      // Bookkeeping (stop.decided, completion_check.evaluated, read.recorded, excerpts.shown,
+      // Bookkeeping (completion_check.evaluated, read.recorded, excerpts.shown,
       // query.reexecuted, outbox.claimed) and unknown types: nothing visible.
       return st
   }
@@ -626,10 +695,55 @@ function answerText(i: Interrupt, p: Record<string, unknown>): string {
   return str(p.agent) ?? str(p.text) ?? str(p.decision) ?? "answered"
 }
 
+/**
+ * A policy-gate refusal (ADR-P11 D9): one step.completed{outcome: refused, tool, code, message}
+ * with no `kind` and no step.started before it. It is a tool step that never ran.
+ */
+function isGateRefusal(e: WireEvent, p: Record<string, unknown>): boolean {
+  return e.type === "step.completed" && p.kind == null && p.outcome === "refused" && typeof p.tool === "string" && typeof p.code === "string"
+}
+
 function modelStep(st: SessionStore, e: WireEvent, p: Record<string, unknown>, run: string): SessionStore {
-  if (e.type === "step.started") return st
+  const step = e.step!
+  const at = e.at ?? ""
+  const instance = e.instance ?? "run"
+  const key = `${run}|${instance}`
+  if (e.type === "step.started") {
+    // The now line: the open model step, in its Task's group, until the step completes.
+    const turn = step.match(/\/t(\d+)$/)
+    const now: NowLine = {
+      step, turn: turn ? Number(turn[1]) : undefined, contextChars: num(p.context_chars), alias: str(p.alias), adapter: str(p.adapter), since: at,
+    }
+    st.idx.models[step] = { contextChars: now.contextChars }
+    const loc = enterTask(st, run, instance, at)
+    patchGroup(st, loc, (g) => ({ ...g, now }))
+    openActivity(st, run, step, { kind: "model", task: st.idx.tasks[key] ?? taskLabel(instance), text: "thinking", since: at })
+    return st
+  }
   const result = obj(obj(p.value).result)
-  st.idx.calls[e.step!] = arr(result.tool_calls).map((c) => ({ name: str(obj(c).name), arguments: obj(c).arguments }))
+  const calls = arr(result.tool_calls).map((c) => ({ name: str(obj(c).name), arguments: obj(c).arguments }))
+  st.idx.calls[step] = calls
+  closeActivity(st, run, step)
+  // The now line goes; a step that planned calls leaves a row saying so. A step that only
+  // wrote text leaves nothing in the group, and an empty group it opened goes with it.
+  const opened = st.idx.groups[key]
+  const loc = calls.length ? enterTask(st, run, instance, at) : opened
+  if (loc && msgIndex(st.state, loc.msg) >= 0) {
+    const chars = st.idx.models[step]?.contextChars
+    const row: ToolPart | undefined = calls.length ? {
+      type: "tool", kind: "model", name: str(p.name) ?? "model", state: "done", summary: "", durationMs: num(p.duration_ms),
+      line: { verb: `Planned ${plural(calls.length, "call")}`, note: chars != null ? `${fmtCount(chars)} chars of context` : undefined },
+    } : undefined
+    patchGroup(st, loc, (g) => ({
+      ...g, now: g.now?.step === step ? undefined : g.now, steps: row ? [...g.steps, row] : g.steps, endedAt: row ? at || g.endedAt : g.endedAt,
+    }))
+    const m = st.state.messages[msgIndex(st.state, loc.msg)]
+    const g = m.parts[loc.part]
+    if (!row && g?.type === "step-group" && !g.steps.length && loc.part === m.parts.length - 1) {
+      st.state.messages[msgIndex(st.state, loc.msg)] = { ...m, parts: m.parts.slice(0, -1) }
+      delete st.idx.groups[key]
+    }
+  }
   const usage = obj(p.usage)
   const prev = st.idx.runs[run]
   if (prev) {
@@ -638,7 +752,7 @@ function modelStep(st: SessionStore, e: WireEvent, p: Record<string, unknown>, r
     setRun(st.state, run, (x) => ({ ...x, turns: String(r.turns), tokens: fmtCount(r.tokens), turnCount: r.turns, tokenCount: r.tokens }))
   }
   const text = str(result.text)
-  if (text && text.trim()) pushPart(st.state, segmentFor(st, run, e.at ?? ""), { type: "text", text })
+  if (text && text.trim()) pushPart(st.state, segmentFor(st, run, at), { type: "text", text })
   return st
 }
 
@@ -654,42 +768,65 @@ function parseObj(raw?: string): Record<string, unknown> {
   try { return obj(JSON.parse(raw)) } catch { return {} }
 }
 
+/** The call a tool step runs: R/inst/tNN/cMM is call MM of the model step R/inst/tNN. */
+function callOf(st: SessionStore, stepId: string) {
+  const m = stepId.match(/^(.*)\/c(\d+)$/)
+  return m ? st.idx.calls[m[1]]?.[Number(m[2]) - 1] : undefined
+}
+
 function toolStep(st: SessionStore, e: WireEvent, p: Record<string, unknown>, run: string): SessionStore {
-  const s = st.state
   const stepId = e.step!
+  const at = e.at ?? ""
+  const instance = e.instance ?? "run"
   const name = str(p.tool) ?? str(p.name) ?? "tool"
+  const call = callOf(st, stepId)
   let loc = st.idx.steps[stepId]
   if (!loc) {
-    // R/inst/tNN/cMM: call MM of the model step R/inst/tNN.
-    const m = stepId.match(/^(.*)\/c(\d+)$/)
-    const call = m ? st.idx.calls[m[1]]?.[Number(m[2]) - 1] : undefined
-    const g = groupFor(st, run, e.instance ?? "run", e.at ?? "")
+    const g = enterTask(st, run, instance, at)
     let stepIndex = -1
-    patchPartAt(s, g.msg, g.part, (x) => {
-      if (x.type !== "step-group") return x
+    const line = toolLine(name, call?.arguments, "running")
+    patchGroup(st, g, (x) => {
       stepIndex = x.steps.length
       const row: ToolPart = {
-        type: "tool", name, state: "running", summary: argSummary(call?.arguments),
+        type: "tool", name, state: "running", summary: argSummary(call?.arguments), line,
         input: call?.arguments !== undefined ? JSON.stringify(call.arguments) : undefined,
       }
       return { ...x, steps: [...x.steps, row] }
     })
     loc = { msg: g.msg, part: g.part, step: stepIndex }
     st.idx.steps[stepId] = loc
+    if (e.type === "step.started") {
+      const task = st.idx.tasks[`${run}|${instance}`] ?? taskLabel(instance)
+      openActivity(st, run, stepId, { kind: "tool", task, text: toolActivity(name, call?.arguments), since: at })
+    }
+  } else if (st.idx.current[run] === `${run}|${instance}`) {
+    patchGroup(st, loc, (g) => ({ ...g, endedAt: at || g.endedAt }))
   }
   if (e.type === "step.completed") {
+    closeActivity(st, run, stepId)
     const view = obj(obj(p.value).view)
     const raw = str(view.text)
     const detail = parseObj(raw)
     const outcome = str(p.outcome) ?? "ok"
     const code = str(p.code) ?? str(detail.code)
-    const why = str(detail.message)
+    // A tool's own error says why in its result; a gate refusal says it in its message.
+    const why = str(detail.message) ?? str(p.message)
     const state: ToolPart["state"] = outcome === "ok" ? "done" : outcome === "refused" || str(view.status) === "refused" ? "refused" : "error"
     const refusal = state === "done" ? undefined : [code, why].filter(Boolean).join(": ") || outcome
     const output = raw ? (raw.length > 600 ? `${raw.slice(0, 600)}…` : raw) : undefined
-    patchPartAt(s, loc.msg, loc.part, (x) => x.type !== "step-group" ? x : {
-      ...x, steps: x.steps.map((t, i) => (i === loc.step ? { ...t, state, durationMs: num(p.duration_ms), refusal, output: state === "done" ? output : undefined } : t)),
-    })
+    patchGroup(st, loc, (x) => ({
+      ...x, endedAt: at || x.endedAt,
+      steps: x.steps.map((t, i) => {
+        if (i !== loc.step) return t
+        const line = toolLine(name, call?.arguments, state, raw)
+        // A save names the slot artifact.saved recorded (agent prefix included).
+        const named = line && t.view && name === "save_artifact" ? { ...line, target: t.view.title } : line
+        return {
+          ...t, state, durationMs: num(p.duration_ms), refusal, output: state === "done" ? output : undefined, line: named ?? t.line,
+          code: state === "done" ? undefined : code, reason: state === "done" ? undefined : why,
+        }
+      }),
+    }))
   }
   return st
 }

@@ -118,16 +118,62 @@ export interface SpanRef {
   end?: number
 }
 
+/** A tool call as a verb and its target ("Read" "noctra.example/product"), plus a short note ("4 results"). */
+export interface ToolLine { verb: string; target?: string; note?: string }
+
 export type ToolPart = {
   type: "tool"; name: string; summary: string; state: "running" | "done" | "refused" | "error"
   durationMs?: number; input?: string; output?: string; refusal?: string; view?: ViewRef
+  /** "model": a finished model step that planned tool calls ("Planned 2 calls"); else a tool call. */
+  kind?: "model"
+  /** The readable line from the tool's formatter; without it the row shows the name and `summary`. */
+  line?: ToolLine
+  /** A refusal's or failure's code and its message, shown inline under the row. */
+  code?: string
+  reason?: string
+}
+
+/** The open model step of a Task: the "now" line, replaced when the step completes. */
+export interface NowLine {
+  step: string
+  /** The model turn of this Task (the step's tNN). */
+  turn?: number
+  /** How much context the model was given, in characters. */
+  contextChars?: number
+  alias?: string
+  adapter?: string
+  /** When the step started (recorded); a timer counts from it on the client clock. */
+  since: string
+}
+
+/** What the run is doing now, for the chat header. */
+export interface RunActivity {
+  kind: "model" | "tool"
+  /** The Task label. */
+  task: string
+  /** "thinking", or a tool line's text ("Reading noctra.example/product"). */
+  text: string
+  since: string
+}
+
+export type StepGroupPart = {
+  type: "step-group"; label: string; steps: ToolPart[]; saved?: ViewRef[]; done?: boolean
+  /** The run is still in this Task: the group stays open between tools. */
+  active?: boolean
+  /** The Task ended blocked (stop.decided popped it with "fail"). */
+  blocked?: boolean
+  /** The first and the last recorded time of the group's steps, for its duration. */
+  startedAt?: string
+  endedAt?: string
+  /** The open model step, while one is open. */
+  now?: NowLine
 }
 
 export type Part =
   | { type: "text"; text: string; citations?: Citation[]; streaming?: boolean }
   | ToolPart
   /** One Task's steps; `saved` lists the artifacts the Task saved, shown even when collapsed. */
-  | { type: "step-group"; label: string; steps: ToolPart[]; saved?: ViewRef[]; done?: boolean }
+  | StepGroupPart
   | { type: "artifact"; view: ViewRef; note: string }
   | { type: "files"; files: ViewRef[] }
   /** Interrupts live in `SessionState.interrupts`; a message part only points at one. */
@@ -203,6 +249,8 @@ export interface Run {
   /** For a rebuild run: the runs it reworks. */
   forRuns?: string[]
   outcome?: string
+  /** What the run is doing now (the last step still open), while it runs. */
+  activity?: RunActivity
 }
 
 export type PanelMode = "closed" | "peek" | "pinned" | "fullscreen"

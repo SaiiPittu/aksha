@@ -152,6 +152,100 @@ test("the patent conversation, through the UI only, ends complete and delivers t
   await shot(page, "08b-wide-table")
 })
 
+/**
+ * Replays the session's own recorded stream up to the model step `step` opens, as if the run
+ * were there now, and holds the stream open (heartbeats and the synchronized marker still
+ * pass). `inject` goes in just before that step: recorded event shapes only.
+ */
+async function cutStreamAt(page: import("@playwright/test").Page, step: string, inject: Record<string, unknown>[]) {
+  await page.addInitScript(({ step, inject }) => {
+    // Runs in the page; typed through globalThis because the e2e project has no DOM lib.
+    const w = globalThis as unknown as { fetch: typeof fetch; __cutAt?: string }
+    const real = w.fetch.bind(w)
+    w.fetch = async (...[input, init]: Parameters<typeof fetch>) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+      const res = await real(input, init)
+      if (!/\/sessions\/[^/]+\/events/.test(url) || !res.body) return res
+      const reader = res.body.getReader()
+      const dec = new TextDecoder()
+      const enc = new TextEncoder()
+      let buf = ""
+      let cut = false
+      const body = new ReadableStream<Uint8Array>({
+        async pull(ctl) {
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) { ctl.close(); return }
+            buf += dec.decode(value, { stream: true })
+            let out = ""
+            for (let i = buf.indexOf("\n\n"); i >= 0; i = buf.indexOf("\n\n")) {
+              const block = buf.slice(0, i + 2)
+              buf = buf.slice(i + 2)
+              const line = block.split("\n").find((l) => l.startsWith("data: "))
+              const d = line ? JSON.parse(line.slice(6)) as { kind?: string; type?: string; step?: string; seq: number; at?: string } : undefined
+              if (d?.kind === "event" && cut) continue
+              if (d?.kind === "event" && d.type === "step.started" && d.step === step) {
+                inject.forEach((e, n) => {
+                  const ev = { ...e, kind: "event", seq: d.seq - 1 + (n + 1) / (inject.length + 1) }
+                  out += `event: ${String(e.type)}\ndata: ${JSON.stringify(ev)}\n\n`
+                })
+                w.__cutAt = d.at
+                cut = true
+              }
+              out += block
+            }
+            if (out) { ctl.enqueue(enc.encode(out)); return }
+          }
+        },
+        cancel() { void reader.cancel() },
+      })
+      return new Response(body, { status: res.status, headers: res.headers })
+    }
+  }, { step, inject })
+}
+
+test("mid-run, the thread says what the run does now: the now line, readable steps, inline refusals", async ({ page }) => {
+  expect(sessionUrl).not.toBe("")
+  const task = "R-0001/prepare[C1]"
+  // A policy-gate refusal exactly as ADR-P11 records it: no kind, no step.started before it.
+  const gate = {
+    type: "step.completed", run: "R-0001", instance: "prepare[C1]", step: `${task}/t04/c03`, session: null,
+    at: "2026-11-27T18:11:12.300000Z",
+    payload: { outcome: "refused", tool: "fetch_url", code: "not_allowed", layer: 2, message: "fetch_url is not in this agent's tool list or this run's ceiling", counted: true, detail: [] },
+  }
+  await cutStreamAt(page, `${task}/t05`, [gate])
+  await page.goto(sessionUrl)
+
+  const now = page.locator("[data-now-line]")
+  await expect(now).toBeVisible()
+  await expect(now).toContainText("Thinking")
+  await expect(now).toContainText("turn 5 of this Task")
+  await expect(now).toContainText("chars of context")
+  const at = await page.evaluate(() => (globalThis as unknown as { __cutAt?: string }).__cutAt)
+  expect(at).toBeTruthy()
+  await page.clock.setFixedTime(Date.parse(at!) + 14_200)
+  await expect(now).toContainText("14 s")
+  await expect(page.locator("header [data-run-activity]")).toHaveText("Prepare C1 · thinking 14 s")
+
+  // The active Task's group is open between tools; finished ones folded, with their time.
+  const group = page.locator("[data-step-group='Prepare C1'][data-active]")
+  await expect(group).toContainText("· running")
+  await expect(group.locator("[data-plan-row]").first()).toContainText(/Planned \d+ calls?· [\d.]+k? chars of context/)
+  await expect(group.locator("[data-tool=read_form]").first()).toContainText("Read formtemplates/")
+  await expect(group.locator("[data-tool=read_document]").first()).toContainText("Readcontributors/records.csv")
+  const refused = group.locator("[data-tool=fetch_url][data-state=refused]")
+  await expect(refused).toContainText("Refused · not_allowed")
+  await expect(refused.locator("[data-refusal-reason]")).toContainText("fetch_url is not in this agent's tool list or this run's ceiling")
+  const scope = page.locator("[data-step-group=Scope]")
+  await expect(scope).toContainText(/· done· [\d.]+ m?s/)
+  await expect(scope.locator("[data-tool]")).toHaveCount(0)
+  await now.scrollIntoViewIfNeeded()
+  await shot(page, "09-live-now-line")
+  // Finished Tasks above it read as one line each, with their time.
+  await page.locator("[data-step-group=Select]").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
+  await shot(page, "09b-live-folded-groups")
+})
+
 test("re-uploading the change set rebuilds live in the same thread, through a review and a fresh approval", async ({ page }) => {
   expect(sessionUrl).not.toBe("")
   await page.goto(sessionUrl)

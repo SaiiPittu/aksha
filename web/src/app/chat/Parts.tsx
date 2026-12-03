@@ -13,10 +13,9 @@ import { MarkdownBody, MarkdownHooksProvider, renderedLines, type MarkdownHooks 
 import { useOpenCite } from "@/app/views/document/openCite"
 import { isInputSpan, shortVersion, spanLocator } from "@/features/session/spans"
 import { isWorldWebUrl, worldPageView } from "@/features/session/worldWeb"
-import type { Citation, Part, SpanRef, Status, ViewRef } from "@/features/session/types"
+import type { Citation, SpanRef, Status, StepGroupPart, ToolPart, ViewRef } from "@/features/session/types"
 import { Glyph, ViewIcon, fmtMs, kindLabel, opensView, type OpenView } from "./bits"
-
-type ToolPart = Extract<Part, { type: "tool" }>
+import { NowRow, fmtSpan, since, useNow } from "./LiveActivity"
 
 // ---- model text: Markdown, [n] and [EX-0012] chips, a streaming caret ----------
 // The model's text can echo fetched pages and injected instructions, so it renders inert:
@@ -121,18 +120,29 @@ function CitationChip({ c, onOpenView }: { c: Citation; onOpenView: OpenView }) 
 }
 
 // ---- one tool call as a one-line, expandable row -------------------------
+// The row reads as a verb and its target from the tool's formatter ("Read noctra.example/product"),
+// falling back to the tool name and its argument summary. A refusal or failure says why inline.
 export function ToolRow({ t, onOpenView }: { t: ToolPart; onOpenView: OpenView }) {
+  if (t.kind === "model") return <PlanRow t={t} />
   const bad = t.state === "refused" || t.state === "error"
+  const line = t.line
   return (
-    <Tool className="mb-0 rounded-md border-0">
+    <Tool className="mb-0 rounded-md border-0" data-tool={t.name} data-state={t.state}>
       <div className="group/row flex h-7 items-center gap-1 rounded-md pr-1 hover:bg-muted/60">
         <CollapsibleTrigger className="flex h-full min-w-0 flex-1 items-center gap-2 pl-1.5 text-left text-[13px] outline-none">
           {t.state === "running" ? <Spinner className="size-3.5 shrink-0 text-status-run" /> : <Glyph status={bad ? "bad" : "ok"} />}
-          <span className="shrink-0 font-mono text-[12.5px] text-foreground">{t.name}</span>
-          <span className={cn("min-w-0 truncate text-muted-foreground", bad && "shrink-0 max-w-[40%]")}>{t.summary}</span>
-          {t.state === "refused" && <span className="min-w-0 truncate text-status-bad"><span className="font-medium">Refused</span> · {t.refusal}</span>}
-          {t.state === "error" && <span className="min-w-0 truncate text-status-bad"><span className="font-medium">Failed</span> · {t.refusal ?? "error"}</span>}
-          <span className="ml-auto shrink-0 pl-2 font-mono text-[11.5px] text-muted-foreground tabular-nums">{t.state === "running" ? "running" : fmtMs(t.durationMs)}</span>
+          {line ? <>
+            <span className="shrink-0 text-foreground">{line.verb}</span>
+            {line.target && <span className={cn("min-w-[4ch] truncate font-mono text-[12.5px] text-muted-foreground", bad && "max-w-[40%]", line.target.length <= 32 ? "shrink-0" : "shrink")}>{line.target}</span>}
+            {line.note && <span className="min-w-0 shrink-[4] truncate whitespace-nowrap text-muted-foreground">· {line.note}</span>}
+          </> : <>
+            <span className="shrink-0 font-mono text-[12.5px] text-foreground">{t.name}</span>
+            <span className={cn("min-w-0 truncate text-muted-foreground", bad && "shrink-0 max-w-[40%]")}>{t.summary}</span>
+          </>}
+          {t.state === "refused" && <span className="min-w-0 truncate text-status-bad"><span className="font-medium">Refused</span> · {t.code ?? t.refusal}</span>}
+          {t.state === "error" && <span className="min-w-0 truncate text-status-bad"><span className="font-medium">Failed</span> · {t.code ?? t.refusal ?? "error"}</span>}
+          {line && <span className="ml-auto shrink-0 pl-2.5 font-mono text-[11px] text-muted-foreground/75">{t.name}</span>}
+          <span className={cn("shrink-0 font-mono text-[11.5px] text-muted-foreground tabular-nums", line ? "pl-1.5" : "ml-auto pl-2")}>{t.state === "running" ? "running" : fmtMs(t.durationMs)}</span>
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
         </CollapsibleTrigger>
         <span className="flex w-[54px] shrink-0 justify-end">
@@ -144,10 +154,18 @@ export function ToolRow({ t, onOpenView }: { t: ToolPart; onOpenView: OpenView }
           )}
         </span>
       </div>
+      {bad && t.reason && (
+        <div data-refusal-reason="" className="mt-0.5 mb-1 ml-7 mr-[84px] border-l-2 border-status-bad py-0.5 pl-2.5 text-[12px] leading-[18px] text-foreground">
+          <span className="text-muted-foreground">Why · </span>{/[.!?]$/.test(t.reason) ? t.reason : `${t.reason}.`}
+          {t.state === "refused" && <span className="text-muted-foreground"> Nothing was sent; the model was told.</span>}
+        </div>
+      )}
       <ToolContent className="space-y-2 px-0 pt-1 pb-2 pl-7">
         <dl className="grid grid-cols-[64px_1fr] gap-x-3 gap-y-1 text-xs">
+          <dt className="text-muted-foreground">Tool</dt>
+          <dd className="font-mono text-foreground">{t.name}</dd>
           <dt className="text-muted-foreground">Input</dt>
-          <dd className="font-mono text-foreground">{t.input ?? t.summary}</dd>
+          <dd className="font-mono break-all text-foreground">{t.input ?? t.summary}</dd>
           {t.output && <><dt className="text-muted-foreground">Result</dt><dd className="font-mono whitespace-pre-wrap">{t.output}</dd></>}
           {t.refusal && <><dt className="text-muted-foreground">Refusal</dt><dd className="text-status-bad">{t.refusal} · nothing was sent</dd></>}
           {t.view && !t.output && <><dt className="text-muted-foreground">Result</dt>
@@ -159,29 +177,49 @@ export function ToolRow({ t, onOpenView }: { t: ToolPart; onOpenView: OpenView }
   )
 }
 
-// ---- a collapsible group of steps ----------------------------------------
-export function StepGroup({ label, steps, saved, onOpenView }: { label: string; steps: ToolPart[]; saved?: ViewRef[]; onOpenView: OpenView }) {
-  const refused = steps.filter((s) => s.state === "refused" || s.state === "error").length
-  const running = steps.some((s) => s.state === "running")
-  // A finished Task folds to one line so a long run reads as a calm list; its saves stay
-  // visible. It is open while it runs and folds when it finishes, unless the person toggled it.
-  const [toggled, setToggled] = useState<boolean | undefined>()
+/** A finished model step that planned calls: "Planned 2 calls · 15.1k chars of context". */
+function PlanRow({ t }: { t: ToolPart }) {
   return (
-    <div>
-    <Task open={toggled ?? running} onOpenChange={setToggled}>
+    <div data-plan-row="" className="flex h-7 items-center gap-2 pr-[84px] pl-1.5 text-[13px] text-muted-foreground">
+      <span aria-hidden className="inline-grid w-3.5 shrink-0 place-items-center text-[11px] leading-none">◇</span>
+      <span className="shrink-0">{t.line?.verb ?? "Planned"}</span>
+      {t.line?.note && <span className="min-w-0 truncate">· {t.line.note}</span>}
+      <span className="ml-auto shrink-0 pl-2 font-mono text-[11.5px] tabular-nums">{fmtMs(t.durationMs)}</span>
+    </div>
+  )
+}
+
+// ---- a collapsible group of steps ----------------------------------------
+export function StepGroup({ g, onOpenView }: { g: StepGroupPart; onOpenView: OpenView }) {
+  const { label, steps, saved } = g
+  const refused = steps.filter((s) => s.state === "refused" || s.state === "error").length
+  const running = steps.some((s) => s.state === "running") || !!g.now
+  // The group is open while the run is in its Task, between tools too; it folds to one
+  // calm line when the Task finishes, unless the person toggled it. Its saves stay visible.
+  const live = !!g.active || running
+  const [toggled, setToggled] = useState<boolean | undefined>()
+  const clock = useNow(live)
+  const end = live ? clock : g.endedAt ? Date.parse(g.endedAt) : NaN
+  const ms = g.startedAt && Number.isFinite(end) ? since(g.startedAt, end) : undefined
+  return (
+    <div data-step-group={label} data-active={live || undefined}>
+    <Task open={toggled ?? live} onOpenChange={setToggled}>
       <TaskTrigger title={label}>
         <button className="group flex w-full items-center gap-2 rounded-md py-0.5 text-left text-[13px] text-muted-foreground hover:text-foreground">
           <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
           <ListTree className="size-3.5" />
           <span className="font-medium text-foreground">{label}</span>
           <span>· {steps.length} {steps.length === 1 ? "step" : "steps"}</span>
-          {running ? <span className="text-status-run">· running</span>
+          {live ? <span className="text-status-run">· running</span>
+            : g.blocked ? <span className="text-status-bad">· blocked</span>
             : refused > 0 ? <span className="text-status-bad">· {refused} refused</span> : <span className="text-status-ok">· done</span>}
+          {ms != null && <span className="tabular-nums">· {ms < 1000 ? fmtMs(ms) : fmtSpan(ms)}</span>}
         </button>
       </TaskTrigger>
       <CollapsibleContent>
         <div className="mt-1 ml-[6px] space-y-px border-l pl-2.5">
           {steps.map((s, i) => <ToolRow key={i} t={s} onOpenView={onOpenView} />)}
+          {g.now && <NowRow now={g.now} />}
         </div>
       </CollapsibleContent>
     </Task>
