@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import {
-  Background, BackgroundVariant, Controls, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+  Background, BackgroundVariant, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Edge, type Node, type NodeProps,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
@@ -8,7 +8,7 @@ import "./graph.css"
 import { FileText, Layers, Package, Search } from "lucide-react"
 import type { Graph } from "@/api"
 import { cn } from "@/lib/utils"
-import { buildGraphModel, freshnessMeta, queryText, layoutModel, NODE_H, NODE_W, openingViewport, type Highlight, type ModelEdge, type ModelNode } from "./model"
+import { buildGraphModel, freshnessMeta, queryText, layoutModel, NODE_H, NODE_W, fitPadding, openingViewport, visibleInset, type Highlight, type Inset, type ModelEdge, type ModelNode } from "./model"
 import { Legend } from "./Legend"
 
 type Data = { node: ModelNode; dim: boolean; onActivate: (n: ModelNode) => void }
@@ -97,6 +97,8 @@ export interface ArtifactGraphProps {
   className?: string
   /** Fold untouched siblings past this many nodes (default 40). */
   groupAbove?: number
+  /** Canvas pixels something overlays (a peek panel on the right): the fit keeps clear of them. */
+  cover?: Partial<Inset>
 }
 
 /**
@@ -108,7 +110,7 @@ export function ArtifactGraph(props: ArtifactGraphProps) {
   return <ReactFlowProvider><Canvas {...props} /></ReactFlowProvider>
 }
 
-function Canvas({ graph, highlight, onOpen, className, groupAbove }: ArtifactGraphProps) {
+function Canvas({ graph, highlight, onOpen, className, groupAbove, cover }: ArtifactGraphProps) {
   const [allVersions, setAllVersions] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   // The impact panel starts on what the change touched; the rest is one click away.
@@ -149,16 +151,44 @@ function Canvas({ graph, highlight, onOpen, className, groupAbove }: ArtifactGra
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  // Re-open the view when the shape or the canvas size changes (fullscreen, pin), not on every render.
+  // The visible part of the canvas: padding, the zoom controls, and anything overlaying it.
+  const { top = 0, right = 0, bottom = 0, left = 0 } = cover ?? {}
+  const inset = useMemo(() => visibleInset({ top, right, bottom, left }), [top, right, bottom, left])
+  // Re-open the view when the shape, the canvas size (fullscreen, pin) or the covered part
+  // (a peek panel) changes, not on every render.
   useEffect(() => {
     if (!size.w || !size.h) return
-    void flow.setViewport(openingViewport(placed.values(), size.w, size.h))
+    void flow.setViewport(openingViewport(placed.values(), size.w, size.h, inset))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, size.w, size.h, flow])
+  }, [shape, size.w, size.h, inset, flow])
 
   const grouped = expanded.size > 0 || model.nodes.some((n) => n.type === "group")
   return (
     <div role="group" aria-label="Artifact graph" className={cn("aksha-graph flex h-full min-h-0 w-full flex-col", className)}>
+      {/* Above the canvas, not over it: the toolbar can never cover a node. */}
+      <div role="toolbar" aria-label="Graph options" data-graph-toolbar className="flex shrink-0 flex-wrap items-center gap-1.5 border-b bg-muted/30 px-3 py-1.5">
+        <span className="rounded-md border bg-card px-2 py-1 font-mono text-[11px] text-muted-foreground tabular-nums shadow-xs">
+          {model.nodes.length} nodes · {model.edges.length} edges
+        </span>
+        <button type="button" aria-pressed={allVersions} onClick={() => setAllVersions((v) => !v)}
+          className={cn("rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none",
+            allVersions && "bg-secondary text-foreground")}>
+          Every version
+        </button>
+        {highlight && (
+          <button type="button" aria-pressed={!everything} onClick={() => setEverything((v) => !v)}
+            className={cn("rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none",
+              !everything && "bg-secondary text-foreground")}>
+            Only what it touched
+          </button>
+        )}
+        {grouped && (
+          <button type="button" onClick={() => setExpanded((s) => (s.size ? new Set() : new Set(model.nodes.filter((n) => n.type === "group").map((n) => n.id))))}
+            className="rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none">
+            {expanded.size ? "Fold groups" : "Expand groups"}
+          </button>
+        )}
+      </div>
       <div ref={box} className="relative min-h-0 flex-1">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes}
         minZoom={0.15} maxZoom={2} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
@@ -166,30 +196,9 @@ function Canvas({ graph, highlight, onOpen, className, groupAbove }: ArtifactGra
         onNodeClick={noop}
         proOptions={{ hideAttribution: true }}>
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
-        <Controls showInteractive={false} position="bottom-right" aria-label="Zoom and fit" fitViewOptions={{ padding: 0.06 }} />
-        <Panel position="top-left" className="flex items-center gap-1.5">
-          <span className="rounded-md border bg-card px-2 py-1 font-mono text-[11px] text-muted-foreground tabular-nums shadow-xs">
-            {model.nodes.length} nodes · {model.edges.length} edges
-          </span>
-          <button type="button" aria-pressed={allVersions} onClick={() => setAllVersions((v) => !v)}
-            className={cn("rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none",
-              allVersions && "bg-secondary text-foreground")}>
-            Every version
-          </button>
-          {highlight && (
-            <button type="button" aria-pressed={!everything} onClick={() => setEverything((v) => !v)}
-              className={cn("rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none",
-                !everything && "bg-secondary text-foreground")}>
-              Only what it touched
-            </button>
-          )}
-          {grouped && (
-            <button type="button" onClick={() => setExpanded((s) => (s.size ? new Set() : new Set(model.nodes.filter((n) => n.type === "group").map((n) => n.id))))}
-              className="rounded-md border bg-card px-2 py-1 text-[11.5px] font-medium text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 outline-none">
-              {expanded.size ? "Fold groups" : "Expand groups"}
-            </button>
-          )}
-        </Panel>
+        {/* Beside an overlaying panel, not under it. */}
+        <Controls showInteractive={false} position="bottom-right" aria-label="Zoom and fit" fitViewOptions={{ padding: fitPadding(inset) }}
+          style={right ? { marginRight: 15 + right } : undefined} />
       </ReactFlow>
       </div>
       <Legend mode={highlight ? "impact" : "freshness"} />

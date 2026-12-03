@@ -39,16 +39,18 @@ export function AppShell({ viewer, sessions, activeSession, active, banner, chil
   return (
     <SidebarProvider style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties} className="h-svh">
       <Sidebar variant="sidebar" collapsible="icon">
-        <SidebarHeader className="gap-2 px-3 pt-3">
+        {/* Collapsed to the icon rail, only the mark and the icons stay: the labels and the key hint hide, like the nav's. */}
+        <SidebarHeader className="gap-2 px-3 pt-3 group-data-[collapsible=icon]:px-2">
           <div className="flex items-center gap-2 rounded-md px-1 py-1 text-left">
-            <span className="grid size-6 place-items-center rounded-md bg-foreground text-[12px] font-bold text-background">A</span>
-            <span className="flex-1 leading-tight"><span className="block text-sm font-semibold">Aksha</span>
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-foreground text-[12px] font-bold text-background">A</span>
+            <span className="flex-1 leading-tight group-data-[collapsible=icon]:hidden"><span className="block text-sm font-semibold">Aksha</span>
               <span className="block text-xs text-muted-foreground">{viewer.org}</span></span>
-            <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+            <ChevronsUpDown className="size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
           </div>
           {viewer.role !== "viewer" && (
-            <Button className="w-full justify-start gap-2" size="sm" asChild>
-              <Link to="/"><Plus className="size-4" />New chat<Kbd className="ml-auto">N</Kbd></Link>
+            <Button className="w-full justify-start gap-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0" size="sm" asChild>
+              <Link to="/"><Plus className="size-4" /><span className="group-data-[collapsible=icon]:sr-only">New chat</span>
+                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">N</Kbd></Link>
             </Button>
           )}
         </SidebarHeader>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { Graph, Impact } from "@/api/schemas"
 import { impactFixture } from "@/test/fixtures/impact"
-import { buildGraphModel, layoutModel, openingViewport, queryParts, READABLE, slotOf, NODE_W } from "./model"
+import { buildGraphModel, CONTROLS_W, FIT_PAD, fitPadding, layoutModel, NODE_H, NODE_W, openingViewport, queryParts, READABLE, slotOf, visibleInset } from "./model"
 import { highlightOf } from "./impact"
 
 const graph = Graph.parse(impactFixture("graph"))
@@ -107,16 +107,49 @@ describe("layoutModel", () => {
 
 describe("openingViewport", () => {
   const at = [...layoutModel(buildGraphModel(graph)).values()]
-  it("shows the whole graph when it fits at a readable zoom", () => {
-    const v = openingViewport([{ x: 0, y: 0 }, { x: 300, y: 100 }], 1200, 800)
-    expect(v.zoom).toBe(1)
-    expect(v.x).toBeCloseTo((1200 - 516) / 2)
+  /** Where the laid-out graph lands on screen under a viewport. */
+  const onScreen = (v: { x: number; y: number; zoom: number }, ps: { x: number; y: number }[]) => ({
+    left: v.x + Math.min(...ps.map((p) => p.x)) * v.zoom, top: v.y + Math.min(...ps.map((p) => p.y)) * v.zoom,
+    right: v.x + Math.max(...ps.map((p) => p.x + NODE_W)) * v.zoom, bottom: v.y + Math.max(...ps.map((p) => p.y + NODE_H)) * v.zoom,
   })
-  it("never opens below a readable zoom: a wide graph starts at its inputs, on the left", () => {
+
+  it("keeps padding on every side and the zoom controls clear", () => {
+    expect(visibleInset()).toEqual({ top: FIT_PAD, right: FIT_PAD + CONTROLS_W, bottom: FIT_PAD, left: FIT_PAD })
+    expect(visibleInset({ right: 500 })).toEqual({ top: FIT_PAD, right: FIT_PAD + CONTROLS_W + 500, bottom: FIT_PAD, left: FIT_PAD })
+    expect(fitPadding(visibleInset({ right: 500 }))).toEqual({ top: "24px", right: "572px", bottom: "24px", left: "24px" })
+  })
+  it("shows the whole graph centred in the visible area when it fits at a readable zoom", () => {
+    const ps = [{ x: 0, y: 0 }, { x: 300, y: 100 }]
+    const v = openingViewport(ps, 1200, 800)
+    expect(v.zoom).toBe(1)
+    const s = onScreen(v, ps), i = visibleInset()
+    expect(s.left - i.left).toBeCloseTo(1200 - i.right - s.right)
+    expect(s.top - i.top).toBeCloseTo(800 - i.bottom - s.bottom)
+  })
+  it("never opens below a readable zoom: a wide graph starts at its inputs, inside the padding", () => {
     const v = openingViewport(at, 520, 380)
     expect(v.zoom).toBe(READABLE)
-    const minX = Math.min(...at.map((p) => p.x))
-    expect(v.x + minX * v.zoom).toBeCloseTo(16)
+    const s = onScreen(v, at)
+    expect(s.left).toBeCloseTo(FIT_PAD)
+    expect(s.top).toBeCloseTo(FIT_PAD)
+  })
+  it("fits inside what a panel leaves visible, never under it", () => {
+    const ps = [{ x: 0, y: 0 }, { x: 500, y: 200 }]
+    const v = openingViewport(ps, 1400, 800, visibleInset({ right: 600 }))
+    const s = onScreen(v, ps)
+    expect(s.left).toBeGreaterThanOrEqual(FIT_PAD)
+    expect(s.right).toBeLessThanOrEqual(1400 - 600 - FIT_PAD - CONTROLS_W + 1e-6)
+    // Too little room left beside the panel: a readable zoom from the left edge, still not at x=0.
+    const tight = openingViewport(at, 900, 600, visibleInset({ right: 600 }))
+    expect(tight.zoom).toBe(READABLE)
+    expect(onScreen(tight, at).left).toBeCloseTo(FIT_PAD)
+  })
+  it("never starts a node at the canvas edge, whatever the size", () => {
+    for (const [w, h] of [[1440, 900], [1280, 800], [700, 500], [320, 240]]) {
+      const s = onScreen(openingViewport(at, w, h), at)
+      expect(s.left).toBeGreaterThanOrEqual(FIT_PAD - 1e-6)
+      expect(s.top).toBeGreaterThanOrEqual(FIT_PAD - 1e-6)
+    }
   })
 })
 

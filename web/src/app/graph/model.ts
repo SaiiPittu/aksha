@@ -232,26 +232,50 @@ export function layoutModel(model: GraphModel): Map<string, Placed> {
   return out
 }
 
-/** The canvas toolbar's height (node and edge counts, the toggles), kept clear when the graph opens at its top. */
-const TOOLBAR = 52
-
 /** Below this zoom the node text stops being readable. */
 export const READABLE = 0.7
 
+/** Room kept clear between the graph and each edge of what is visible. */
+export const FIT_PAD = 24
+/** Width kept clear on the right for the zoom controls that sit over the canvas. */
+export const CONTROLS_W = 48
+
+/** Pixels on each side of the canvas the graph must stay clear of. */
+export interface Inset { top: number; right: number; bottom: number; left: number }
+
+/**
+ * The visible area's inset: padding on every side, the zoom controls on the right, plus
+ * whatever covers the canvas (a peek panel overlaying its right side).
+ */
+export function visibleInset(cover: Partial<Inset> = {}): Inset {
+  return {
+    top: FIT_PAD + (cover.top ?? 0),
+    right: FIT_PAD + CONTROLS_W + (cover.right ?? 0),
+    bottom: FIT_PAD + (cover.bottom ?? 0),
+    left: FIT_PAD + (cover.left ?? 0),
+  }
+}
+
+/** The same inset as React Flow's fitView padding (the zoom controls' fit button). */
+export function fitPadding(inset: Inset) {
+  return { top: `${inset.top}px`, right: `${inset.right}px`, bottom: `${inset.bottom}px`, left: `${inset.left}px` } as const
+}
+
 /**
  * The opening viewport, from the layout (not the measured DOM) and the canvas size: the whole
- * graph when it fits at a readable zoom, else a readable zoom that starts at the inputs.
+ * graph when it fits at a readable zoom, else a readable zoom that starts at the inputs (top
+ * left). Either way it lands inside the inset, never under a panel or a canvas control.
  */
-export function openingViewport(placed: Iterable<{ x: number; y: number }>, w: number, h: number) {
+export function openingViewport(placed: Iterable<{ x: number; y: number }>, w: number, h: number, inset: Inset = visibleInset()) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const p of placed) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + NODE_W); y1 = Math.max(y1, p.y + NODE_H) }
-  if (!Number.isFinite(x0) || w <= 0 || h <= 0) return { x: 0, y: 0, zoom: 1 }
-  const pad = 16
-  const fit = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0), 1)
-  const zoom = Math.max(fit, READABLE)
-  const x = fit >= READABLE ? (w - (x1 - x0) * zoom) / 2 - x0 * zoom : pad - x0 * zoom
-  // Taller than the canvas: start at the top, below the toolbar that sits over the canvas.
-  const y = (y1 - y0) * zoom <= h ? (h - (y1 - y0) * zoom) / 2 - y0 * zoom : TOOLBAR - y0 * zoom
+  const vw = w - inset.left - inset.right, vh = h - inset.top - inset.bottom
+  if (!Number.isFinite(x0) || vw <= 0 || vh <= 0) return { x: inset.left, y: inset.top, zoom: 1 }
+  const zoom = Math.max(Math.min(vw / (x1 - x0), vh / (y1 - y0), 1), READABLE)
+  const gw = (x1 - x0) * zoom, gh = (y1 - y0) * zoom
+  // Centred on an axis where it fits, else pinned to the visible area's start on that axis.
+  const x = inset.left + (gw <= vw ? (vw - gw) / 2 : 0) - x0 * zoom
+  const y = inset.top + (gh <= vh ? (vh - gh) / 2 : 0) - y0 * zoom
   return { x, y, zoom }
 }
 

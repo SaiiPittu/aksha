@@ -1,6 +1,7 @@
 // The web app end to end against a real `aksha serve` (global-setup.ts): local mode, the
 // whole patent conversation through the UI, the re-upload rebuild, then accounts and roles.
 // Serial: each test builds on the server state the one before left.
+import type { Locator } from "@playwright/test"
 import path from "node:path"
 import { changeSet, expect, mailbox, shot, test, worlds } from "./fixtures.ts"
 
@@ -226,6 +227,118 @@ test("the Inputs changed notice opens the Change impact panel: what went stale a
   await expect(kept).toContainText(/patent\.(extraction|prior_art|comparison)\/C[234]@/)
   await expect(kept.locator("[data-why]").first()).not.toBeEmpty()
   await shot(page, "18-impact-panel")
+})
+
+test("the graph page opens inside its canvas: nothing at x=0, under the toolbar or under the panel", async ({ page }) => {
+  expect(sessionUrl).not.toBe("")
+  type Box = { x: number; y: number; width: number; height: number }
+  const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
+  /** Every node the canvas shows starts inside it: right of its left edge, below the toolbar, left of the panel. */
+  const inside = async () => {
+    const title = await box(page.getByRole("heading", { name: "Artifact graph", level: 1 }))
+    const canvas = await box(page.locator(".aksha-graph .react-flow").first())
+    const bar = await box(page.getByRole("toolbar", { name: "Graph options" }))
+    const nodes = await page.locator(".aksha-graph [data-node-id]").evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }))
+    const panel = page.getByRole("complementary", { name: "View panel" })
+    const edge = (await panel.count()) ? (await box(panel)).x : Infinity
+    const left = Math.min(...nodes.map((n) => n.x)), top = Math.min(...nodes.map((n) => n.y))
+    return {
+      title: title.x >= 0,
+      firstColumn: left >= canvas.x + 8,
+      top: top >= canvas.y + 8,
+      toolbarClear: bar.y + bar.height <= canvas.y + 0.5 && nodes.every((n) => n.y >= bar.y + bar.height),
+      panelClear: left + 8 < edge && canvas.x + canvas.width <= edge + 0.5,
+    }
+  }
+  const all = { title: true, firstColumn: true, top: true, toolbarClear: true, panelClear: true }
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size)
+    await page.goto(`${sessionUrl}/graph`)
+    await expect(page.locator(".aksha-graph [data-node-id]").first()).toBeVisible()
+    await expect.poll(inside).toEqual(all)
+    // A click pins the panel beside the canvas; the graph refits into what is left.
+    await page.locator(".aksha-graph button[data-node-type=artifact]").first().click()
+    await expect(page.getByRole("complementary", { name: "View panel" })).toHaveAttribute("data-mode", "pinned")
+    await expect.poll(inside).toEqual(all)
+  }
+  await shot(page, "19-graph-page-panel")
+  await page.setViewportSize({ width: 1440, height: 900 })
+})
+
+// In-page scripts as strings: the e2e TypeScript has no DOM library.
+/** Samples every frame for 800ms: the main area's sideways overflow, its scrollLeft after forcing 40, frames with the peek panel sliding. */
+const SAMPLE_SLIDE = `(() => {
+  const inset = document.querySelector("[data-slot=sidebar-inset]")
+  const s = window.__slide = { over: 0, left: 0, sliding: 0, done: false }
+  const end = performance.now() + 800
+  const tick = () => {
+    const aside = document.querySelector("aside[data-mode=peek]")
+    if (aside && aside.getAnimations().some((a) => a.playState === "running")) s.sliding++
+    s.over = Math.max(s.over, inset.scrollWidth - inset.clientWidth)
+    inset.scrollLeft = 40
+    s.left = Math.max(s.left, inset.scrollLeft)
+    if (performance.now() < end) requestAnimationFrame(tick)
+    else s.done = true
+  }
+  requestAnimationFrame(tick)
+})()`
+/** What in the sidebar rail draws past its right edge (unclipped, visible), by text. */
+const SPILLS_FROM_RAIL = `(() => {
+  const rail = document.querySelector("[data-slot=sidebar-container]")
+  const edge = rail.getBoundingClientRect().right
+  return [...rail.querySelectorAll("*")].filter((e) => {
+    const r = e.getBoundingClientRect()
+    if (!(r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" && r.right > edge + 0.5)) return false
+    for (let a = e.parentElement; a && a !== rail; a = a.parentElement) if (getComputedStyle(a).overflowX !== "visible") return false
+    return true
+  }).map((e) => (e.textContent || "").trim().slice(0, 30) || e.tagName)
+})()`
+
+test("the graph page never scrolls sideways while a peek panel slides in, sidebar open or collapsed", async ({ page }) => {
+  // The main area hides its overflow, which a script, a focus or scrollIntoView can still
+  // scroll: a panel sliding in must leave it nothing to scroll, or the page title shifts left.
+  expect(sessionUrl).not.toBe("")
+  await page.setViewportSize({ width: 1642, height: 908 })
+  for (const collapsed of [false, true]) {
+    await page.goto(`${sessionUrl}/graph`)
+    await expect(page.locator(".aksha-graph [data-node-id]").first()).toBeVisible()
+    if (collapsed) await page.keyboard.press("Control+b")
+    await expect(page.locator("[data-slot=sidebar][data-state]")).toHaveAttribute("data-state", collapsed ? "collapsed" : "expanded")
+    await page.locator(".aksha-graph button[data-node-type=artifact]").first().click()
+    const panel = page.getByRole("complementary", { name: "View panel" })
+    await expect(panel).toHaveAttribute("data-mode", "pinned")
+    // Sample every frame through the slide-in: the overflow, and a forced scrollLeft of 40.
+    await page.evaluate(SAMPLE_SLIDE)
+    await panel.getByRole("button", { name: "Unpin panel" }).click()
+    await page.waitForFunction("window.__slide.done")
+    const s = await page.evaluate<{ over: number; left: number; sliding: number }>("window.__slide")
+    expect(s.sliding, "sampled during the slide-in").toBeGreaterThan(0)
+    expect(s.over, `sideways overflow, sidebar ${collapsed ? "collapsed" : "open"}`).toBe(0)
+    expect(s.left, `scrollLeft after forcing 40, sidebar ${collapsed ? "collapsed" : "open"}`).toBe(0)
+    const title = await page.getByRole("heading", { name: "Artifact graph", level: 1 }).boundingBox()
+    const inset = await page.locator("[data-slot=sidebar-inset]").boundingBox()
+    expect(title!.x).toBeGreaterThan(inset!.x)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+})
+
+test("the collapsed sidebar keeps its labels inside the icon rail", async ({ page }) => {
+  await page.setViewportSize({ width: 1642, height: 908 })
+  await page.goto(`${sessionUrl}/graph`)
+  await expect(page.locator(".aksha-graph [data-node-id]").first()).toBeVisible()
+  const container = page.locator("[data-slot=sidebar-container]")
+  await expect(container.getByText("Aksha", { exact: true })).toBeVisible()
+  await page.keyboard.press("Control+b")
+  await expect(page.locator("[data-slot=sidebar][data-state]")).toHaveAttribute("data-state", "collapsed")
+  await expect(container.getByText("Aksha", { exact: true })).toBeHidden()
+  await expect(container.getByText("This machine")).toBeHidden()
+  await expect(container.locator("[data-slot=kbd]")).toBeHidden()
+  // Nothing in the rail draws past its right edge, over the page title or the toolbar.
+  await expect.poll(() => page.evaluate<string[]>(SPILLS_FROM_RAIL)).toEqual([])
+  await page.setViewportSize({ width: 1440, height: 900 })
 })
 
 test("an uploaded PDF opens in the view panel from a blob: URL, and nothing is downloaded", async ({ page }) => {
