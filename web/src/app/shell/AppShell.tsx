@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router"
-import { Inbox, LayoutList, FolderOpen, FlaskConical, Settings, Plus, ChevronsUpDown, LogOut, UserCircle } from "lucide-react"
+import { Inbox, LayoutList, FolderOpen, FlaskConical, Settings, Plus, ChevronsUpDown, LogOut, UserCircle, PencilLine } from "lucide-react"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider,
@@ -14,7 +14,7 @@ import type { SessionSummary } from "@/features/session/types"
 import { StatusDot } from "./Status"
 import { ThemeToggle } from "./ThemeToggle"
 
-export type NavKey = "chat" | "inbox" | "sessions" | "files" | "evals" | "settings"
+export type NavKey = "chat" | "inbox" | "sessions" | "files" | "corrections" | "evals" | "settings"
 
 const roleLabel = { owner: "Owner", admin: "Admin", member: "Member", viewer: "Viewer" } as const
 
@@ -22,6 +22,7 @@ const nav: { key: NavKey; to: string; label: string; icon: React.ElementType }[]
   { key: "inbox", to: "/inbox", label: "Waiting on you", icon: Inbox },
   { key: "sessions", to: "/sessions", label: "Sessions", icon: LayoutList },
   { key: "files", to: "/files", label: "Files and artifacts", icon: FolderOpen },
+  { key: "corrections", to: "/corrections", label: "Corrections", icon: PencilLine },
   { key: "evals", to: "/evals", label: "Evals", icon: FlaskConical },
 ]
 

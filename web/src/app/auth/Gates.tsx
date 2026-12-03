@@ -39,7 +39,7 @@ function Pending({ d, retry }: { d: Extract<GuardDecision, { kind: "loading" | "
 
 const navFor = (path: string): NavKey =>
   path.startsWith("/inbox") ? "inbox" : path.startsWith("/sessions") ? "sessions" : path.startsWith("/files") ? "files"
-    : path.startsWith("/evals") ? "evals" : path.startsWith("/settings") ? "settings" : "chat"
+    : path.startsWith("/corrections") ? "corrections" : path.startsWith("/evals") ? "evals" : path.startsWith("/settings") ? "settings" : "chat"
 
 function ModeBanner({ viewer }: { viewer: Viewer }) {
   const [open, setOpen] = useState(false)

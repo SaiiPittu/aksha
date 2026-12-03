@@ -82,6 +82,21 @@ interface Ctx {
   shown: Set<string>
 }
 
+type Row = { label: string; value: Inline[]; pointer?: string }
+
+/** `x` with `pointer` set, when there is one (absent keys keep the blocks' shape small). */
+const withPointer = <T extends object>(x: T, pointer: string | undefined): T => (pointer ? { ...x, pointer } : x)
+
+/** The pointer of the value a person sees for `v` at `p`: a sourced value's own value (or
+ *  statement), else `v` itself. None for a cite or a quote from a file (a source, not a
+ *  value), and none for the content root. */
+export function valuePointer(v: unknown, p: string): string | undefined {
+  if (!p || isCiteObj(v) || fileQuoteOf(v)) return undefined
+  const s = sourcedOf(v)
+  if (s) return s.value != null ? at(p, "value") : isStr(s.statement) ? at(p, "statement") : undefined
+  return p
+}
+
 /** Content plus what the read response says about it → blocks, header first. */
 export function expandGeneric(content: unknown, meta: ArtifactMeta): Block[] {
   const suffix = kindSuffix(meta.kind)
@@ -122,7 +137,7 @@ function header(content: unknown, meta: ArtifactMeta, suffix: string): Block {
 
 function topLevel(c: Obj, ctx: Ctx): Block[] {
   const hero: Block[] = [], callouts: Block[] = [], notes: Block[] = [], summary: Block[] = []
-  const props: { label: string; value: Inline[] }[] = [], tail: { label: string; value: Inline[] }[] = []
+  const props: Row[] = [], tail: Row[] = []
   const body: [string, Block[]][] = []
   const done = new Set<string>(HEADER_KEYS.filter((k) => isStr(c[k])))
   const take = (k: string) => done.add(k)
@@ -134,23 +149,23 @@ function topLevel(c: Obj, ctx: Ctx): Block[] {
   // 1. The verdict or status.
   if (isStr(c.next_action)) {
     const l = enumLabel(c.next_action)
-    hero.push({ type: "pull_quote", text: l.text, pill: isStr(c.rule) ? { type: "pill", text: `Rule ${c.rule}`, tone: "info" } : { type: "pill", text: "Checked against the rule table", tone: "muted" } })
+    hero.push({ type: "pull_quote", text: l.text, pill: isStr(c.rule) ? { type: "pill", text: `Rule ${c.rule}`, tone: "info" } : { type: "pill", text: "Checked against the rule table", tone: "muted" }, pointer: "/next_action" })
     take("next_action")
     if (isStr(c.rule)) take("rule")
   }
   if (isStr(c.status) && !isStr(c.next_action)) {
     const l = enumLabel(c.status)
     if (c.status === "not_checked") {
-      callouts.push({ type: "callout", tone: "muted", title: `Not checked${isStr(c.question) ? "" : " yet"}`, body: isStr(c.question) ? [para(c.question)] : undefined, icon: "–" })
+      callouts.push({ type: "callout", tone: "muted", title: `Not checked${isStr(c.question) ? "" : " yet"}`, body: isStr(c.question) ? [para(c.question, undefined, "/question")] : undefined, icon: "–" })
       take("question")
     } else {
       const to = isStr(c.recipient) ? ` to ${c.recipient}` : ""
-      hero.push({ type: "pull_quote", text: `${l.text}${c.status === "sent" ? to : ""}`, pill: { type: "pill", text: l.text, tone: l.tone, icon: l.icon } })
-      if (isStr(c.question)) { callouts.push({ type: "callout", tone: "warn", title: "Waiting on a person", body: [para(c.question)] }); take("question") }
+      hero.push({ type: "pull_quote", text: `${l.text}${c.status === "sent" ? to : ""}`, pill: { type: "pill", text: l.text, tone: l.tone, icon: l.icon }, pointer: "/status" })
+      if (isStr(c.question)) { callouts.push({ type: "callout", tone: "warn", title: "Waiting on a person", body: [para(c.question, undefined, "/question")] }); take("question") }
     }
     take("status")
   }
-  if (isStr(c.question) && !done.has("question")) { hero.push({ type: "pull_quote", text: c.question }); take("question") }
+  if (isStr(c.question) && !done.has("question")) { hero.push({ type: "pull_quote", text: c.question, pointer: "/question" }); take("question") }
 
   // 2. Callouts: counsel questions, conflicts, flags, absences.
   if (ctx.counsel.length) {
@@ -172,7 +187,7 @@ function topLevel(c: Obj, ctx: Ctx): Block[] {
     if (done.has(k)) continue
     if (isStr(v) && (k === "note" || k.endsWith("_note")) && !FILE_RE.test(v)) {
       ctx.shown.add(v.trim())
-      notes.push(k === "scope_note" ? { type: "callout", tone: "info", title: "Scope", body: [para(v)], icon: "ⓘ" } : { type: "paragraph", text: [{ type: "text", text: v }], tone: "muted" })
+      notes.push(k === "scope_note" ? { type: "callout", tone: "info", title: "Scope", body: [para(v, undefined, at("", k))], icon: "ⓘ" } : { type: "paragraph", text: [{ type: "text", text: v }], tone: "muted", pointer: at("", k) })
       take(k)
     }
   }
@@ -189,9 +204,10 @@ function topLevel(c: Obj, ctx: Ctx): Block[] {
     if (ctx.consumed.has(p)) continue
     const label = k === "cite" ? "Source" : humanize(k)
     const empty = Array.isArray(v) && !v.length
-    if (compact(v) && TAIL.includes(k)) { tail.push({ label, value: inl(v, p, ctx) }); continue }
-    if (compact(v) && (!lead.includes(k) || empty)) { props.push({ label, value: inl(v, p, ctx) }); continue }
-    if (compact(v)) { body.push([k, [{ type: "properties", rows: [{ label, value: inl(v, p, ctx) }] }]]); continue }
+    const row = (): Row => withPointer({ label, value: inl(v, p, ctx) }, valuePointer(v, p))
+    if (compact(v) && TAIL.includes(k)) { tail.push(row()); continue }
+    if (compact(v) && (!lead.includes(k) || empty)) { props.push(row()); continue }
+    if (compact(v)) { body.push([k, [{ type: "properties", rows: [row()] }]]); continue }
     ctx.siblings = c
     const kids = valueBlocks(k, v, p, ctx, 0)
     if (!kids.length) continue
@@ -297,19 +313,19 @@ const formLabel = (ref: string) => {
 
 // ---- callouts ------------------------------------------------------------------------------
 
-const para = (text: string, tone?: "muted"): Block => ({ type: "paragraph", text: [{ type: "text", text }], tone })
+const para = (text: string, tone?: "muted", pointer?: string): Block => withPointer({ type: "paragraph", text: [{ type: "text", text }], tone }, pointer)
 
 function conflictCallout(x: unknown, p: string, ctx: Ctx): Block {
   if (isObj(x) && Array.isArray(x.values)) {
     const what = isStr(x.field) ? humanize(x.field) : "Value"
     const state = x.status == null || x.status === "open" ? "left open" : isStr(x.status) ? enumLabel(x.status).text.toLowerCase() : String(x.status)
     return { type: "callout", tone: "warn", title: `${what} conflict, ${state}`, body: [
-      { type: "list", items: x.values.map((v, i) => inl(v, at(at(p, "values"), i), ctx)) },
+      { type: "list", items: x.values.map((v, i) => inl(v, at(at(p, "values"), i), ctx)), pointers: x.values.map((v, i) => valuePointer(v, at(at(p, "values"), i))) },
       ...(isStr(x.per) ? [para(`Per ${x.per}. Both values are kept as listed; neither is converted or averaged.`, "muted")] : []),
       ...objectBlocks(Object.fromEntries(Object.entries(x).filter(([k]) => !["values", "field", "per", "status"].includes(k))), p, ctx, 2),
     ] }
   }
-  return { type: "callout", tone: "warn", title: "Conflict, left open", body: [{ type: "paragraph", text: inl(x, p, ctx) }] }
+  return { type: "callout", tone: "warn", title: "Conflict, left open", body: [withPointer({ type: "paragraph", text: inl(x, p, ctx) }, valuePointer(x, p))] }
 }
 
 function flagCallout(x: unknown, p: string, ctx: Ctx): Block {
@@ -542,14 +558,15 @@ function valueBlocks(key: string, v: unknown, p: string, ctx: Ctx, depth: number
   if (ctx.consumed.has(p)) return []
   if (isStr(v)) {
     const parts = clauses(v)
-    return parts ? [{ type: "list", items: parts.map((x) => strRuns(x)) }] : [{ type: "paragraph", text: strRuns(v) }]
+    // A string written as clauses is still one value: every clause points at it.
+    return parts ? [{ type: "list", items: parts.map((x) => strRuns(x)), pointers: parts.map(() => p || undefined) }] : [withPointer({ type: "paragraph", text: strRuns(v) }, p || undefined)]
   }
   if (compact(v) && !Array.isArray(v)) {
     const u = unknownOf(v)
     if (u) return [unknownBlock(u, p, ctx)]
     const s = sourcedOf(v)
     if (s) return [entry(s, p, ctx)]
-    return [{ type: "paragraph", text: inl(v, p, ctx) }]
+    return [withPointer({ type: "paragraph", text: inl(v, p, ctx) }, valuePointer(v, p))]
   }
   if (Array.isArray(v)) return arrayBlocks(key, v, p, ctx, depth)
   if (isObj(v)) {
@@ -558,29 +575,29 @@ function valueBlocks(key: string, v: unknown, p: string, ctx: Ctx, depth: number
       if (key === "absence") return [absenceBlock(v, ctx)]
       const scope = Object.values(v.scope).flatMap((x) => (isStr(x) ? [x] : Array.isArray(x) ? x.filter(isStr).map(recordWhere) : [])).join(", ")
       const n = typeof v.count === "number" ? (typeof v.of === "number" ? ` (${v.count} of ${v.of})` : ` (${v.count})`) : ""
-      return [{ type: "paragraph", text: [{ type: "text", text: `✓ ${v.statement}${n}` }, ...(scope ? [{ type: "text", text: `· checked with ${scope}`, muted: true } as Inline] : [])] }]
+      return [{ type: "paragraph", text: [{ type: "text", text: `✓ ${v.statement}${n}` }, ...(scope ? [{ type: "text", text: `· checked with ${scope}`, muted: true } as Inline] : [])], pointer: at(p, "statement") }]
     }
     if (Object.keys(v).length === 1 && isObj(Object.values(v)[0])) {
       const [k, x] = Object.entries(v)[0]
       return valueBlocks(k, x, at(p, k), ctx, depth)
     }
     if (allDates(v))
-      return [{ type: "timeline", events: Object.entries(v).map(([k, d]) => ({ date: d as string, label: humanize(k) })).sort((a, b) => a.date.localeCompare(b.date)) }]
+      return [{ type: "timeline", events: Object.entries(v).map(([k, d]) => ({ date: d as string, label: humanize(k), pointer: at(p, k) })).sort((a, b) => a.date.localeCompare(b.date)) }]
     if (key === "counts") { const pr = countsProgress(v); if (pr) return [pr] }
     return objectBlocks(v, p, ctx, depth + 1)
   }
-  return [{ type: "paragraph", text: inl(v, p, ctx) }]
+  return [withPointer({ type: "paragraph", text: inl(v, p, ctx) }, valuePointer(v, p))]
 }
 
 /** An object's fields: compact ones as properties, the rest as titled parts. */
 function objectBlocks(o: Obj, p: string, ctx: Ctx, depth: number): Block[] {
-  const rows: { label: string; value: Inline[] }[] = []
+  const rows: Row[] = []
   const parts: Block[] = []
   for (const [k, x] of Object.entries(o)) {
     const q = at(p, k)
     if (ctx.consumed.has(q)) continue
     if (k === "counts" && isObj(x) && countsProgress(x)) { parts.unshift(countsProgress(x)!); continue }
-    if (compact(x)) { rows.push({ label: k === "cite" ? "Source" : humanize(k), value: inl(x, q, ctx) }); continue }
+    if (compact(x)) { rows.push(withPointer({ label: k === "cite" ? "Source" : humanize(k), value: inl(x, q, ctx) }, valuePointer(x, q))); continue }
     ctx.siblings = o
     const kids = valueBlocks(k, x, q, ctx, depth)
     if (!kids.length) continue
@@ -601,7 +618,7 @@ function unknownBlock(u: UnknownShape, p: string, ctx: Ctx): Block {
   const extra = [...statusRuns(u), ...(u.extra ? inl(u.extra, p, ctx) : [])]
   return {
     type: "unknown", question: u.question, reason: u.reason, cite: u.cite ? citeOf(u.cite, at(p, "cite"), ctx) : undefined,
-    checked: u.checked?.map(recordWhere), extra: extra.length ? extra : undefined,
+    checked: u.checked?.map(recordWhere), extra: extra.length ? extra : undefined, ...(p ? { pointer: p } : {}),
   }
 }
 
@@ -617,6 +634,7 @@ function entry(s: Obj, p: string, ctx: Ctx): EntryLineBlock {
     cite: cite ? citeOf(cite, at(p, "cite"), ctx, priceText(s) ? String(s.number) : value, sourceMeta(s)) : undefined, from_artifact: fromArtifact,
     note: [isStr(s.kind) ? enumLabel(s.kind).text : undefined, priceMeta(s), isStr(s.passage) && s.passage !== "text" ? `${s.passage} passage` : undefined, isStr(s.basis) ? (s.basis === "answer" ? "from your answer" : `from the ${s.basis}`) : undefined,
       ...Object.entries(s).filter(([k, x]) => !SOURCED_KEYS.has(k) && isScalar(x)).map(([k, x]) => `${humanize(k)} ${x}`)].filter(Boolean).join(" · ") || undefined,
+    ...(valuePointer(s, p) ? { pointer: valuePointer(s, p) } : {}),
   }
 }
 
@@ -633,7 +651,7 @@ function arrayBlocks(key: string, raw: unknown[], p: string, ctx: Ctx, depth: nu
   const all = (f: (x: unknown) => unknown) => arr.every((x) => !!f(x))
   if (all((x) => isScalar(x))) {
     if (arr.length > 12 && arr.every((x) => String(x).length <= 24)) return [{ type: "paragraph", text: [{ type: "text", text: arr.map(String).join(", ") }] }]
-    return [{ type: "list", items: arr.map((x, i) => inl(x, at(p, i), ctx)) }]
+    return [{ type: "list", items: arr.map((x, i) => inl(x, at(p, i), ctx)), pointers: arr.map((_, i) => at(p, i)) }]
   }
   if (all(unknownOf)) return arr.map((x, i) => unknownBlock(unknownOf(x)!, at(p, i), ctx))
   if (all(claimOf)) return claimBlocks(arr as Obj[], p, ctx)
@@ -655,7 +673,7 @@ function arrayBlocks(key: string, raw: unknown[], p: string, ctx: Ctx, depth: nu
       // A part that only repeats a note already shown is left out.
       if (keys.length === 1 && isStr(rest[keys[0]]) && ctx.shown.has((rest[keys[0]] as string).trim()))
         return [{ type: "section", title: title as string, collapsed: true, children: [para("Same text as the note above.", "muted")] } as Block]
-      let kids = keys.length === 1 && isStr(rest[keys[0]]) ? [para(rest[keys[0]] as string)] : valueBlocks(key, rest, q, ctx, 0)
+      let kids = keys.length === 1 && isStr(rest[keys[0]]) ? [para(rest[keys[0]] as string, undefined, at(q, keys[0]))] : valueBlocks(key, rest, q, ctx, 0)
       // "Contributors" holding `contributors`: one heading is enough.
       if (kids[0]?.type === "heading" && kids[0].text === title) kids = kids.slice(1)
       return [{ type: "section", title: title as string, children: kids.length ? kids : [para("Nothing else in this part.", "muted")] } as Block]
@@ -663,7 +681,8 @@ function arrayBlocks(key: string, raw: unknown[], p: string, ctx: Ctx, depth: nu
   }
   if (all(isObj)) return records(arr as Obj[], p, ctx, depth)
   // Mixed: one item at a time.
-  return [{ type: "list", ordered: true, items: arr.map((x, i) => (compact(x) ? inl(x, at(p, i), ctx) : [{ type: "text", text: summaryText(x) } as Inline])) }]
+  return [{ type: "list", ordered: true, items: arr.map((x, i) => (compact(x) ? inl(x, at(p, i), ctx) : [{ type: "text", text: summaryText(x) } as Inline])),
+    pointers: arr.map((x, i) => (compact(x) ? valuePointer(x, at(p, i)) : undefined)) }]
 }
 
 const lastKey = (p: string) => p.split("/").pop()?.replace(/~1/g, "/").replace(/~0/g, "~")
@@ -674,6 +693,7 @@ function claimBlocks(arr: Obj[], p: string, ctx: Ctx): Block[] {
   const CLAIM_KEYS = new Set(["label", "statement", "value", "evidence", "id"])
   const one = (x: Obj, i: number): Block => ({
     type: "claim", label: x.label as string, text: (x.statement ?? x.value) as string, id: isStr(x.id) ? x.id : undefined,
+    pointer: at(at(p, i), x.statement != null ? "statement" : "value"),
     details: (() => { const rest = Object.fromEntries(Object.entries(x).filter(([k]) => !CLAIM_KEYS.has(k))); return Object.keys(rest).length ? objectBlocks(rest, at(p, i), ctx, 2) : undefined })(),
     evidence: (x.evidence as unknown[]).flatMap((e, j) => (isObj(e) && isObj(e.cite) ? [citeOf(e.cite, at(at(at(p, i), "evidence"), j) + "/cite", ctx)] : isCiteObj(e) ? [citeOf(e as Obj, at(at(at(p, i), "evidence"), j), ctx)] : [])),
   })
@@ -706,7 +726,8 @@ function fieldList(arr: Obj[], p: string, ctx: Ctx): Block {
       const FIELD_KEYS = ["field", "value", "status", "required", "counsel_question", "source", "question"]
       const rest = Object.fromEntries(Object.entries(f).filter(([k]) => !FIELD_KEYS.includes(k)))
       const extra = Object.keys(rest).length ? objectBlocks(rest, q, ctx, 2) : []
-      const main = big ? valueBlocks(String(f.field), v, at(q, "value"), ctx, 2) : listy ? [{ type: "list", items: (v as unknown[]).map((x, j) => inl(x, at(at(q, "value"), j), ctx)) } as Block] : []
+      const main = big ? valueBlocks(String(f.field), v, at(q, "value"), ctx, 2)
+        : listy ? [{ type: "list", items: (v as unknown[]).map((x, j) => inl(x, at(at(q, "value"), j), ctx)), pointers: (v as unknown[]).map((x, j) => valuePointer(x, at(at(q, "value"), j))) } as Block] : []
       return {
         label: humanize(String(f.field)),
         value: big || listy ? [] : v === null && status === "missing" ? [{ type: "text", text: isStr(f.question) ? f.question : "Not filled", muted: true }] : [...inl(v, at(q, "value"), ctx), ...(isStr(f.question) ? [{ type: "text", text: `· ${f.question}`, muted: true } as Inline] : [])],
@@ -714,6 +735,8 @@ function fieldList(arr: Obj[], p: string, ctx: Ctx): Block {
         status, required: f.required === true ? true : f.required === false ? false : undefined,
         note: counsel ? [{ type: "text", text: `Counsel to confirm${GENERIC_Q.test(counsel) ? "." : `: ${counsel}`}` }] : undefined,
         source: isStr(f.source) ? strRuns(f.source) : undefined,
+        // The value's own pointer; a big or listed value points from its inner blocks instead.
+        ...("value" in f && !big && !listy && valuePointer(v, at(q, "value")) ? { pointer: valuePointer(v, at(q, "value")) } : {}),
       }
     }),
   }
@@ -722,14 +745,14 @@ function fieldList(arr: Obj[], p: string, ctx: Ctx): Block {
 function stateGrid(arr: Obj[], g: { row: string; col: string }, p: string, ctx: Ctx): Block {
   const closest = ctx.siblings && Array.isArray(ctx.siblings.closest_families) ? ctx.siblings.closest_families : []
   const rows: { id: string; label: string }[] = [], cols: { id: string; label: string; starred?: boolean }[] = []
-  const cells: Record<string, Record<string, { state: string; detail?: Block[] }>> = {}
+  const cells: Record<string, Record<string, { state: string; detail?: Block[]; pointer?: string }>> = {}
   arr.forEach((x, i) => {
     const r = x[g.row] as string, c = x[g.col] as string
     if (!rows.some((y) => y.id === r)) rows.push({ id: r, label: r })
     if (!cols.some((y) => y.id === c)) cols.push({ id: c, label: c })
     const rest = Object.fromEntries(Object.entries(x).filter(([k]) => k !== g.row && k !== g.col && k !== "state"))
     const detail = Object.keys(rest).length ? objectBlocks(rest, at(p, i), ctx, 2).filter((b) => !(b.type === "paragraph" && b.text[0]?.type === "text" && b.text[0].text === "None")) : undefined
-    ;(cells[r] ??= {})[c] = { state: x.state as string, detail: detail?.length ? detail : undefined }
+    ;(cells[r] ??= {})[c] = { state: x.state as string, detail: detail?.length ? detail : undefined, pointer: at(at(p, i), "state") }
   })
   for (const c of cols) if (closest.includes(c.id)) c.starred = true
   return { type: "state_grid", rows, cols, cells, legend: true, row_flag: g.col === "family" ? "No family shows this" : undefined }
@@ -781,10 +804,11 @@ function records(arr: Obj[], p: string, ctx: Ctx, depth: number): Block[] {
       columns: cols.map((c, i) => ({ id: c.id, label: c.label, sticky: i === 0 })),
       rows: arr.map((r, i) => {
         const cells = Object.fromEntries(cols.map((c) => { const [v, q] = c.get(r, at(p, i)); return [c.id, cellRuns(v, q, ctx)] }))
+        const pointers = Object.fromEntries(cols.flatMap((c) => { const [v, q] = c.get(r, at(p, i)); const ptr = v === undefined ? undefined : valuePointer(v, q); return ptr ? [[c.id, ptr]] : [] }))
         if (sourced && cols[0]) cells[cols[0].id] = [...cells[cols[0].id], citeOf({ file: r.file, quote: r.quote, ...(isStr(r.record_id) ? { record_id: r.record_id } : {}) }, at(p, i), ctx)]
         // A slug key without a link to its output still shows, small, under the name.
         if (cols[0] && isStr(r.key) && nameKey && nameKey !== "key" && !href(r)) cells[cols[0].id] = [...cells[cols[0].id], { type: "text", text: r.key, mono: true, muted: true }]
-        return { cells, href: href(r) }
+        return { cells, href: href(r), ...(Object.keys(pointers).length ? { pointers } : {}) }
       }),
     }
     return [table]
@@ -796,7 +820,7 @@ function records(arr: Obj[], p: string, ctx: Ctx, depth: number): Block[] {
       const title = nameKey ? inl(r[nameKey], at(q, nameKey), ctx) : [{ type: "text", text: `Item ${i + 1}` } as Inline]
       const rest = Object.fromEntries(Object.entries(r).filter(([k]) => k !== nameKey && !(k === "key" && nameKey)))
       const meta: Inline[] | undefined = nameKey && nameKey !== "key" && isStr(r.key) ? [{ type: "text", text: r.key, mono: true }] : undefined
-      return { title, meta, body: objectBlocks(rest, q, ctx, Math.max(depth, 1) + 1), href: href(r) }
+      return { title, meta, body: objectBlocks(rest, q, ctx, Math.max(depth, 1) + 1), href: href(r), ...(nameKey && valuePointer(r[nameKey], at(q, nameKey)) ? { pointer: valuePointer(r[nameKey], at(q, nameKey)) } : {}) }
     }),
   }]
 }

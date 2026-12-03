@@ -5,7 +5,8 @@
 // the sentinel must appear in that document (a flipped boolean must change it). A value that
 // happens to match some other field ("2" in "v2", "no" in "not") can no longer pass.
 //
-// What counts as appearing: every string the document's blocks carry. Each renderer puts those
+// What counts as appearing: every string the document's blocks carry, except a block's content
+// pointer (pointers.test.ts), which is never shown. Each renderer puts those
 // strings in the DOM as text: on the page, in a hover card (a cite's quote, label, passage,
 // page and date), or in an accessible name (a file chip shows the basename and names the file;
 // a labelled ref link carries its ref as screen-reader text; a row's open button names its
@@ -57,7 +58,12 @@ function docText(blocks: Block[]): string {
     if (typeof x === "string") out.push(x)
     else if (typeof x === "number") out.push(String(x))
     else if (Array.isArray(x)) x.forEach(walk)
-    else if (x && typeof x === "object") Object.entries(x).forEach(([k, v]) => (typeof v === "boolean" ? out.push(`${k}=${v}`) : walk(v)))
+    else if (x && typeof x === "object") Object.entries(x).forEach(([k, v]) => {
+      // A block's content pointer is never shown as text (a raw hint's is its link): it counts for nothing.
+      if (k === "pointers" || (k === "pointer" && (x as { type?: unknown }).type !== "raw_hint")) return
+      if (typeof v === "boolean") out.push(`${k}=${v}`)
+      else walk(v)
+    })
   }
   walk(blocks)
   return out.join("\n").toLowerCase()

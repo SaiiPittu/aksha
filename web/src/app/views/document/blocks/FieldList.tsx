@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { BlockList } from "../BlockView"
-import { Inlines, Pill } from "../inline"
+import { Inlines, Pill, ProposeButton } from "../inline"
 import { enumLabel } from "../labels"
 import type { FieldListBlock } from "../types"
 
@@ -38,7 +38,7 @@ export function FieldList({ b }: { b: FieldListBlock }) {
                 {st && <Pill text={st.text} tone={st.tone} icon={st.icon} />}
               </div>
               <div className="mt-1 min-w-0 break-words text-foreground/90">
-                {(f.value.length > 0 || !f.blocks?.length) && <Inlines runs={f.value} />}
+                {(f.value.length > 0 || !f.blocks?.length) && <span className="group/field"><Inlines runs={f.value} /><ProposeButton pointer={f.pointer} label={f.label} /></span>}
                 {f.blocks?.length ? <BlockList blocks={f.blocks} /> : null}
               </div>
               {f.note?.length ? <p className="mt-1 text-[12.5px] text-status-wait"><Inlines runs={f.note} /></p> : null}

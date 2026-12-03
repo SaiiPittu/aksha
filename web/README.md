@@ -55,6 +55,8 @@ src/
     pages/             inbox, sessions, files (over the reads API), evals
     graph/             the artifact graph (page and panel view) and the Change impact panel; loaded
                        on demand with the graph library (@xyflow/react, laid out by @dagrejs/dagre)
+    corrections/       propose a correction (a rendered field, an input file), the list and
+                       one correction, Approve and Reject for the domain owner
     shell/             app shell, banners, status chips, small shared pieces
   components/ui/       shadcn/ui primitives
   components/ai-elements/  chat components copied in as our own code
@@ -68,7 +70,8 @@ e2e/                   Playwright: global setup (build, start the server), fixtu
 `/sign-in`, `/sign-up` (first user, creates the org), `/invite/:token`, `/try` (guest
 sandbox, when the server allows guests), `/` (new chat), `/s/:session` (chat; the open
 view is `?view=<view id>`), `/s/:session/graph` (the session's artifact graph; `?run=R-…`
-for one run), `/inbox`, `/sessions`, `/files`, `/evals`,
+for one run), `/inbox`, `/sessions`, `/files`, `/corrections` (and
+`/corrections/:id`), `/evals`,
 `/settings/{profile,members,invites,tokens,audit,runtime}`.
 
 The guard reads `GET /api/v1/auth/status` and `GET /api/v1/auth/me`. In local mode (a
@@ -120,3 +123,16 @@ then the story in order: what changed, stale with why, kept with why, the rebuil
 live status. It refetches `/impact` when the session's runs, reviews or approvals move.
 The model and story are pure (`app/graph/model.ts`, `app/graph/impact.ts`); tests read the
 fixtures in `src/test/fixtures/impact/`, real responses saved from `aksha serve`.
+
+## Corrections
+
+A person proposes a new value for one rendered field of an output, or a new full text for an
+uploaded input, with at least one piece of evidence and an optional citation (ADR-P05 C1).
+Each document block carries the JSON pointer of the content value it shows (`pointer`, or
+`pointers` per list item and per table cell), so the "Propose a correction" action on a field
+(shown on hover and on keyboard focus) targets exactly that value at the exact version shown;
+`pointers.test.ts` holds every fixture to it. The proposal is `ProposeCorrection` on
+`POST /commands` with a fresh command ID; the domain owner decides it in Waiting on you or on
+`/corrections/:id` with `DecideCorrection`, sent with the owner's role as `by`. `/corrections`
+reads `GET /corrections` and `GET /corrections/{id}`; an applied correction offers "See the
+impact", which opens the `impact` view when this build renders it.

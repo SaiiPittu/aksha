@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BlockList } from "../BlockView"
-import { Inlines, useDoc } from "../inline"
+import { Inlines, ProposeButton, useDoc } from "../inline"
 import type { CardsBlock } from "../types"
 
 export function Cards({ b }: { b: CardsBlock }) {
@@ -11,7 +11,7 @@ export function Cards({ b }: { b: CardsBlock }) {
       {b.items.map((c, i) => (
         <li key={i} className="min-w-0 rounded-lg border bg-card px-3.5 py-2.5">
           <div className="flex items-start gap-2">
-            <h3 className="min-w-0 flex-1 text-[13.5px] font-semibold break-words"><Inlines runs={c.title} /></h3>
+            <h3 className="group/field min-w-0 flex-1 text-[13.5px] font-semibold break-words"><Inlines runs={c.title} /><ProposeButton pointer={c.pointer} /></h3>
             {c.href && (
               <button type="button" data-opens-view="" aria-label={`Open ${c.href}`} onClick={() => openRef?.(c.href!)}
                 className="inline-grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">

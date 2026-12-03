@@ -368,3 +368,61 @@ export const Impact = z.object({
   }).loose().default({ rebuilt: 0, kept: 0, reviews_open: 0, approvals_waiting: 0 }),
 }).loose()
 export type Impact = z.output<typeof Impact>
+
+// ---- corrections (GET /corrections, GET /corrections/{id}) ------------------------------
+// The shapes of the change-impact contract (01-shapes, with PR A's additions of 3 Dec 2026).
+
+export const CorrectionState = z.enum(["proposed", "approved", "rejected", "applied", "failed"]).or(z.string())
+
+export const CorrectionTarget = z.object({
+  kind: z.enum(["record", "artifact"]).or(z.string()),
+  /** A record ID (`input/notes/a.md`) or the artifact version proposed against (`research.needs@v1`). */
+  id: z.string(),
+  pointer: z.string().nullish(),
+  /** The source system of a record that lives outside Aksha (an outbox correction); else null. */
+  source: z.string().nullish(),
+}).loose()
+export type CorrectionTarget = z.output<typeof CorrectionTarget>
+
+export const CorrectionRow = z.object({
+  id: z.string(),
+  state: CorrectionState,
+  target: CorrectionTarget,
+  /** How it applies: an uploaded file's new version, an outbox write, or a new artifact version. */
+  route: z.enum(["upload", "outbox", "artifact"]).or(z.string()).nullish(),
+  old_value: z.unknown().optional(),
+  new_value: z.unknown().optional(),
+  /** The statements that say why. */
+  evidence: z.array(z.string()).default([]),
+  /** What supports it (`ProposeCorrection.cites`); `cite` is the first. */
+  cite: z.string().nullish(),
+  cites: z.array(z.string()).default([]),
+  reason: z.string().nullish(),
+  proposed_by: z.string().nullish(),
+  /** The domain owner's role: `person`, or a role the server names (`DecideCorrection.by`). */
+  owner_role: z.string().default("person"),
+  decided_by: z.string().nullish(),
+  /** The decider's note (a rejection's reason). */
+  note: z.string().nullish(),
+  proposed_at: z.string().nullish(),
+  decided_at: z.string().nullish(),
+  /** Once applied: the change's seq (`GET /impact?correction=` names the correction instead). */
+  impact_seq: z.number().nullish(),
+}).loose()
+export type CorrectionRow = z.output<typeof CorrectionRow>
+export const Corrections = listOf("corrections", CorrectionRow)
+
+export const Replacement = z.object({
+  old: z.string(),
+  new: z.string().nullish(),
+  state: z.enum(["replaced", "waiting", "pending", "current"]).or(z.string()).nullish(),
+  /** The replacement's reads that name the corrected input or another reopened output. */
+  lineage: z.array(z.string()).default([]),
+}).loose()
+
+export const CorrectionDetail = CorrectionRow.extend({
+  reopened: z.array(z.string()).default([]),
+  replacements: z.array(Replacement).default([]),
+}).loose()
+export type CorrectionDetail = z.output<typeof CorrectionDetail>
+export const OneCorrection = CorrectionDetail

@@ -8,6 +8,9 @@ import { artifactView, kindForMedia } from "@/features/session/reducer"
 import type { ViewRef } from "@/features/session/types"
 import { cn } from "@/lib/utils"
 import { JsonView } from "../JsonView"
+import { ProposeCorrectionDialog, type ProposeTarget } from "@/app/corrections/ProposeCorrection"
+import { canCommand, useViewerOrNull } from "@/features/auth/principal"
+import { valueAt } from "@/features/corrections/rules"
 import { BlockList } from "./BlockView"
 import { expandGeneric } from "./generic"
 import { DocContext, type DocActions } from "./inline"
@@ -67,9 +70,23 @@ export function DocumentPane({ view, onOpen }: { view: ViewRef; onOpen?: (v: Vie
   )
 }
 
+/** The exact version a document shows, when a correction may be proposed to it: an artifact's
+ *  latest version, to a viewer who may command. Older versions and inputs offer none. */
+export function correctableRef(view: ViewRef): string | undefined {
+  if (view.source !== "artifact" || !view.ref || view.json === undefined) return undefined
+  const slot = view.ref.split("@")[0]
+  const shown = view.artifact?.version ? `v${view.artifact.version}` : view.version ?? view.ref.split("@")[1]
+  const latest = view.versions?.at(-1)
+  if (!shown || (latest && latest !== shown)) return undefined
+  return `${slot}@${shown}`
+}
+
 export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: (v: ViewRef) => void; onRaw?: (pointer: string) => void }) {
   const blocks = useMemo(() => documentOf(view), [view])
   const qc = useQueryClient()
+  const viewer = useViewerOrNull()
+  const [proposing, setProposing] = useState<ProposeTarget | null>(null)
+  const ref = viewer && canCommand(viewer.role) ? correctableRef(view) : undefined
 
   const actions = useMemo<DocActions>(() => {
     const openFile = async (raw: string, quote?: string) => {
@@ -87,8 +104,11 @@ export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: 
       onOpen?.(quoteView(c.form === "statement" ? `Your answer ${c.target ?? ""}`.trim() : `Quote ${c.target ?? ""}`.trim(),
         `${c.quote ?? "(no quote stored with this cite)"}\n\nFrom ${where}${c.target ? `, span ${c.target}` : ""}.`, c.recordId ?? c.target ?? "quote"))
     }
-    return { openCite, openRef: (ref) => onOpen?.(artifactView(ref)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer) }
-  }, [onOpen, onRaw, qc])
+    const proposeCorrection = ref
+      ? (pointer: string, label: string) => setProposing({ target: { kind: "artifact", ref, pointer, label }, current: valueAt(view.json, pointer) })
+      : undefined
+    return { openCite, openRef: (r) => onOpen?.(artifactView(r)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer), proposeCorrection }
+  }, [onOpen, onRaw, qc, ref, view.json])
 
   return (
     <DocContext.Provider value={actions}>
@@ -97,6 +117,7 @@ export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: 
           <BlockList blocks={blocks} />
         </div>
       </article>
+      <ProposeCorrectionDialog open={proposing} onClose={() => setProposing(null)} />
     </DocContext.Provider>
   )
 }

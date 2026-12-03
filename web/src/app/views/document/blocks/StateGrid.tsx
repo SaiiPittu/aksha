@@ -1,7 +1,7 @@
 import { Star } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BlockList } from "../BlockView"
-import { Pill } from "../inline"
+import { Pill, ProposeButton } from "../inline"
 import { ScrollFrame } from "../ScrollFrame"
 import { GRID_STATE, enumLabel } from "../labels"
 import type { StateGridBlock } from "../types"
@@ -44,7 +44,7 @@ export function StateGrid({ b }: { b: StateGridBlock }) {
                 {b.cols.map((c) => {
                   const cell = b.cells[r.id]?.[c.id]
                   const s = cell ? stateOf(cell.state) : undefined
-                  return <td key={c.id} className="px-2.5 py-2">{s ? <Pill text={s.text} tone={s.tone} icon={s.icon} /> : <span className="text-muted-foreground">–</span>}</td>
+                  return <td key={c.id} className="group/field px-2.5 py-2">{s ? <Pill text={s.text} tone={s.tone} icon={s.icon} /> : <span className="text-muted-foreground">–</span>}<ProposeButton pointer={cell?.pointer} label={`${r.label} · ${c.label}`} /></td>
                 })}
               </tr>
             ))}
@@ -61,9 +61,9 @@ export function StateGrid({ b }: { b: StateGridBlock }) {
                 const cell = b.cells[r.id]?.[c.id]
                 const s = cell ? stateOf(cell.state) : undefined
                 return (
-                  <li key={c.id} className="flex items-center justify-between gap-2">
+                  <li key={c.id} className="group/field flex items-center justify-between gap-2">
                     <span className="truncate text-[12px] text-muted-foreground">{c.starred && "★ "}{c.label}</span>
-                    {s ? <Pill text={s.text} tone={s.tone} icon={s.icon} /> : <span className="text-muted-foreground">–</span>}
+                    <span className="inline-flex items-center">{s ? <Pill text={s.text} tone={s.tone} icon={s.icon} /> : <span className="text-muted-foreground">–</span>}<ProposeButton pointer={cell?.pointer} label={`${r.label} · ${c.label}`} /></span>
                   </li>
                 )
               })}

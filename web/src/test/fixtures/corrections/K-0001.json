@@ -1,0 +1,16 @@
+{
+  "id": "K-0001", "state": "applied",
+  "target": {"kind": "artifact", "id": "research.needs@v1", "pointer": "/needs/0/phrase", "source": null},
+  "route": "artifact",
+  "old_value": "7 of 40 reviews in this sample", "new_value": "8 of 40 reviews in this sample",
+  "evidence": ["Review R-031 also names the battery; the count missed it."],
+  "cite": "input/reviews/reviews.json", "cites": ["input/reviews/reviews.json"],
+  "reason": null, "proposed_by": "user:u-0001", "owner_role": "person", "decided_by": "person",
+  "note": null, "proposed_at": "2026-12-02T09:12:00Z", "decided_at": "2026-12-02T09:20:00Z", "impact_seq": 4100,
+  "reopened": ["research.findings@v1", "research.tests@v1", "research.brief@v1"],
+  "replacements": [
+    {"old": "research.findings@v1", "new": "research.findings@v2", "state": "replaced", "lineage": ["research.needs@v2"]},
+    {"old": "research.tests@v1", "new": "research.tests@v2", "state": "replaced", "lineage": ["research.findings@v2"]},
+    {"old": "research.brief@v1", "new": null, "state": "current", "lineage": []}
+  ]
+}

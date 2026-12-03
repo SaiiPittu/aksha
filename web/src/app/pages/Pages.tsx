@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
-import { Archive, ArchiveRestore, ArrowUpRight, FlaskConical, FolderOpen, Inbox, LayoutList } from "lucide-react"
-import { useArchiveSession, useArtifacts, useDocuments, useSessionStatus, type ArtifactRow, type DocumentRow, type Waiting } from "@/api"
+import { Archive, ArchiveRestore, ArrowUpRight, FlaskConical, FolderOpen, Inbox, LayoutList, PencilLine } from "lucide-react"
+import { endpoints, useArchiveSession, useArtifacts, useDocuments, useSessionStatus, type ArtifactRow, type DocumentRow, type Waiting } from "@/api"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { StatusChip } from "@/app/shell/Status"
@@ -13,6 +13,9 @@ import { artifactView, kindForMedia } from "@/features/session/reducer"
 import type { PanelState, SessionSummary, Status, ViewRef } from "@/features/session/types"
 import { canCommand, useViewer } from "@/features/auth/principal"
 import { FilterTabs, PageBody, PageEmpty, PageHeader, fmtWhen, td, th, tr } from "./common"
+import { InboxCorrectionRows, useCorrectionsWaiting } from "@/app/corrections/CorrectionsPages"
+import { ProposeCorrectionDialog, type ProposeTarget } from "@/app/corrections/ProposeCorrection"
+import { recordId } from "@/features/corrections/rules"
 
 const sessionLink = (id: string) => `/s/${encodeURIComponent(id)}`
 
@@ -58,17 +61,19 @@ function InboxRows({ s }: { s: SessionSummary }) {
 export function InboxPage() {
   const { sessions, loading, error } = useSessionList()
   const waiting = sessions.filter((s) => s.status === "wait" || s.waiting)
+  // Corrections wait on their domain owner, not in a session: they list beside the sessions' items.
+  const corrections = useCorrectionsWaiting()
   return <>
-    <PageHeader title="Waiting on you" sub="Approvals, questions, reviews and budgets across your sessions" />
+    <PageHeader title="Waiting on you" sub="Approvals, questions, reviews, budgets and corrections across your sessions" />
     <PageBody>
       {error ? <ErrorNote error={error} /> : null}
-      {loading ? <Spinner className="size-4 text-muted-foreground" /> : waiting.length === 0
+      {loading ? <Spinner className="size-4 text-muted-foreground" /> : waiting.length === 0 && corrections.length === 0
         ? <PageEmpty icon={Inbox} title="Nothing is waiting on you" body="When an agent asks a question or needs an approval, it shows up here as well as in its session." />
         : (
           <div className="overflow-hidden rounded-lg border">
             <table className="w-full">
               <thead className="border-b bg-muted/40"><tr><th className={th}>Kind</th><th className={th}>What it asks</th><th className={th}>ID</th><th className={th} /></tr></thead>
-              <tbody>{waiting.map((s) => <InboxRows key={s.id} s={s} />)}</tbody>
+              <tbody>{waiting.map((s) => <InboxRows key={s.id} s={s} />)}<InboxCorrectionRows items={corrections} /></tbody>
             </table>
           </div>
         )}
@@ -168,6 +173,8 @@ export function FilesPage() {
   const arts = useArtifacts()
   const [tab, setTab] = useState<"artifacts" | "inputs">("artifacts")
   const [panel, setPanel] = useState<PanelState>({ mode: "closed", tabs: [] })
+  const [proposing, setProposing] = useState<ProposeTarget | null>(null)
+  const may = canCommand(useViewer().role)
   const area = useRef<HTMLDivElement>(null)
   const open = (v: ViewRef) => setPanel((p) => ({ mode: p.mode === "closed" ? "pinned" : p.mode, tabs: p.tabs.some((t) => t.id === v.id) ? p.tabs : [...p.tabs, v], active: v.id }))
   const artifacts = useMemo(() => arts.data ?? [], [arts.data])
@@ -217,7 +224,7 @@ export function FilesPage() {
                 <div className="overflow-hidden rounded-lg border">
                   <table className="w-full">
                     <thead className="border-b bg-muted/40"><tr>
-                      <th className={th}>Path</th><th className={th}>Version</th><th className={th}>Type</th><th className={th}>Size</th><th className={th}>Stored</th>
+                      <th className={th}>Path</th><th className={th}>Version</th><th className={th}>Type</th><th className={th}>Size</th><th className={th}>Stored</th>{may && <th className={th}><span className="sr-only">Correct</span></th>}
                     </tr></thead>
                     <tbody>
                       {documents.map((d) => (
@@ -227,6 +234,7 @@ export function FilesPage() {
                           <td className={`${td} whitespace-nowrap text-muted-foreground`}>{d.media_type}</td>
                           <td className={`${td} whitespace-nowrap text-muted-foreground tabular-nums`}>{fmtSize(d.size)}</td>
                           <td className={`${td} whitespace-nowrap text-muted-foreground`}>{fmtWhen(d.stored_at)}</td>
+                          {may && <td className={`${td} w-0 text-right`}><ProposeRecord d={d} onPropose={setProposing} /></td>}
                         </tr>
                       ))}
                     </tbody>
@@ -236,7 +244,28 @@ export function FilesPage() {
       </PageBody>
       <ViewPanel panel={panel} onChange={setPanel} onClose={() => setPanel((p) => ({ ...p, mode: "closed" }))} />
     </div>
+    <ProposeCorrectionDialog open={proposing} onClose={() => setProposing(null)} />
   </>
+}
+
+/** "Propose a correction" to an input record: its full new text, starting from the text it holds. */
+function ProposeRecord({ d, onPropose }: { d: DocumentRow; onPropose: (t: ProposeTarget) => void }) {
+  const [loading, setLoading] = useState(false)
+  const text = (d.media_type ?? "").startsWith("text/") || /json|csv|xml|yaml|markdown/.test(d.media_type ?? "") || /\.(md|txt|csv|json|eml|ya?ml|xml)$/i.test(d.path)
+  if (!text) return null
+  const go = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setLoading(true)
+    let current: string | undefined
+    try { current = (await endpoints.reads.document(d.doc_key)).text } catch { current = undefined } finally { setLoading(false) }
+    onPropose({ target: { kind: "record", id: recordId(d.path), label: d.path }, current })
+  }
+  return (
+    <Button size="icon-xs" variant="ghost" aria-label={`Propose a correction to ${d.path}`} title="Propose a correction" disabled={loading} onClick={go}
+      className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70">
+      {loading ? <Spinner className="size-3" /> : <PencilLine />}
+    </Button>
+  )
 }
 
 export function EvalsPage() {

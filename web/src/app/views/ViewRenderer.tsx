@@ -28,6 +28,13 @@ export function ViewRenderer({ view, wide, onOpen }: { view: ViewRef; wide?: boo
   return <div className="@container h-full min-h-0">{render(view, wide, onOpen)}</div>
 }
 
+/** Whether this build renders `kind` (a view kind another change may add, such as `impact`):
+ *  pure, it only asks the switch below which element it would return. */
+export function rendersKind(kind: string): boolean {
+  const el = render({ id: "", kind: kind as ViewRef["kind"], title: "", source: "run" })
+  return !(el && typeof el === "object" && "type" in el && el.type === PluginMissing)
+}
+
 function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
   switch (v.kind) {
     case "document": return v.json !== undefined || v.document ? <DocumentPane view={v} onOpen={onOpen} /> : <Missing what="content yet" />

@@ -25,6 +25,8 @@ export const keys = {
   graph: (q: object) => ["graph", q] as const,
   impact: (q: object) => ["impact", q] as const,
   document: (docKey: string, version?: number) => ["document", docKey, version ?? null] as const,
+  corrections: ["corrections"] as const,
+  correction: (id: string) => ["corrections", id] as const,
 }
 
 const noRetryOn4xx = (n: number, e: unknown) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2
@@ -184,3 +186,20 @@ export const useGraph = (q: GraphQuery, opts: { enabled?: boolean; live?: boolea
 
 export const useImpact = (q: ImpactQuery, enabled = true) =>
   useQuery({ queryKey: keys.impact(q), queryFn: () => reads.impact(q), enabled: enabled && (q.sinceSeq != null || !!q.correction), retry: noRetryOn4xx, staleTime: 2_000 })
+
+// ---- corrections -------------------------------------------------------------------------
+
+/** While a correction is approved but not yet applied (an upload being written), poll. */
+const settling = (state?: string) => state === "approved"
+
+export const useCorrections = (enabled = true) =>
+  useQuery({
+    queryKey: keys.corrections, queryFn: reads.corrections, enabled, retry: noRetryOn4xx,
+    refetchInterval: (q) => (q.state.data?.some((c) => settling(c.state)) ? 2_000 : 15_000),
+  })
+
+export const useCorrection = (id: string | undefined) =>
+  useQuery({
+    queryKey: keys.correction(id ?? ""), queryFn: () => reads.correction(id!), enabled: !!id, retry: noRetryOn4xx,
+    refetchInterval: (q) => (settling(q.state.data?.state) ? 2_000 : false),
+  })
