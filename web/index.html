@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Aksha</title>
+    <script>
+      // Apply the saved theme before first paint (same rules as src/lib/theme.ts), so a light
+      // or dark choice never flashes the other palette.
+      try {
+        var c = localStorage.getItem("aksha.theme")
+        var d = c === "dark" || (c !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.toggle("dark", !!d)
+        document.documentElement.style.colorScheme = d ? "dark" : "light"
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -12,6 +12,7 @@ import { useLogout } from "@/api"
 import type { Viewer } from "@/features/auth/principal"
 import type { SessionSummary } from "@/features/session/types"
 import { StatusDot } from "./Status"
+import { ThemeToggle } from "./ThemeToggle"
 
 export type NavKey = "chat" | "inbox" | "sessions" | "files" | "evals" | "settings"
 
@@ -86,6 +87,7 @@ export function AppShell({ viewer, sessions, activeSession, active, banner, chil
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
+          <ThemeToggle className="group-data-[collapsible=icon]:hidden" />
           <SidebarMenu><SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
