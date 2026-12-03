@@ -1,6 +1,7 @@
 // The web app end to end against a real `aksha serve` (global-setup.ts): local mode, the
 // whole patent conversation through the UI, the re-upload rebuild, then accounts and roles.
 // Serial: each test builds on the server state the one before left.
+import type { Locator } from "@playwright/test"
 import path from "node:path"
 import { changeSet, expect, mailbox, shot, test, worlds } from "./fixtures.ts"
 
@@ -226,6 +227,45 @@ test("the Inputs changed notice opens the Change impact panel: what went stale a
   await expect(kept).toContainText(/patent\.(extraction|prior_art|comparison)\/C[234]@/)
   await expect(kept.locator("[data-why]").first()).not.toBeEmpty()
   await shot(page, "18-impact-panel")
+})
+
+test("the graph page opens inside its canvas: nothing at x=0, under the toolbar or under the panel", async ({ page }) => {
+  expect(sessionUrl).not.toBe("")
+  type Box = { x: number; y: number; width: number; height: number }
+  const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
+  /** Every node the canvas shows starts inside it: right of its left edge, below the toolbar, left of the panel. */
+  const inside = async () => {
+    const title = await box(page.getByRole("heading", { name: "Artifact graph", level: 1 }))
+    const canvas = await box(page.locator(".aksha-graph .react-flow").first())
+    const bar = await box(page.getByRole("toolbar", { name: "Graph options" }))
+    const nodes = await page.locator(".aksha-graph [data-node-id]").evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }))
+    const panel = page.getByRole("complementary", { name: "View panel" })
+    const edge = (await panel.count()) ? (await box(panel)).x : Infinity
+    const left = Math.min(...nodes.map((n) => n.x)), top = Math.min(...nodes.map((n) => n.y))
+    return {
+      title: title.x >= 0,
+      firstColumn: left >= canvas.x + 8,
+      top: top >= canvas.y + 8,
+      toolbarClear: bar.y + bar.height <= canvas.y + 0.5 && nodes.every((n) => n.y >= bar.y + bar.height),
+      panelClear: left + 8 < edge && canvas.x + canvas.width <= edge + 0.5,
+    }
+  }
+  const all = { title: true, firstColumn: true, top: true, toolbarClear: true, panelClear: true }
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size)
+    await page.goto(`${sessionUrl}/graph`)
+    await expect(page.locator(".aksha-graph [data-node-id]").first()).toBeVisible()
+    await expect.poll(inside).toEqual(all)
+    // A click pins the panel beside the canvas; the graph refits into what is left.
+    await page.locator(".aksha-graph button[data-node-type=artifact]").first().click()
+    await expect(page.getByRole("complementary", { name: "View panel" })).toHaveAttribute("data-mode", "pinned")
+    await expect.poll(inside).toEqual(all)
+  }
+  await shot(page, "19-graph-page-panel")
+  await page.setViewportSize({ width: 1440, height: 900 })
 })
 
 test("an uploaded PDF opens in the view panel from a blob: URL, and nothing is downloaded", async ({ page }) => {
