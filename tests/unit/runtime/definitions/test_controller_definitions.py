@@ -45,8 +45,8 @@ SHIPPED = ROOT / "src" / "aksha" / "agents"
 EXTENSIONS = ROOT / "src" / "aksha" / "extensions"
 
 HASHES_AT_3_3 = {
-    "research": "sha256:f7baea04ea7e77dc58f3a743ea01762741addb92ec01bf2b98b32ca6b45324ab",
-    "patent": "sha256:8e188e41faea830801338b95756eaee1332a3357634e8fa9a1fa8c762442f5c9",
+    "research": "sha256:05170b431f2eeee131f799f46629ff2d4f1c67ab7fabb8b253285d91fb6d80cd",
+    "patent": "sha256:1408586f1f0ad38f51f58dc339cf3477e63d9f3dd4390e1544071cc14fb57adc",
     "toy": "sha256:d207410520afb07cb05c47c5ca904f8b40bcf31f1b02e59508881b8f8a668c87",
 }
 """Each definition's hash as main loaded it under API 3.3, before the controller field.
@@ -63,7 +63,9 @@ under ``views/``, outside the hash. It moved again on 3 Dec 2026: the ``needs`` 
 ``sample`` names its fields and refuses any other (``status`` any string, ``checked`` a list
 of any items), the content refuses any top-level field but ``sample`` and ``needs``,
 ``needs_done`` names ``sample.checked`` in its message and ``prompts/voice.md`` says it; the
-tools hash is unchanged."""
+tools hash is unchanged. Both moved again on 3 Dec 2026 with no change to a declaration:
+their offline fake models (``fakes.py``, a file under the definition folder and so in its
+hash) ask the person in plain words; the tools hash is unchanged."""
 
 STATE_TABLES = {
     "research": "c132b3800ca2c2e2f600d96d79c7819ba6de04ace50f96c4eea592c9d812d358",

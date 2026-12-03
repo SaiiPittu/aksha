@@ -118,11 +118,12 @@ def test_the_patent_agent_runs_on_the_same_uploaded_inputs_to_its_approval(
 ) -> None:
     request = "Prepare Tilldew's invention candidates for counsel review."
     code, out = aksha(tmp_path, "run", request, "--agent", "patent", "--input", str(TILLDEW))
-    assert code == wire.EXIT_WAITING_INPUT and "Tariff table source undecided" in out, out
+    assert code == wire.EXIT_WAITING_INPUT, out
+    assert "the note doesn't settle the tariff table source" in out, out
     gap = re.search(r"aksha answer (I-\d+)", out)
     assert gap is not None
     code, out = aksha(tmp_path, "answer", gap.group(1), "The state utility's tariff table.")
-    assert code == wire.EXIT_WAITING_INPUT and "TD-1: prioritize_counsel_review" in out, out
+    assert code == wire.EXIT_WAITING_INPUT and "TD-1, worth counsel review now" in out, out
     choice = re.search(r"aksha answer (I-\d+)", out)
     assert choice is not None
     code, out = aksha(tmp_path, "answer", choice.group(1), "TD-1")

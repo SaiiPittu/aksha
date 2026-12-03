@@ -308,7 +308,10 @@ def test_only_extract_c2_waits_for_its_gap_question(tmp_path: Path) -> None:
         assert r.drive().state == "held"
         (gap,) = r.open_interrupts("input")  # one targeted question, on C2's extraction only
         assert gap.instance == "candidate[C2]/extract"
-        assert "Minimum distance from a vent" in gap.payload["questions"][0]["text"]
+        assert gap.payload["questions"][0]["text"] == (
+            "Quick one on C2: the note doesn't settle the minimum distance from a vent. "
+            "What did you decide?"
+        )
         for c in ("C1", "C3", "C4"):  # the others went on while C2 waited
             assert r.current("recommendation", c) is not None, c
         assert r.current("extraction", "C2") is None and r.current("table") is None

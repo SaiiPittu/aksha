@@ -586,10 +586,10 @@ class PatentFake(RuleGenerationModel):
         if undecided and not ctx.answers and not ctx.called("ask"):
             # One targeted question for a value the note leaves undecided; only this
             # instance waits. An open rationale stays a question for the note's author.
-            names = ", ".join(str(p.get("Parameter")) for p in undecided)
-            return _reply(
-                _call("ask", 1, question=f"{c}: the note leaves {names} undecided. What is it?")
-            )
+            names = " and ".join(_spoken(str(p.get("Parameter"))) for p in undecided)
+            question = (f"Quick one on {c}: the note doesn't settle the {names}. "
+                        "What did you decide?")  # fmt: skip
+            return _reply(_call("ask", 1, question=question))
         content = extraction(c, ctx)
         return _reply(
             _call("save_artifact", 1, kind="extraction", key=c, content=content),
@@ -753,19 +753,22 @@ class PatentFake(RuleGenerationModel):
         if not rows:
             return _reply(_call("finish", 1, summary="no candidate to select"))
         told = "ask again" in ctx.tail or "call ask" in ctx.tail
-        on_this_table = bool(ctx.questions) and f"(from {ref})" in ctx.questions[-1]
+        on_this_table = bool(ctx.questions) and table_mark(ref) in ctx.questions[-1]
         if not told and (on_this_table or ctx.rebuild_old is not None):
             return _reply(_call("finish", 1, summary="the person's selection is saved"))
-        lines = "; ".join(f"{r['candidate']}: {r.get('next_action', '')}" for r in rows)
-        q = f"Which candidates should be prepared for counsel review (from {ref})? {lines}"
+        lines = "; ".join(f"{r['candidate']}, {said_action(r.get('next_action'))}" for r in rows)
+        q = f"Here's where the candidates landed {table_mark(ref)}: {lines}."
         review = content.get("review")
         if review:  # the batched review: the drop list and the audit beside the choice
             drops = ", ".join(f"{d['key']} ({d['reason']})" for d in review["dropped"])
             audit = review["audit"]
             misses = ", ".join(audit["misses"])
-            q += (f". Dropped after triage: {drops or 'none'}. Audit of the drops: "
-                  f"{audit['miss_rate'] or 'none'} sampled were worth the deep work"
-                  + (f" ({misses}, re-opened)." if misses else "."))  # fmt: skip
+            q += f" I dropped {drops} after triage." if drops else " Nothing was dropped."
+            if audit["miss_rate"]:
+                reopened = f", so I reopened {misses}." if misses else "."
+                q += (f" Of the drops I spot-checked, {audit['miss_rate']} turned out worth "
+                      f"the deep work{reopened}")  # fmt: skip
+        q += " Which ones should I prepare for counsel?"
         return _reply(_call("ask", 1, question=q))
 
     # --- per selected candidate ---------------------------------------------------------
@@ -886,6 +889,40 @@ SHOWN = re.compile(r"^(what|shown|showed|demo|demonstrated|presented|content|sli
 """A record section that says what was shown, by its heading's first word."""
 FULL = re.compile(r"\b(full description|in full|described fully|complete description)\b", re.I)
 """What was shown described the invention in full."""
+
+
+SAID_ACTIONS = {
+    "prioritize_counsel_review": "worth counsel review now",
+    "collect_more_evidence": "needs more evidence first",
+    "deprioritize_for_now": "can wait for now",
+}
+"""Each recommendation's next action as the select question says it to the person."""
+
+
+def said_action(action: object) -> str:
+    """A next-action code in plain words; an unknown code with its underscores spaced."""
+    text = str(action or "")
+    return SAID_ACTIONS.get(text, text.replace("_", " "))
+
+
+def table_mark(ref: str) -> str:
+    """How the select question names the table it was asked from: ``(table v2)``.
+
+    The fake finds its own earlier question on the current table by this mark, so the
+    question and the check share it.
+    """
+    return f"(table {ref.rsplit('@', 1)[-1]})"
+
+
+def _spoken(name: str) -> str:
+    """A parameter name as it reads mid-sentence.
+
+    The first letter is lowered unless the name starts with an acronym, so ``Minimum
+    distance`` reads ``minimum distance`` and ``CPU load`` stays as it is.
+    """
+    if len(name) > 1 and name[0].isupper() and name[1].islower():
+        return name[0].lower() + name[1:]
+    return name
 
 
 def _undecided(param: Mapping[str, Any]) -> bool:
