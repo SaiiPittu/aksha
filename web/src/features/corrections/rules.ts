@@ -58,6 +58,10 @@ export function validate(t: CorrectionTargetRef, f: ProposalForm, current: unkno
   const errors: ProposalErrors = {}
   const v = parseValue(t, f)
   if (!v.ok) errors.value = v.error
+  // A record correction replaces the whole file, so empty text would propose wiping it (easy to
+  // do by accident when the current text could not be loaded and the form opened blank).
+  else if (t.kind === "record" && typeof v.value === "string" && !v.value.trim())
+    errors.value = "A record correction replaces the whole file: give its full new text."
   else if (current !== undefined && same(v.value, current)) errors.value = "This is the value it holds now. Change it to propose a correction."
   if (!f.evidence.some((e) => e.trim())) errors.evidence = "Say why the value is wrong: at least one piece of evidence."
   if (/\s/.test(f.cite.trim())) errors.cite = "A citation is one record ID or output ref, without spaces."

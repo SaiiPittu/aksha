@@ -42,6 +42,12 @@ describe("the form", () => {
     expect(validate(field, form({ mode: "json", value: " " }), 7).value).toMatch(/Enter a JSON value/)
     expect(validate(field, form({ mode: "text", value: "{oops" }), 7).value).toBeUndefined()
   })
+  it("a record's new text can't be empty, even when its current text failed to load", () => {
+    expect(validate(record, form({ value: "" }), undefined).value).toMatch(/full new text/)
+    expect(validate(record, form({ value: "  \n" }), undefined).value).toMatch(/full new text/)
+    expect(validate(record, form({ value: "a,b\n" }), undefined).value).toBeUndefined()
+    expect(validate(field, form({ value: "" }), "7 of 40").value).toBeUndefined() // an empty value is fine for a field
+  })
   it("the value it holds now is not a correction", () => {
     expect(validate(field, form({ value: "7 of 40" }), "7 of 40").value).toMatch(/holds now/)
     expect(validate(field, form({ mode: "json", value: "[1, 2]" }), [1, 2]).value).toMatch(/holds now/)
