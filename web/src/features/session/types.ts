@@ -10,7 +10,7 @@ export type Status = "wait" | "run" | "ok" | "bad" | "idle"
 
 export type ViewKind =
   | "markdown" | "pdf" | "text" | "json" | "table" | "diff" | "image"
-  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | "graph" | "impact" | `plugin:${string}`
+  | "web" | "embed" | "html" | "ui-spec" | "trace" | "document" | "graph" | "impact" | "uploads" | `plugin:${string}`
 
 /** Anything the view panel can open: an input file, an artifact, a URL, a citation, a tool result, a run. */
 export interface ViewRef {
@@ -54,6 +54,27 @@ export interface ViewRef {
   graph?: { session?: string; run?: string }
   /** kind "impact": one change, by its source.changed seq or an applied correction's id. */
   impact?: { sinceSeq?: number; correction?: string; session?: string }
+  /** An uploaded file: its size in bytes, and what the upload did to its path. */
+  size?: number
+  change?: "new" | "changed" | "unchanged"
+  /** kind "uploads": the files one upload carried (one row each), and the session whose graph says what read them. */
+  uploads?: { session?: string; files: UploadRow[] }
+}
+
+/** One row of an Uploads view: a stored file (its view), or one the server refused. */
+export interface UploadRow {
+  path: string
+  kind: ViewKind
+  status: "uploading" | "stored" | "new" | "changed" | "unchanged" | "refused"
+  version?: number
+  from?: number
+  size?: number
+  /** Upload progress, 0 to 100, while uploading. */
+  progress?: number
+  /** A refusal's code and reason. */
+  code?: string
+  reason?: string
+  view?: ViewRef
 }
 
 export type Freshness = "current" | "invalidated" | "dirty" | "current_by_cutoff"
@@ -172,6 +193,12 @@ export interface Run {
   turns: string
   tokens: string
   elapsed: string
+  /** The counts behind the strings: model turns (step.completed, kind model) and tokens from their usage. */
+  turnCount?: number
+  tokenCount?: number
+  /** run.started and run.ended times (ISO), for a live elapsed clock. */
+  startedAt?: string
+  endedAt?: string
   plan?: { name: string; status: Status; note?: string }[]
   /** For a rebuild run: the runs it reworks. */
   forRuns?: string[]

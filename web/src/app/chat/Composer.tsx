@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowUp, Bot, FolderUp, Lock, Paperclip, X } from "lucide-react"
+import { ArrowUp, Bot, ChevronDown, FolderUp, Lock, Paperclip, X } from "lucide-react"
 import { isApiError } from "@/api"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -7,8 +7,10 @@ import { Kbd } from "@/components/ui/kbd"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { Lane, SendInput, UploadedFile, UploadProgress, ViewRef } from "@/features/session/types"
+import type { Lane, SendInput, UploadedFile, UploadProgress, UploadRow, ViewRef } from "@/features/session/types"
 import { uploadPath } from "@/features/session/commands"
+import { kindForMedia } from "@/features/session/reducer"
+import { rowOfView, uploadSummary } from "@/features/session/uploads"
 import { Glyph } from "./bits"
 
 const lanes: { key: Lane; label: string; hint: string }[] = [
@@ -124,7 +126,8 @@ export function Composer({ onSend, onUpload, runOpen, disabledReason, draft, dro
   const send = async () => {
     if (!canSend) return
     setSending(true); setRefusal(undefined)
-    const files: ViewRef[] = chips.flatMap((c) => (c.state === "done" && c.file ? [c.file.view] : []))
+    // Each file's view carries what the upload did to its path and its size, for the line in the thread.
+    const files: ViewRef[] = chips.flatMap((c) => (c.state === "done" && c.file ? [{ ...c.file.view, change: c.file.change, size: c.file.view.size ?? c.total }] : []))
     try {
       await onSend({ text: text.trim(), lane: askLane ? lane : undefined, files: files.length ? files : undefined,
         agent: !askLane && agent !== AUTO ? agent : undefined })
@@ -156,7 +159,8 @@ export function Composer({ onSend, onUpload, runOpen, disabledReason, draft, dro
       <div className={cn("rounded-xl border bg-card shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
         choosing && "border-status-wait/50", dragging && "border-status-run border-dashed ring-3 ring-status-run/25")}>
         {dragging && <div className="px-3.5 pt-2.5 text-[12.5px] text-status-run">Drop to attach. A file with an existing name uploads as its next version.</div>}
-        {chips.length > 0 && <Chips chips={chips} onRemove={(key) => setChips((cs) => cs.filter((x) => x.key !== key))} />}
+        {chips.length > 0 && <Chips chips={chips} onRemove={(key) => setChips((cs) => cs.filter((x) => x.key !== key || x.state === "uploading"))}
+          onClear={() => setChips((cs) => cs.filter((x) => x.state === "uploading"))} />}
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} aria-label="Message"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }}
           onPaste={(e) => { const fs = Array.from(e.clipboardData?.files ?? []); if (fs.length && onUpload) { e.preventDefault(); attach(fs) } }}
@@ -230,38 +234,53 @@ export function Composer({ onSend, onUpload, runOpen, disabledReason, draft, dro
   )
 }
 
-const FOLD_OVER = 8
-const SHOW_FOLDED = 6
+/** A chip as an Uploads row, so the composer's line reads like the thread's. */
+function rowOf(c: Chip): UploadRow {
+  const kind = kindForMedia(undefined, c.path)
+  if (c.state === "uploading") return { path: c.path, kind, status: "uploading", size: c.total, progress: c.total ? Math.round((c.loaded / c.total) * 100) : 0 }
+  if (c.state === "refused") return { path: c.path, kind, status: "refused", size: c.total, code: c.code }
+  if (!c.file) return { path: c.path, kind, status: "stored", size: c.total }
+  return { ...rowOfView({ ...c.file.view, change: c.file.change, size: c.total }), from: c.file.from }
+}
 
-/** The attachment chips; a big batch (a folder) folds to a few, a summary and "show all". */
-function Chips({ chips, onRemove }: { chips: Chip[]; onRemove: (key: string) => void }) {
+/**
+ * The attachments as one line (the count, what is stored, changed or refused, and the counts
+ * by folder), with "Show files" to expand the list: each file's progress, version change and
+ * refusal code stay there.
+ */
+function Chips({ chips, onRemove, onClear }: { chips: Chip[]; onRemove: (key: string) => void; onClear: () => void }) {
   const [all, setAll] = useState(false)
-  const fold = chips.length > FOLD_OVER && !all
-  const done = chips.filter((c) => c.state === "done").length
-  const changed = chips.filter((c) => c.file?.change === "changed").length
-  const refused = chips.filter((c) => c.state === "refused").length
+  const refused = chips.some((c) => c.state === "refused")
+  const busy = chips.some((c) => c.state === "uploading")
+  const summary = uploadSummary(chips.map(rowOf))
   return (
     <div className="px-3 pt-2.5">
-      <ul aria-label="Attachments" className={cn("flex flex-wrap gap-1.5", all && "max-h-48 overflow-y-auto")}>
-        {chips.map((c, n) => <AttachmentChip key={c.key} c={c} hidden={fold && n >= SHOW_FOLDED} onRemove={() => onRemove(c.key)} />)}
-      </ul>
-      {chips.length > FOLD_OVER && (
-        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-muted-foreground">
-          <span>{chips.length} files · {done} stored{changed ? ` · ${changed} changed` : ""}{refused ? ` · ${refused} refused` : ""}</span>
-          <button type="button" className="font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setAll(!all)}>
-            {fold ? `Show all ${chips.length}` : "Show fewer"}</button>
-        </div>
+      <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
+        {busy ? <Spinner className="size-3.5 shrink-0 text-muted-foreground" /> : <Paperclip aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+        <span role="status" aria-label="Attachments summary" className={cn("min-w-0 truncate text-muted-foreground", refused && "text-status-bad")} title={summary}>{summary}</span>
+        <button type="button" aria-expanded={all} className="inline-flex shrink-0 items-center gap-0.5 font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setAll(!all)}>
+          {all ? "Hide files" : "Show files"}<ChevronDown aria-hidden className={cn("size-3 transition-transform", all && "rotate-180")} />
+        </button>
+        {!busy && (
+          <button type="button" aria-label="Remove all attachments" onClick={onClear}
+            className="ml-auto grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"><X className="size-3" /></button>
+        )}
+      </div>
+      {all && (
+        <ul aria-label="Attachments" className="mt-1.5 flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+          {chips.map((c) => <AttachmentChip key={c.key} c={c} onRemove={() => onRemove(c.key)} />)}
+        </ul>
       )}
     </div>
   )
 }
 
-function AttachmentChip({ c, onRemove, hidden }: { c: Chip; onRemove: () => void; hidden?: boolean }) {
+function AttachmentChip({ c, onRemove }: { c: Chip; onRemove: () => void }) {
   const pct = c.total ? Math.round((c.loaded / c.total) * 100) : 0
   const change = c.file?.change === "changed" ? `changed (v${c.file.from ?? c.file.to - 1} → v${c.file.to})`
     : c.file?.change === "unchanged" ? "unchanged, nothing to rebuild" : c.file ? `v${c.file.to}` : undefined
   return (
-    <li hidden={hidden} className={cn("relative flex h-7 max-w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-[12px]",
+    <li className={cn("relative flex h-7 max-w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-[12px]",
       c.state === "uploading" && "border-dashed text-muted-foreground", c.state === "done" && "bg-muted/50", c.state === "refused" && "border-status-bad/40 bg-status-bad-soft text-status-bad")}>
       {c.state === "uploading" && <span aria-hidden className="absolute inset-y-0 left-0 bg-status-run-soft" style={{ width: `${pct}%` }} />}
       <span className="relative flex min-w-0 items-center gap-1.5">

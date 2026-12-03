@@ -14,6 +14,7 @@ import { TraceView } from "./TraceView"
 import { UiSpec } from "./UiSpec"
 import { JsonView } from "./JsonView"
 import { DocumentPane } from "./document/DocumentView"
+import { UploadsView } from "./UploadsView"
 import { Spinner } from "@/components/ui/spinner"
 
 // The graph and impact views bring the graph library; they load on first use.
@@ -56,6 +57,7 @@ function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
     case "trace": return <TraceView spans={v.spans ?? []} />
     case "graph": return <Suspense fallback={later}><GraphPanelView view={v} onOpen={onOpen} /></Suspense>
     case "impact": return <Suspense fallback={later}><ImpactPanelView view={v} onOpen={onOpen} /></Suspense>
+    case "uploads": return <UploadsView view={v} onOpen={onOpen} renderView={(x) => <ViewRenderer view={x} wide={wide} onOpen={onOpen} />} />
     default: return <PluginMissing kind={v.kind} />
   }
 }
