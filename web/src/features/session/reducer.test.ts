@@ -192,6 +192,7 @@ describe("re-upload and rebuild", () => {
       ev("artifact.saved", { kind: "patent.packet", key: "C1" }, { instance: "packet[C1]", step: "R-0002/packet[C1]/t01/c01" }),
       ev("step.completed", { kind: "tool", tool: "save_artifact", outcome: "ok", duration_ms: 4 }, { instance: "packet[C1]", step: "R-0002/packet[C1]/t01/c01" }),
       ev("citation.bound", { carrier: "patent.packet/C1@v2", pointer: "/dates/0", target: "EX-0018", quote: "2025-11-21", form: "span" }),
+      ev("citation.bound", { carrier: "patent.packet/C1@v2", pointer: "/claims/0/cite", target: "patent.claims/C1@v1", form: "artifact", path: "/claims/0" }),
       ev("interrupt.raised", {
         interrupt: "I-0003", kind: "review", old: "patent.packet/C1@v1", revision: "patent.packet/C1@v2", card_hash: "sha256:abc",
         hunks: [{ path: "/dates/0", old: "2026-01-05", new: "2025-11-21" }], via: [],
@@ -212,6 +213,8 @@ describe("re-upload and rebuild", () => {
     expect(review.review).toMatchObject({ total: 1, truncated: false, refBumps: 0 })
     expect(s.state.artifacts.find((v) => v.ref === "patent.packet/C1@v2")?.citations).toEqual([
       { pointer: "/dates/0", target: "EX-0018", quote: "2025-11-21", form: "span" },
+      // An artifact cite keeps the pointer it names, so a click opens there before the read loads.
+      { pointer: "/claims/0/cite", target: "patent.claims/C1@v1", form: "artifact", path: "/claims/0" },
     ])
     const refused = rebuildParts(s).flatMap((p) => (p.type === "step-group" ? p.steps : [])).find((t) => t.name === "fill_form")
     expect(refused).toMatchObject({ state: "refused", refusal: "stale_target: the packet moved" })

@@ -1,6 +1,6 @@
 import { changeViewFromId } from "./changeViews"
 import type { Part, Run, SessionState, ViewRef } from "./types"
-import { artifactView } from "./reducer"
+import { artifactAt } from "./reducer"
 import { rowOfView, uploadsView, uploadsViewId } from "./uploads"
 
 /** The run the header shows: the last one still open, else the last one. */
@@ -42,6 +42,10 @@ export function findView(s: SessionState, id: string): ViewRef | undefined {
     if (i.review?.view?.id === id) return i.review.view
   }
   // A link to an artifact version this session has not shown (an older version, a shared link).
-  if (id.startsWith("artifact:") && id.includes("@")) return artifactView(id.slice("artifact:".length))
+  // `#<pointer>` opens it at that value, as an artifact cite does.
+  if (id.startsWith("artifact:") && id.includes("@")) {
+    const rest = id.slice("artifact:".length), hash = rest.indexOf("#")
+    return hash < 0 ? artifactAt(rest) : artifactAt(rest.slice(0, hash), rest.slice(hash + 1))
+  }
   return changeViewFromId(id)
 }

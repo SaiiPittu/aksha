@@ -111,6 +111,38 @@ def _drift_paths(m: Any) -> Any:
     return out
 
 
+FINDINGS_SPANS = [
+    ("EX-0001", "inputs", "input/reviews/reviews.json", "sha256:77aa", 120, 410),
+    ("EX-0116", "web", "web/brightfield.example/product", "sha256:5a9a", 12, 96),
+    ("EX-0311", "statement", "I-0001", "c-ans-1/q1", 0, 70),
+]
+"""Spans the findings cite: an uploaded file, a world-web page and a person's answer."""
+
+
+def _findings_spans() -> list[NewEvent]:
+    spans = [
+        {"span_id": i, "source": src, "record_id": rec, "version": ver, "start": a, "end": b,
+         "text": f"SOURCE TEXT OF {i}", "tool": "read"}
+        for i, src, rec, ver, a, b in FINDINGS_SPANS
+    ]  # fmt: skip
+    shown = [i for i, *_ in FINDINGS_SPANS]
+    payload = {"tool": "read", "spans": spans, "shown": shown}
+    return [NewEvent("excerpts.minted", payload, run="R-0001", instance="findings")]
+
+
+def _findings_cites() -> list[NewEvent]:
+    carrier = "research.findings@v1"
+    forms = [("span", "EX-0001"), ("span", "EX-0116"), ("statement", "EX-0311")]
+    out = [
+        NewEvent("citation.bound", {"carrier": carrier, "form": form, "n": n, "target": target,
+                                    "pointer": f"/findings/{n}/cite", "quote": "q"}, run="R-0001")
+        for n, (form, target) in enumerate(forms)
+    ]  # fmt: skip
+    profile = {"carrier": carrier, "form": "artifact", "n": 3, "pointer": "/findings/3/cite",
+               "target": "research.profile/corvane-group@v1", "path": "/prices/0"}  # fmt: skip
+    return [*out, NewEvent("citation.bound", profile, run="R-0001")]
+
+
 DRIFTED: list[Callable[[Any], Any]] = [
     _drift_paths,
     lambda m: {**m, "rows": {"not": "a list"}},
@@ -176,6 +208,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
         }
         _save(store, f"research.matrix@v{len(DRIFTED) + 2}", "research.matrix", None, crossing, [],
               "research", version=len(DRIFTED) + 2)  # fmt: skip
+        store.append(OWNER, "U2", [*_findings_spans(), *_findings_cites()])
     finally:
         store.close()
     loaded = load_agents(
@@ -283,6 +316,20 @@ def test_a_chip_carries_the_number_the_citations_list_gives_it(client: TestClien
     chips = [r for r in _walk(body["document"]) if r.get("type") == "cite" and "n" in r]
     assert {c["n"] for c in chips} <= set(numbered.values())
     assert {c["n"] for c in chips} == set(numbered.values())  # every bound cite has its chip
+
+
+def test_a_citation_names_where_its_passage_is_never_its_text(client: TestClient) -> None:
+    body = _get(client, "research.findings@v1")
+    got = {c["target"]: c for c in body["citations"]}
+    for span_id, source, record, version, start, end in FINDINGS_SPANS:
+        c = got[span_id]
+        assert (c["record_id"], c["source"], c["version"]) == (record, source, version)
+        assert (c["start"], c["end"]) == (start, end)
+    assert got["EX-0311"]["form"] == "statement"
+    profile = got["research.profile/corvane-group@v1"]
+    assert profile["form"] == "artifact" and profile["path"] == "/prices/0"
+    assert profile["record_id"] is None and profile["start"] is None
+    assert "SOURCE TEXT" not in json.dumps(body)  # ADR-P19 B5: the passage is never on a read
 
 
 def test_serve_builds_the_index_from_the_session(tmp_path: Path) -> None:

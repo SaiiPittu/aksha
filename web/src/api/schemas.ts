@@ -221,7 +221,8 @@ export const ArtifactDetail = ArtifactRow.extend({
   primary_inputs: z.array(z.string()).default([]),
   citations: z.array(z.object({
     n: z.number().nullish(), pointer: z.string().nullish(), quote: z.string().nullish(), target: z.string().nullish(),
-    record_id: z.string().nullish(), form: z.string().nullish(),
+    record_id: z.string().nullish(), form: z.string().nullish(), path: z.string().nullish(),
+    source: z.string().nullish(), version: z.string().nullish(), start: z.number().nullish(), end: z.number().nullish(),
   }).loose()).default([]),
   /** The kind's view spec expanded on the server (ADR-P33): blocks of the shell's vocabulary
    *  (app/views/document/types.ts) plus `other_fields`. Absent for a kind with no spec, and

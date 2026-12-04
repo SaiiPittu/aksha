@@ -3,6 +3,8 @@
 // view spec the server expands (ADR-P33), which sends the same blocks. Every text field is
 // plain text: no block renders Markdown or HTML from content, and nothing is auto-linked.
 
+import type { ArtifactCitation } from "@/features/session/types"
+
 export type Tone = "info" | "warn" | "danger" | "success" | "muted"
 
 /** The source behind a value, as the content states it. */
@@ -131,5 +133,5 @@ export interface ArtifactMeta {
   savedAt?: string
   run?: string
   /** Bound citations: content pointer → number and source record. */
-  citations?: { pointer?: string; n: number; recordId?: string; target?: string; quote?: string; form?: string }[]
+  citations?: (ArtifactCitation & { n: number })[]
 }

@@ -47,7 +47,9 @@ export interface ViewRef {
   pages?: string[][]
   highlight?: string
   /** A cited span inside this document: shown as the passage at these character offsets. */
-  span?: { id: string; start?: number; end?: number; version?: string; passage?: string }
+  span?: { id: string; start?: number; end?: number; version?: string; passage?: string; /** The CSV row (0-based, after the header) the span lies in. */ row?: number }
+  /** A JSON pointer inside an artifact to open at (an artifact cite's `path`). */
+  focus?: string
   embedProvider?: string
   spans?: TraceSpan[]
   /** kind "graph": the session or run whose artifact graph to draw. */
@@ -81,7 +83,13 @@ export interface UploadRow {
 
 export type Freshness = "current" | "invalidated" | "dirty" | "current_by_cutoff"
 
-export interface ArtifactCitation { pointer?: string; target?: string; quote?: string; form?: string; recordId?: string }
+/** A citation bound to an artifact version (the read's `citations[]`). A span or statement cite
+ *  names where its passage is (record, version, offsets), never its text (ADR-P19 B5); an
+ *  artifact cite names its target version and the pointer inside it (`path`). */
+export interface ArtifactCitation {
+  pointer?: string; target?: string; quote?: string; form?: string; recordId?: string
+  path?: string; source?: string; version?: string; start?: number; end?: number
+}
 
 export interface UiSpecNode {
   type: "card" | "stack" | "text" | "metric" | "table" | "button" | "badge" | "chart-bar"

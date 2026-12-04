@@ -31,7 +31,7 @@ export const FOLD_LINES = 8
 export function TextPart({ text, citations, spans, streaming, onOpenView }: {
   text: string; citations?: Citation[]; spans?: Record<string, SpanRef>; streaming?: boolean; onOpenView: OpenView
 }) {
-  const { openSpan } = useOpenCite(onOpenView)
+  const { openSpan } = useOpenCite(onOpenView, spans)
   const hooks = useMemo<MarkdownHooks>(() => ({
     cite: (n) => { const c = citations?.find((x) => x.n === n); return c ? <CitationChip c={c} onOpenView={onOpenView} /> : undefined },
     span: (id) => { const sp = spans?.[id]; return sp ? <SpanChip s={sp} onOpen={() => void openSpan(sp)} /> : undefined },

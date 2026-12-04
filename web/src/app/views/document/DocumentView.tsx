@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react"
 import { artifactView } from "@/features/session/reducer"
-import { useOpenCite } from "./openCite"
+import { useOpenCite, type CiteLike } from "./openCite"
 import type { ViewRef } from "@/features/session/types"
 import { cn } from "@/lib/utils"
 import { JsonView } from "../JsonView"
@@ -13,7 +13,7 @@ import { valueAt } from "@/features/corrections/rules"
 import { BlockList } from "./BlockView"
 import { expandGeneric } from "./generic"
 import { DocContext, type DocActions } from "./inline"
-import type { ArtifactMeta, Block } from "./types"
+import type { ArtifactMeta, Block, Cite } from "./types"
 
 export type ContentMode = "rendered" | "raw"
 const MODE_KEY = "aksha.artifact-content-mode"
@@ -37,8 +37,9 @@ export function documentOf(view: ViewRef): Block[] {
 
 /** Rendered by default; a segmented control at the top switches to Raw JSON (the existing tree). */
 export function DocumentPane({ view, onOpen }: { view: ViewRef; onOpen?: (v: ViewRef) => void }) {
-  const [mode, setModeRaw] = useState<ContentMode>(readMode)
-  const [focus, setFocus] = useState<string>()
+  // An artifact cite's view opens Raw JSON at the pointer it cites.
+  const [mode, setModeRaw] = useState<ContentMode>(() => (view.focus ? "raw" : readMode()))
+  const [focus, setFocus] = useState<string | undefined>(view.focus)
   const setMode = (m: ContentMode) => { setModeRaw(m); writeMode(m); if (m === "rendered") setFocus(undefined) }
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -83,8 +84,14 @@ export function DocumentView({ view, onOpen, onRaw }: { view: ViewRef; onOpen?: 
     const proposeCorrection = ref
       ? (pointer: string, label: string) => setProposing({ target: { kind: "artifact", ref, pointer, label }, current: valueAt(view.json, pointer) })
       : undefined
-    return { openCite, openRef: (r) => onOpen?.(artifactView(r)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer), proposeCorrection }
-  }, [onOpen, onRaw, openCite, openFile, ref, view.json])
+    // A numbered chip opens with what the read bound to that number (record, version, offsets),
+    // so it lands where the same row of the Citations tab does.
+    const bound = (c: Cite): Cite & CiteLike => {
+      const b = c.n != null ? view.artifact?.citations?.find((x) => x.n === c.n) : undefined
+      return b ? { ...c, recordId: c.recordId ?? b.recordId, source: b.source, version: b.version, start: b.start, end: b.end } : c
+    }
+    return { openCite: (c) => openCite(bound(c)), openRef: (r) => onOpen?.(artifactView(r)), openFile: (p) => void openFile(p), openRaw: (pointer) => onRaw?.(pointer), proposeCorrection }
+  }, [onOpen, onRaw, openCite, openFile, ref, view.json, view.artifact])
 
   return (
     <DocContext.Provider value={actions}>

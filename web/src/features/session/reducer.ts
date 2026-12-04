@@ -198,6 +198,13 @@ export const artifactViewId = (ref: string) => `artifact:${ref}`
 export const documentViewId = (path: string, version: number) => `input:${path}@v${version}`
 
 /** A ViewRef for an artifact version ref (`kind[/key]@vN`), e.g. from a deep link. */
+/** An artifact version opened at a JSON pointer inside it (an artifact cite's `path`): Raw JSON,
+ *  the value opened and marked. Its ID, `artifact:<ref>#<pointer>`, round-trips through `?view=`. */
+export function artifactAt(ref: string, path?: string): ViewRef {
+  const v = artifactView(ref)
+  return path ? { ...v, id: `${v.id}#${path}`, title: `${v.title} ${path}`, focus: path } : v
+}
+
 export function artifactView(ref: string, extra: Partial<ViewRef> = {}): ViewRef {
   const [slot, v] = ref.split("@")
   const n = Number((v ?? "").replace(/^v/, ""))
@@ -496,7 +503,9 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     case "citation.bound": {
       const carrier = str(p.carrier)
       if (!carrier) return st
-      const c: ArtifactCitation = { pointer: str(p.pointer), target: str(p.target), quote: str(p.quote), form: str(p.form) }
+      // An artifact cite's `path` is where in that version it points: the Citations tab opens there
+      // even before the artifact's read arrives with the full bound citations.
+      const c: ArtifactCitation = { pointer: str(p.pointer), target: str(p.target), quote: str(p.quote), form: str(p.form), path: str(p.path) }
       const list = [...(idx.cites[carrier] ?? []), c]
       idx.cites[carrier] = list
       mapView(s, artifactViewId(carrier), (v) => ({ ...v, citations: list }))
