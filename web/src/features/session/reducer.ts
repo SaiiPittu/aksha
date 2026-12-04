@@ -503,7 +503,9 @@ function fold(st: SessionStore, e: WireEvent): SessionStore {
     case "citation.bound": {
       const carrier = str(p.carrier)
       if (!carrier) return st
-      const c: ArtifactCitation = { pointer: str(p.pointer), target: str(p.target), quote: str(p.quote), form: str(p.form) }
+      // An artifact cite's `path` is where in that version it points: the Citations tab opens there
+      // even before the artifact's read arrives with the full bound citations.
+      const c: ArtifactCitation = { pointer: str(p.pointer), target: str(p.target), quote: str(p.quote), form: str(p.form), path: str(p.path) }
       const list = [...(idx.cites[carrier] ?? []), c]
       idx.cites[carrier] = list
       mapView(s, artifactViewId(carrier), (v) => ({ ...v, citations: list }))
