@@ -114,7 +114,7 @@ export function ChatScreenView({ session, panel, onPanelChange, readOnly, banner
         </div>
         <SessionPulse.Provider value={pulse}>
           <SessionView.Provider value={s}>
-            <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} />
+            <ViewPanel panel={panel} onChange={onPanelChange} onClose={() => onPanelChange({ ...panel, mode: "closed" })} versionText={versionText} spans={s.spans} />
           </SessionView.Provider>
         </SessionPulse.Provider>
       </div>

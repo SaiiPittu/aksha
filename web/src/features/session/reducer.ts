@@ -198,6 +198,13 @@ export const artifactViewId = (ref: string) => `artifact:${ref}`
 export const documentViewId = (path: string, version: number) => `input:${path}@v${version}`
 
 /** A ViewRef for an artifact version ref (`kind[/key]@vN`), e.g. from a deep link. */
+/** An artifact version opened at a JSON pointer inside it (an artifact cite's `path`): Raw JSON,
+ *  the value opened and marked. Its ID, `artifact:<ref>#<pointer>`, round-trips through `?view=`. */
+export function artifactAt(ref: string, path?: string): ViewRef {
+  const v = artifactView(ref)
+  return path ? { ...v, id: `${v.id}#${path}`, title: `${v.title} ${path}`, focus: path } : v
+}
+
 export function artifactView(ref: string, extra: Partial<ViewRef> = {}): ViewRef {
   const [slot, v] = ref.split("@")
   const n = Number((v ?? "").replace(/^v/, ""))

@@ -46,7 +46,7 @@ function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
       : <PdfView pages={v.pages ?? []} highlight={v.highlight} title={v.title} />
     case "text": return <TextView view={v} />
     case "json": return v.json !== undefined ? <JsonView value={v.json} /> : <Missing what="content yet" />
-    case "table": return v.table ? <TableView {...v.table} /> : <Missing what="rows" />
+    case "table": return v.table ? <TableView {...v.table} cited={v.span?.row} /> : <Missing what="rows" />
     case "diff": return v.diff
       ? <DiffView before={v.diff.before} after={v.diff.after} label={v.diff.label} fromLabel={v.versions?.[0]} toLabel={v.version} tableable={v.diff.label.endsWith(".csv") || v.diff.mode === "table"} />
       : <Missing what="versions" />
@@ -66,6 +66,8 @@ function render(v: ViewRef, wide?: boolean, onOpen?: (v: ViewRef) => void) {
 
 function TextView({ view }: { view: ViewRef }) {
   const t = view.text ?? { language: "text", body: "" }
+  const sp = view.span
+  if (sp?.passage != null && sp.start != null && sp.end != null) return <CitedText title={view.title} language={t.language} body={t.body} span={{ ...sp, start: sp.start, end: sp.end }} />
   return (
     <div className="h-full overflow-auto p-4">
       <CodeBlock code={t.body} language={t.language as BundledLanguage} showLineNumbers className="text-[12.5px]">
@@ -117,4 +119,27 @@ function PluginMissing({ kind }: { kind: string }) {
 
 function Missing({ what }: { what: string }) {
   return <div className="grid h-full place-items-center text-[13px] text-muted-foreground">Nothing to show: this view has no {what}.</div>
+}
+
+/** A file's text with a cited span marked where it lies, scrolled into view. Plain text, so the
+ *  offsets mark exactly the characters the span names (no highlighter reflows them). */
+function CitedText({ title, language, body, span }: { title: string; language: string; body: string; span: { id: string; start: number; end: number } }) {
+  const chars = Array.from(body)
+  const before = chars.slice(0, span.start).join(""), cited = chars.slice(span.start, span.end).join(""), after = chars.slice(span.end).join("")
+  return (
+    <div className="h-full overflow-auto p-4">
+      <div className="overflow-hidden rounded-md border">
+        <div className="flex h-9 items-center gap-2 border-b bg-muted/60 px-3 text-[12px]">
+          <span className="font-mono">{title}</span><span className="text-muted-foreground/70">{language}</span>
+          <span className="ml-auto text-muted-foreground">cited span {span.id} marked</span>
+        </div>
+        <pre className="overflow-x-auto p-3 font-mono text-[12.5px] leading-5 whitespace-pre-wrap break-words">
+          {before}
+          <mark data-cited-passage={span.id} ref={(el) => el?.scrollIntoView?.({ block: "center" })}
+            className="rounded-sm bg-status-wait-soft text-foreground outline outline-1 outline-status-wait">{cited}</mark>
+          {after}
+        </pre>
+      </div>
+    </div>
+  )
 }

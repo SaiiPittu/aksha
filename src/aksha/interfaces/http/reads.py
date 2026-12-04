@@ -635,7 +635,11 @@ def reads_router(
             spans = span_index(view)
             cites = []
             for c in bound_citations(view, str(found.ref)):
-                span = spans.get(str(c.get("target"))) if c.get("form") == "span" else None
+                # A span or statement cite names where its passage is (record, version and
+                # character offsets) so the shell can open it there; never the passage text
+                # (ADR-P19 B5). An artifact cite names the pointer it cites inside its target.
+                minted = c.get("form") in ("span", "statement")
+                span = spans.get(str(c.get("target"))) if minted else None
                 cites.append(
                     {
                         "n": c.get("n"),
@@ -643,7 +647,12 @@ def reads_router(
                         "quote": c.get("quote"),
                         "target": c.get("target"),
                         "form": c.get("form"),
+                        "path": c.get("path"),
                         "record_id": None if span is None else span.record_id,
+                        "source": None if span is None else span.source,
+                        "version": None if span is None else span.version,
+                        "start": None if span is None else span.start,
+                        "end": None if span is None else span.end,
                     }
                 )
             entry = {

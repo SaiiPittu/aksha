@@ -595,6 +595,51 @@ test("a correction on a rendered field: proposed, approved by its owner, applied
   await shot(page, "21-correction-detail")
 })
 
+const RESEARCH = "Who sells soil-moisture probes for smallholder farmers in India? What do farmers say about: price (price*, expensive, cost*, cheap*, paid)?"
+
+// This fake run cites uploaded files and artifacts, not web pages; the web locator is covered by
+// the panel's unit tests (ViewPanel.citations.test.tsx).
+test("a research artifact's Citations tab opens each cited source: the uploaded file at the passage, an artifact at its pointer", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("combobox", { name: "Agent" }).click()
+  await page.getByRole("option", { name: /^research(?!_)/ }).click()
+  await page.getByTestId("attach-folder-input").setInputFiles(path.join(worlds, "tilldew", "sources"))
+  await expect(page.getByText(/\d+ files · \d+ stored/)).toBeVisible()
+  await page.getByRole("textbox", { name: "Message" }).fill(RESEARCH)
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page).toHaveURL(/\/s\/S-[0-9a-f]{12}/)
+  await expect(page.locator("header").getByText(/complete|Done/i)).toBeVisible({ timeout: 120_000 })
+
+  const panel = page.getByRole("complementary", { name: "View panel" })
+  const openCitations = async (kind: string) => {
+    await page.locator("[data-opens-view]").filter({ hasText: kind }).first().click()
+    await expect(panel.getByRole("heading", { name: kind }).first()).toBeVisible()
+    await panel.getByRole("tab", { name: /^Citations \d+$/ }).click()
+  }
+  await openCitations("research.needs")
+  if (await panel.getByRole("button", { name: "Pin panel" }).isVisible()) await panel.getByRole("button", { name: "Pin panel" }).click()
+  // An uploaded file's span: the file opens with the cited passage marked.
+  const input = panel.getByRole("button", { name: /^Open citation \d+: EX-\d+ · input\// }).first()
+  await expect(input).toBeVisible()
+  const file = ((await input.getAttribute("aria-label")) ?? "").replace(/^.* · input\//, "")
+  await input.click()
+  await expect(panel.getByRole("tab", { name: file })).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("region", { name: /^Cited passage EX-\d+$/ })).toBeVisible()
+  await expect(panel.locator("[data-cited-passage], tr[data-cited-row]").first()).toBeVisible()
+  await shot(page, "22-citation-opens-input")
+
+  // An artifact cite: that version opens in Raw JSON at the pointer it cites.
+  await openCitations("research.findings")
+  await shot(page, "23-citations-tab")
+  const cited = panel.getByRole("button", { name: /^Open citation \d+: research\.competitors@v\d+$/ }).first()
+  await expect(cited).toBeVisible()
+  await cited.click()
+  await expect(panel.getByRole("tab", { name: /^research\.competitors \// })).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("button", { name: "Raw JSON", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(panel.locator("[data-focus]").first()).toBeVisible()
+  await shot(page, "24-citation-opens-artifact-at-pointer")
+})
+
 const OWNER = { name: "Olive Owner", email: "owner@example.test", password: "e2e-only-Pass-2026!", org: "Example Lab" }
 const VIEWER = { name: "Vic Viewer", email: "viewer@example.test", password: "e2e-only-View-2026!" }
 

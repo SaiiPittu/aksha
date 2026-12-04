@@ -84,6 +84,15 @@ export const contentText = (c: unknown) => (typeof c === "string" ? c : JSON.str
 export const documentUrl = (docKey: string, version?: number) =>
   `${API_BASE}/documents/${enc(docKey)}${version ? `?version=${version}` : ""}`
 
+/** One of the read's bound citations, as the shell names its fields. */
+export function citationOf(c: ArtifactDetail["citations"][number]): ArtifactCitation {
+  const out: ArtifactCitation = {
+    pointer: c.pointer ?? undefined, quote: c.quote ?? undefined, target: c.target ?? undefined, form: c.form ?? undefined, recordId: c.record_id ?? undefined,
+    path: c.path ?? undefined, source: c.source ?? undefined, version: c.version ?? undefined, start: c.start ?? undefined, end: c.end ?? undefined,
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as ArtifactCitation
+}
+
 /** What the document header and cite chips need from the read response. */
 export function artifactMeta(d: ArtifactDetail): ArtifactMeta {
   return {
@@ -91,17 +100,13 @@ export function artifactMeta(d: ArtifactDetail): ArtifactMeta {
     freshness: d.freshness ?? undefined,
     writer: d.writer ? { agent: d.writer.agent ?? undefined, task_path: d.writer.task_path ?? undefined } : undefined,
     savedAt: d.saved_at ?? undefined, run: d.run ?? undefined,
-    citations: d.citations.map((c, i) => ({
-      pointer: c.pointer ?? undefined, n: i + 1, recordId: c.record_id ?? undefined, target: c.target ?? undefined, quote: c.quote ?? undefined, form: c.form ?? undefined,
-    })),
+    citations: d.citations.map((c, i) => ({ ...citationOf(c), n: i + 1 })),
   }
 }
 
 /** A view filled from an artifact read. */
 export function fromArtifact(base: ViewRef, d: ArtifactDetail): ViewRef {
-  const citations: ArtifactCitation[] = d.citations.map((c) => ({
-    pointer: c.pointer ?? undefined, quote: c.quote ?? undefined, target: c.target ?? undefined, form: c.form ?? undefined, recordId: c.record_id ?? undefined,
-  }))
+  const citations: ArtifactCitation[] = d.citations.map(citationOf)
   const meta = artifactMeta(d)
   const view = contentView({
     ...base,

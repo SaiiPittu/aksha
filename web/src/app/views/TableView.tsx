@@ -8,7 +8,8 @@ type Cell = string | number
 const num = (c: Cell) => (typeof c === "number" ? c : /^[€$£]?\s?[\d,]+(\.\d+)?$/.test(c) ? Number(c.replace(/[^\d.]/g, "")) : NaN)
 
 /** A dense, sortable, filterable grid with a sticky header and per-row provenance on hover. */
-export function TableView({ columns, rows, provenance }: { columns: string[]; rows: Cell[][]; provenance?: Record<string, string> }) {
+/** `cited` is the row a citation's span lies in: marked and scrolled into view. */
+export function TableView({ columns, rows, provenance, cited }: { columns: string[]; rows: Cell[][]; provenance?: Record<string, string>; cited?: number }) {
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
   const [q, setQ] = useState("")
   const [sel, setSel] = useState<number | null>(null)
@@ -64,7 +65,9 @@ export function TableView({ columns, rows, provenance }: { columns: string[]; ro
             {view.map(({ r, i }) => (
               <Tooltip key={i}>
                 <TooltipTrigger asChild>
-                  <tr onClick={() => setSel(i)} className={cn("cursor-default hover:bg-accent/60", sel === i && "bg-accent")}>
+                  <tr onClick={() => setSel(i)} data-cited-row={cited === i ? "" : undefined}
+                    ref={cited === i ? (el) => el?.scrollIntoView?.({ block: "center" }) : undefined}
+                    className={cn("cursor-default hover:bg-accent/60", sel === i && "bg-accent", cited === i && "bg-status-wait-soft outline outline-1 -outline-offset-1 outline-status-wait")}>
                     <td className="border-b px-2 py-1.5 text-right align-top font-mono text-[11px] text-muted-foreground tabular-nums">{i + 1}</td>
                     {r.map((c, j) => (
                       <td key={j} className={cn("border-b border-l px-2 py-1.5 align-top", String(c).length < 17 && "whitespace-nowrap", numeric[j] && "text-right tabular-nums", j === 0 && "font-medium", j === sourceCol && "font-mono text-[11.5px] text-muted-foreground")}>

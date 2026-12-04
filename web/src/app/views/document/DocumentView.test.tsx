@@ -111,13 +111,29 @@ describe("cite chips open their source in the panel", () => {
     expect(onOpen.mock.calls[0][0]).toMatchObject({ source: "input", docKey: "D-0005", title: "notes/C1-self-calibration.md", kind: "markdown" })
   })
 
-  it("a span cite from a web page opens its quote as text", async () => {
+  it("a span cite from a web page opens its locator, as the Citations tab and span chips do", async () => {
     const onOpen = vi.fn()
     wrap(<ViewRenderer view={fromFixture("fake-research/research.competitors@v1")} onOpen={onOpen} />)
     await userEvent.click(screen.getAllByRole("button", { name: /^Source 1:/ })[0])
+    await waitFor(() => expect(onOpen).toHaveBeenCalled())
     const v = onOpen.mock.calls[0][0] as ViewRef
     expect(v).toMatchObject({ source: "citation", kind: "text" })
-    expect(v.text?.body).toMatch(/Kelvra Systems[\s\S]*kelvra\.example\/product/)
+    expect(v.id).toMatch(/^span:EX-/)
+    expect(v.text?.body).toMatch(/World-web page kelvra\.example\/product/)
+    expect(v.text?.body).toContain("Kelvra Systems")  // the quote the artifact stored with the cite
+  })
+
+  it("a span cite bound with offsets opens the uploaded file at them, as the Citations tab does", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(["documents"], [{ doc_key: "D-0005", path: "notes/C1-self-calibration.md", version: 1, versions: [1], media_type: "text/markdown" }])
+    const v = fromFixture("fake-notes-triage/notes_triage.triage@v1")
+    const at = { source: "inputs", version: "sha256:c1", start: 2, end: 30 }
+    const view = { ...v, artifact: { ...v.artifact!, citations: v.artifact!.citations!.map((c) => ({ ...c, ...at })) } }
+    const onOpen = vi.fn()
+    render(<QueryClientProvider client={qc}><ViewRenderer view={view} onOpen={onOpen} /></QueryClientProvider>)
+    await userEvent.click(screen.getAllByRole("button", { name: /^Source 1:/ })[0])
+    await waitFor(() => expect(onOpen).toHaveBeenCalled())
+    expect(onOpen.mock.calls[0][0]).toMatchObject({ source: "input", docKey: "D-0005", span: { start: 2, end: 30, version: "sha256:c1" } })
   })
 
   it("an output ref opens that output", async () => {

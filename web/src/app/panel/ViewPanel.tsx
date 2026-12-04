@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import {
   Check, ChevronDown, Download, ExternalLink, GitCompare, Maximize2, MessageSquareQuote, Minimize2, Pin, PinOff, Radar, X,
 } from "lucide-react"
-import type { PanelMode, PanelState, ViewRef } from "@/features/session/types"
+import type { ArtifactCitation, PanelMode, PanelState, SpanRef, ViewRef } from "@/features/session/types"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
@@ -21,14 +21,17 @@ import { useCompare, useLoadedView } from "@/app/views/load"
 import { FreshnessChip, LineageView } from "@/app/views/LineageView"
 import { Spinner } from "@/components/ui/spinner"
 import { artifactView } from "@/features/session/reducer"
+import { citeOpens, useOpenCite } from "@/app/views/document/openCite"
 
 /**
  * M8 View panel. Seeded from `panel`, then clickable on its own (modes, tabs, versions, compare).
  * Peek overlays the thread (no scrim), pinned is a flex child with a drag handle, fullscreen covers
  * the main area. Peek and fullscreen are absolutely positioned, so the parent must be `relative`.
  */
-export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, versionText, onAsk }: {
+export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, versionText, onAsk, spans }: {
   panel: PanelState
+  /** The session's minted spans by ID: a web citation's locator lists the page's other spans. */
+  spans?: Record<string, SpanRef>
   /** The text of another version of a view, for "Diff with…"; undefined while not loaded. */
   versionText?: (view: ViewRef, version: string) => string | undefined
   /** "Ask about this": quote the view (or its selection) in the composer. */
@@ -310,7 +313,7 @@ export function ViewPanel({ panel, onChange, onClose, onModeChange, onActivate, 
           : tab === "lineage" && view.ref
             ? <LineageView refId={`${view.ref.split("@")[0]}@${shown ?? "v1"}`} onOpen={(n) => { if (n.type === "artifact" && n.id.includes("@")) openTab(artifactView(n.id)) }} />
             : tab === "citations"
-              ? <CitationList cites={cites} />
+              ? <CitationList cites={cites} spans={spans} onOpen={openTab} />
               : loaded?.loading ? <Loading what={view.title} />
                 : <ViewRenderer key={`${view.id}|${shown}`} view={full} wide={mode === "fullscreen"} onOpen={openTab} />}
       </div>
@@ -322,18 +325,39 @@ function Loading({ what }: { what: string }) {
   return <div className="flex h-full items-center justify-center gap-2 text-[13px] text-muted-foreground"><Spinner className="size-3.5" />Loading {what}…</div>
 }
 
-function CitationList({ cites }: { cites: NonNullable<ViewRef["citations"]> }) {
+/** The citations bound to this version. A row whose source can be found is a button that opens
+ *  it, as the document's cite chips do: an input span at its offsets, a web page or an answer as
+ *  its locator, an artifact at the pointer it cites. A row naming no findable source stays text. */
+function CitationList({ cites, spans, onOpen }: { cites: ArtifactCitation[]; spans?: Record<string, SpanRef>; onOpen: (v: ViewRef) => void }) {
+  const { openCitation } = useOpenCite(onOpen, spans)
   if (!cites.length) return <div className="grid h-full place-items-center text-[13px] text-muted-foreground">No citations are bound to this version.</div>
   return (
     <ol className="h-full space-y-2 overflow-auto p-4">
-      {cites.map((c, i) => (
-        <li key={i} className="rounded-lg border bg-card px-3 py-2 text-[12.5px]">
-          <div className="flex items-center gap-2 font-mono text-[11.5px] text-muted-foreground">
-            <span className="rounded bg-muted px-1">{i + 1}</span>{c.pointer}<span className="ml-auto">{c.target}{c.recordId && ` · ${c.recordId}`}</span>
-          </div>
-          {c.quote && <blockquote className="mt-1.5 border-l-2 border-status-wait pl-2.5 leading-5">{c.quote}</blockquote>}
-        </li>
-      ))}
+      {cites.map((c, i) => {
+        const live = citeOpens(c, spans)
+        const where = [c.target, c.recordId].filter(Boolean).join(" · ")
+        const open = () => { if (live) openCitation(c) }
+        return (
+          <li key={i}>
+            <div
+              {...(live ? {
+                role: "button", tabIndex: 0, "aria-label": `Open citation ${i + 1}: ${where || c.pointer || "source"}`, onClick: open,
+                onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open() } },
+              } : {})}
+              data-citation={i + 1}
+              className={cn("rounded-lg border bg-card px-3 py-2 text-[12.5px]",
+                live && "cursor-pointer transition-colors hover:border-ring hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}>
+              <div className="flex items-center gap-2 font-mono text-[11.5px] text-muted-foreground">
+                <span className="rounded bg-muted px-1">{i + 1}</span>{c.pointer}
+                <span className={cn("ml-auto", live && "text-foreground underline decoration-dotted underline-offset-2")}>
+                  {where}{c.form === "artifact" && c.path ? ` ${c.path}` : ""}
+                </span>
+              </div>
+              {c.quote && <blockquote className="mt-1.5 border-l-2 border-status-wait pl-2.5 leading-5">{c.quote}</blockquote>}
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }
