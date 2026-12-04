@@ -24,8 +24,9 @@ What a child may never hold, each refused here by its own code before anything r
 an external-effect tool (``subagent_effect_tool``), a tool behind an approval
 (``subagent_approval_tool``), ``ask`` (``subagent_asks``; only ``main`` asks, T7.2),
 ``spawn_subagent`` (``subagent_spawn``; depth is fixed at 1), and a kind a person's
-answer saves (``subagent_answer_kind``; only the runtime saves it). Pure: the loader
-reads the files.
+answer saves (``subagent_answer_kind``; only the runtime saves it). Pure but for
+:func:`read_briefs`, which the composition root calls to hand the agent controller each
+subagent's brief text.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from aksha.runtime.definitions.errors import LoadRefusal, Refusals
@@ -195,4 +197,11 @@ def _answer_kinds(agent: Agent) -> frozenset[str]:
         resolve_kind(m.asks.saves.kind, agent.name)
         for m in agent.milestones
         if m.asks is not None and m.asks.saves is not None
+    )
+
+
+def read_briefs(folder: Path, subagents: tuple[Subagent, ...]) -> Mapping[str, str]:
+    """Each subagent's brief text by subagent name, read from the agent ``folder``."""
+    return MappingProxyType(
+        {s.name: (folder / s.brief).read_text(encoding="utf-8") for s in subagents}
     )

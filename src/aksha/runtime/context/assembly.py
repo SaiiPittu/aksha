@@ -35,7 +35,9 @@ The order keeps the stable prefix first, so a provider's prefix cache stays warm
 The controller supplies its own part of the window (ADR-P32, ``Controller.frame``): the
 ``user`` head of item 2 up to the key notice, the resumed session and its notice of item 3,
 and the recorded summary and turns of item 4. Under the workflow controller that is
-:func:`workflow_frame`, exactly the parts listed above. The runtime adds the rest (the
+:func:`workflow_frame`, exactly the parts listed above. A subagent's frame
+(:func:`child_frame`, ADR-P32 stage 9) also replaces the agent's instructions with the
+subagent's brief (``Frame.instructions``). The runtime adds the rest (the
 ``system`` messages, the person's answers, the steers, masking, item 5 and item 6) and
 sizes the whole, whichever controller framed it.
 
@@ -48,7 +50,7 @@ turns, and another agent's, never enter it.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from aksha.runtime.artifacts.hashing import entry_hash
 from aksha.runtime.artifacts.lineage import reads_to_record
@@ -222,6 +224,9 @@ class Frame:
     """Messages the controller pins to the end of the window, before the refused-finish
     reason: never masked, summarised or trimmed, and rebuilt from the log every turn. The
     workflow controller pins nothing; the agent controller pins its milestone checklist."""
+    instructions: str | None = None
+    """The ``system`` instructions this window starts from in place of the agent's own, or
+    None to keep them: a subagent's window starts from its brief (ADR-P32 stage 9)."""
 
 
 def workflow_frame(
@@ -276,15 +281,16 @@ def agent_frame(
     inputs: AssemblyInputs,
     contract: str,
     blobs: BlobStore | None,
-    pinned: str = "",
+    pinned: tuple[str, ...] = (),
 ) -> Frame:
     """The agent controller's frame for ``instance``'s ``turn`` (ADR-P32 D6, stage 7).
 
     The head is the person's request, then ``contract``: the milestones the stop gate
     checks on ``finish``, printed from the definition. The turns shown are every turn the
-    actor recorded in this run since its latest summary. ``pinned`` is the milestone
-    checklist the controller derives from the log as it stood before the turn, placed at
-    the end of the window so masking and summaries never drop it. One wake, one log: the
+    actor recorded in this run since its latest summary. ``pinned`` holds the returned
+    children's results and the milestone checklist the controller derives from the log as
+    it stood before the turn, placed at the end of the window so masking and summaries
+    never drop them. One wake, one log: the
     rolling summaries across wakes are stage 8.
     """
     compaction = latest_compaction(view, instance.run, instance.instance)
@@ -297,7 +303,39 @@ def agent_frame(
     head = tuple(Message("user", text) for text in (inputs.request, contract) if text)
     return Frame(
         head=head, session=(), notice=None, turns=turns, compaction=compaction, reads=NO_READS,
-        pinned=(Message("user", pinned),) if pinned else (),
+        pinned=tuple(Message("user", text) for text in pinned if text),
+    )  # fmt: skip
+
+
+def child_frame(
+    view: LogView,
+    instance: InstanceRef,
+    turn: int,
+    *,
+    brief: str,
+    opening: tuple[str, ...],
+    blobs: BlobStore | None,
+    pinned: tuple[str, ...] = (),
+) -> Frame:
+    """A subagent's frame for ``instance``'s ``turn`` (ADR-P32 stage 9).
+
+    The window starts from the subagent's ``brief`` in place of the agent's instructions;
+    the head is ``opening`` (the runtime's preamble, then the child's first message); the
+    turns are the child's own in this run since its latest summary; ``pinned`` is what the
+    runtime recites each turn. Nothing of the parent's window enters it: not the person's
+    request, the milestone contract, the checklist or another actor's turns.
+    """
+    compaction = latest_compaction(view, instance.run, instance.instance)
+    covered = compaction.through_turn if compaction else 0
+    turns = tuple(
+        t
+        for t in instance_turns(view, instance.run, instance.instance, blobs=blobs)
+        if covered < t.number < turn
+    )
+    return Frame(
+        head=tuple(Message("user", text) for text in opening if text), session=(), notice=None,
+        turns=turns, compaction=compaction, reads=NO_READS,
+        pinned=tuple(Message("user", text) for text in pinned if text), instructions=brief,
     )  # fmt: skip
 
 
@@ -433,6 +471,8 @@ def assemble_context(
         for at, found in consumed_by_step(v, instance).items()
         if at != str(step)  # a follow-up of this turn is the tail's reason
     }  # fmt: skip
+    if frame.instructions is not None:  # a subagent starts from its brief (stage 9)
+        inputs = replace(inputs, instructions=frame.instructions)
     parts = _Parts(
         head=(
             *_system(inputs, prep),

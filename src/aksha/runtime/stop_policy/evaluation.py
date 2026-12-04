@@ -46,6 +46,7 @@ from typing import Any, Literal
 from aksha.runtime.budgets.facts import budget_reached
 from aksha.runtime.budgets.meter import meter
 from aksha.runtime.cancellation.ending import ending_facts
+from aksha.runtime.controllers.children import abandoned_facts
 from aksha.runtime.events.envelope import Event, NewEvent
 from aksha.runtime.execution.types import StepId
 from aksha.runtime.finalization.reserve import held_back_for
@@ -347,7 +348,11 @@ def _held_by(policy: StopPolicy) -> str:
 
 
 def _ending(view: StopView, run: str, verdict: Verdict) -> tuple[NewEvent, ...]:
-    """The run's ending on STOP: voided interrupts and ``run.ended``."""
+    """The run's ending on STOP: voided interrupts, abandoned children and ``run.ended``.
+
+    A child still open when its wake ends returns ``abandoned`` in this transaction, its
+    ``reason`` the run's outcome (ADR-P32 stage 9, T2): no child outlives its wake.
+    """
     if verdict.outcome == "stopped":
         return ending_facts(view.log, run)
     voided = tuple(
@@ -361,7 +366,8 @@ def _ending(view: StopView, run: str, verdict: Verdict) -> tuple[NewEvent, ...]:
             payload["blockers"] = list(ending.blockers)
         if ending.unknowns:
             payload["unknowns"] = [u.as_json() for u in ending.unknowns]
-    return (*voided, NewEvent("run.ended", payload, run=run))
+    abandoned = abandoned_facts(view.log, run, str(verdict.outcome))
+    return (*voided, *abandoned, NewEvent("run.ended", payload, run=run))
 
 
 ANSWERS = frozenset(

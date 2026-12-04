@@ -291,7 +291,7 @@ src/aksha/
 │   │   ├── resolve.py                       controller_for: the given controller, else the workflow one over the tree
 │   │   ├── workflow.py                      WorkflowController: the Task tree and scheduler behind the protocol, unchanged in behaviour
 │   │   ├── agent.py                         AgentController: the model decides; AgentRunPolicy, LogPolicy, the stop gate, MilestoneView, the NO_TREE sentinel
-│   │   └── children.py                      stage 9: the child.* facts and their readers (spawn_name, open_children, is_sealed, child_result, abandoned_facts); nothing writes them yet
+│   │   └── children.py                      stage 9: the child.* facts and their readers (spawn_name, open_children, is_sealed, child_result, first_message, abandoned_facts); the spawn step, the agent controller and every evaluated end of a wake write them
 │   ├── cancellation/                        P18 cancellation
 │   │   ├── __init__.py                      what is built, what is planned
 │   │   ├── types.py                         StopScope, StopRequestView, StopHold, HeldStart, KillPolicy

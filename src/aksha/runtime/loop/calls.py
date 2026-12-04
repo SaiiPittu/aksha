@@ -28,7 +28,8 @@ listed them. For each position ``tNN/cMM``:
               for a rebuilt human-reviewed version, revocations and review voids,
               ADR-P05 D1, D9), the capped model view, and its span drafts minted
               over the texts the reader returned (ADR-P13 D1)
-   reserved   ``finish`` (signal ``finish``) or ``ask`` (``interrupt.raised``)
+   reserved   ``finish`` (signal ``finish``), ``ask`` (``interrupt.raised``) or
+              ``spawn_subagent`` (``child.spawned``, ADR-P32 stage 9)
    approval   a granted approval of this exact action runs it through the
               outbox; otherwise ``approval.requested`` and its interrupt
    outbox     the effect through the outbox and its idempotency key
@@ -59,6 +60,14 @@ from aksha.runtime.budgets.meter import meter
 from aksha.runtime.budgets.types import Backoff
 from aksha.runtime.context.reentry import INSTRUCTION_FLAG
 from aksha.runtime.context.turns import SPANS_FIELD, as_of
+from aksha.runtime.controllers.children import (
+    CODE_TASK,
+    FIRST_MESSAGE,
+    child,
+    spawn_name,
+    spawned_fact,
+)
+from aksha.runtime.controllers.children import Origin as SpawnOrigin
 from aksha.runtime.definitions.names import resolve_kind
 from aksha.runtime.events.envelope import NewEvent
 from aksha.runtime.execution.ids import highest
@@ -109,6 +118,7 @@ from aksha.runtime.timers.freshness import recheck_timers
 from aksha.runtime.timers.reads import TimeReads
 from aksha.runtime.timers.types import ApprovalRef, TimerSet
 from aksha.runtime.tools.bodies import call_body
+from aksha.runtime.tools.loader_added import SPAWN_TOOL
 from aksha.runtime.tools.results import VIEW_FIELD, render_result, view_json
 from aksha.runtime.tools.types import Err, Ok, ToolCall, ToolContext, ToolOutcome, ToolSpec
 
@@ -132,6 +142,9 @@ NEVER_RETRIED = frozenset({"egress_refused"})
 
 POINT_UNKNOWN = "point_unknown"
 """The code of an ``ask`` naming a person point its actor does not declare (ADR-P32 T10)."""
+
+SUBAGENT_UNKNOWN = "subagent_unknown"
+"""The code of a ``spawn_subagent`` naming no subagent this definition declares."""
 
 UNRECORDED_DEFINITION = "unrecorded"
 """The definition hash an approval body names when neither the loop nor the run has one."""
@@ -339,6 +352,8 @@ def run_position(
     if decision.route == "reserved" and call.name == "finish":
         done = ToolOutcome(Ok({"finish": "proposed"}))
         return record(lambda _: _shown(done, cap, signal="finish"))
+    if decision.route == "reserved" and call.name == SPAWN_TOOL:
+        return record(lambda _: _spawned(setup, ref, step, call.arguments, cap))
     if decision.route == "reserved":
         return record(lambda _: _asked(setup, ref, step, call.arguments, cap))
     if decision.route == "outbox" and spec.external is not None:
@@ -535,6 +550,40 @@ def _asked(
     event = raised(request, ident, step=str(step))
     shown = ToolOutcome(Ok({"interrupt": ident, "status": "waiting"}))
     return _shown(shown, cap, signal="interrupt", events=(event,), extra={"interrupt": ident})
+
+
+def _spawned(
+    setup: LoopSetup, ref: InstanceRef, step: StepId, args: Mapping[str, Any], cap: int
+) -> StepOutput:
+    """The ``spawn_subagent`` call: ``child.spawned``, committed with the step (ADR-P32 stage 9).
+
+    Modelled on ``ask``: a reserved step that completes at once, never a waiting tool step.
+    The child is named by this call's position (``sub_t03_c01``), so a re-run of the step
+    names the same child; a spawn already recorded under that name is answered from the
+    record (the recorded decision wins) and commits nothing again. The child's first
+    message is the call's ``task`` (origin ``model``), or, for a subagent that takes no
+    input, the runtime's own (origin ``code``); the step's value records it, so the child's
+    window reads it back. The parent's agent controller pushes the child at the next stop
+    decision; the model reads ``{child, status: running}`` now and the child's one result
+    when it returns.
+    """
+    sub = setup.control().subagent(str(args.get("subagent")))
+    if sub is None or step.turn is None or step.call is None:  # the registry's enum refuses first
+        message = f"no subagent named {args.get('subagent')!r}"
+        return _shown(ToolOutcome(Err(SUBAGENT_UNKNOWN, message, paths=("/subagent",))), cap)
+    text = str(args.get("task") or "") if sub.takes_input else CODE_TASK
+    if not text:
+        message = f"{sub.name} takes a task: say what it should do in `task`"
+        return _shown(ToolOutcome(Err("schema", message, paths=("/task",))), cap)
+    name = spawn_name(step.turn, step.call)
+    recorded = child(setup.view(), InstanceRef(ref.run, name))
+    events: tuple[NewEvent, ...] = ()
+    if recorded is None:
+        origin: SpawnOrigin = "model" if sub.takes_input else "code"
+        events = (spawned_fact(ref, name, subagent=sub.name, turn=step.turn, call=step.call,
+                               first_message=text, origin=origin, step=str(step)),)  # fmt: skip
+    shown = ToolOutcome(Ok({"child": name, "status": "running"}))
+    return _shown(shown, cap, events=events, extra={"child": name, FIRST_MESSAGE: text})
 
 
 def _approval(

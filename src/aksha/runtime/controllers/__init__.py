@@ -11,8 +11,9 @@ Built (stages 1, 2 and 7 of ADR-P32, whose status is still Proposed): ``ports.py
 change in behaviour), ``resolve.py`` (the controller a view or a loop setup uses when none
 is given: the workflow controller over its tree) and ``agent.py`` (``AgentController``: the
 model decides the next step, through the same kernel; one wake, one log, no child logs
-and no invalidation yet) and ``children.py`` (the ``child.*`` facts and their readers, the
-first part of stage 9; nothing writes them yet). Not built: wakes across runs (stage 8),
-spawning and running child logs (stage 9),
+and no invalidation yet) and ``children.py`` (the ``child.*`` facts and their readers;
+stage 9's single-wake slice spawns, runs and returns a child inside its parent's wake).
+Not built: wakes across runs (stage 8), the rest of stage 9 (``needs_input``, the reserve
+for open children, recovery's own ends of a wake),
 invalidation for agent logs (stage 10), and ``declared_choice`` and ``on_wake``.
 """

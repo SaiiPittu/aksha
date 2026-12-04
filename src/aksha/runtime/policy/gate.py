@@ -41,7 +41,7 @@ from aksha.runtime.policy.types import (
 )
 from aksha.runtime.sandbox.types import strong_enough
 from aksha.runtime.tasks.types import Task
-from aksha.runtime.tools.loader_added import IMPLICIT_TOOLS
+from aksha.runtime.tools.loader_added import IMPLICIT_TOOLS, SPAWN_TOOL
 from aksha.runtime.tools.registry import ToolRegistry
 from aksha.runtime.tools.types import ToolSpec
 
@@ -141,7 +141,10 @@ def permitted(
     """
     if name not in registry.names():
         return Refuse("unknown_tool", 1, f"no tool named {name!r}", counted=True)
-    if name not in agent_tools(agent) or not (ceiling.allows(name) or name in IMPLICIT_TOOLS):
+    # The loader adds ``spawn_subagent`` only to a registry whose definition declares
+    # subagents (ADR-P32 stage 9): there it is implicit, as ``finish`` and ``ask`` are.
+    implicit = IMPLICIT_TOOLS | ({SPAWN_TOOL} if SPAWN_TOOL in registry.names() else set())
+    if name not in agent_tools(agent) | implicit or not (ceiling.allows(name) or name in implicit):
         msg = f"{name} is not in this agent's tool list or this run's ceiling"
         return Refuse("not_allowed", 2, msg, counted=True)
     if name not in task_tools(task):

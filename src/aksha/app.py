@@ -96,6 +96,7 @@ from aksha.runtime.definitions.loader import (
 )
 from aksha.runtime.definitions.modules import import_value
 from aksha.runtime.definitions.names import qualify, resolve_kind
+from aksha.runtime.definitions.subagents import read_briefs
 from aksha.runtime.definitions.types import Agent
 from aksha.runtime.egress.ports import Network
 from aksha.runtime.egress.types import EgressPolicy
@@ -1033,7 +1034,8 @@ def _controller(loaded: LoadedDefinition, agent: Agent) -> AgentController | Non
     if agent.controller == "workflow":
         return None
     try:
-        return AgentController(agent, subagents=loaded.subagents)
+        briefs = read_briefs(loaded.folder, loaded.subagents)
+        return AgentController(agent, subagents=loaded.subagents, briefs=briefs)
     except ControllerRefused as e:
         raise BindRefused((BindRefusal("*", e.code, f"{loaded.module}: {e}"),)) from None
 
